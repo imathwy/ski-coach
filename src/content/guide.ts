@@ -8,9 +8,11 @@ export interface Term {
 /** 名词按“先看懂哪个，才看得懂后面的”排序 */
 export const TERMS: Term[] = [
   { term: '滚落线', mean: '一个球从这里自己滚下去的方向，也就是坡最陡的方向。文中说“山下”，指的就是它。', drill: 'straight' },
+  { term: '山上脚、山下脚', mean: '横着站在坡上，高的那只叫山上脚，低的那只叫山下脚。站稳靠的是山下脚。', drill: 'traverse' },
   { term: '外脚、内脚', mean: '弯外侧的那只脚叫外脚。往左转，右脚是外脚。整个弯里，重量主要在外脚。', drill: 'wedge-turn' },
   { term: '鹤弯', mean: '也叫鹤立弯。抬起内脚并且管住它，只用外脚那块板滑完整个弯，所有的力都在外脚。', drill: 'stork' },
   { term: '立刃', mean: '把板子侧过来，让板边的钢刃咬住雪。侧得越多，刃越“立”。', drill: 'sideslip' },
+  { term: '内刃、外刃', mean: '每块板有两条钢刃。大脚趾那侧叫内刃，小脚趾那侧叫外刃。转弯时，外脚用的是内刃。', drill: 'crab' },
   { term: '放平', mean: '板底贴住雪面，两边的刃都不咬雪。换弯一定会经过这一刻。', drill: 'flat-beat' },
   { term: '换刃', mean: '从这一侧的刃，换到另一侧的刃。两个弯就在这里接上。', drill: 'flat-beat' },
   { term: '入弯、弯中、出弯', mean: '一个弯的三段：板头开始往山下走，板头正对山下，板子重新横过来。', drill: 'parallel' },

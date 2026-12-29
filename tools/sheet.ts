@@ -1,5 +1,5 @@
 /** 开发用：把一个动作按“相位 × 视角”拍成一张大图，逐帧检查姿态 */
-import { turns, clip, TurnSpec, ClipSpec, Motion } from '../src/engine/motion';
+import { turns, clip, line, TurnSpec, ClipSpec, Motion, Leg } from '../src/engine/motion';
 import { Stage, ViewName } from '../src/engine/stage';
 
 declare global {
@@ -7,6 +7,10 @@ declare global {
 }
 interface SheetOpts {
   turn?: Partial<TurnSpec>; clip?: ClipSpec; wrong?: Partial<TurnSpec>; drill?: string; mistake?: number;
+  /** content/moves.ts 里的一个动作 */
+  move?: string;
+  args?: number[];
+  seq?: Leg[];
   phases: number[]; views: ViewName[]; w?: number; h?: number; overlays?: any[]; zoom?: number; title?: string;
   /** 镜头推近：[观察高度, 距离倍率] */
   near?: [number, number];
@@ -16,7 +20,10 @@ const canvas = document.createElement('canvas');
 canvas.style.cssText = 'position:fixed;left:-9999px;top:0';
 document.body.append(canvas);
 
+/** 连着拍几张大图时，用同一个画面，省掉重新编译着色器的时间 */
+let kept: Stage | null = null;
 window.sheet = async (o) => {
+  grid.replaceChildren();
   const w = o.w ?? 300, h = o.h ?? 300;
   canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
   let m: Motion;
@@ -26,9 +33,14 @@ window.sheet = async (o) => {
     const d = drillById(o.drill)!;
     m = drillMotion(d);
     if (o.mistake !== undefined) bad = mistakeMotion(d, o.mistake);
-  } else m = o.clip ? clip(o.clip) : turns(o.turn ?? {});
+  } else if (o.move) {
+    const list = (await import('../src/content/moves')) as unknown as Record<string, ClipSpec | Leg[] | ((...a: number[]) => ClipSpec)>;
+    const y = list[o.move];
+    const x = typeof y === 'function' ? y(...(o.args ?? [])) : y;
+    m = Array.isArray(x) ? line(o.turn ?? {}, x) : clip({ ...x, ...o.clip });
+  } else m = o.clip ? clip(o.clip) : o.seq ? line(o.turn ?? {}, o.seq) : turns(o.turn ?? {});
   if (o.wrong) bad = turns({ ...o.turn, ...o.wrong });
-  const st = new Stage(canvas, { orbit: false, zoom: o.zoom });
+  const st = o.near || o.zoom ? new Stage(canvas, { orbit: false, zoom: o.zoom }) : (kept ??= new Stage(canvas, { orbit: false }));
   st.resize();
   st.setMotion(m, { run: 'blue' });
   if (bad) st.setWrong(bad);
@@ -49,7 +61,7 @@ window.sheet = async (o) => {
     const f = document.createElement('figure'); f.append(img);
     const c = document.createElement('figcaption'); c.textContent = `${o.title ?? ''} ${v} ${p.toFixed(2)}`; f.append(c); grid.append(f);
   }
-  st.dispose();
+  if (st !== kept) st.dispose();
 };
 
 /** 每个错误动作一行：左边三格是正确动作，右边三格是错误动作 */
@@ -61,7 +73,7 @@ window.mistakes = async (ids, w) => {
   grid.style.gridTemplateColumns = `repeat(6, ${w}px)`;
   for (const id of ids) {
     const d = drillById(id)!;
-    const ps = d.motion.kind === 'turns' ? [0.13, 0.27, 0.41] : d.motion.spec.loop === 'once' ? [0.3, 0.6, 0.95] : [0.1, 0.4, 0.6];
+    const ps = d.motion.kind === 'turns' ? [0.13, 0.27, 0.41] : d.motion.kind === 'clip' && d.motion.spec.loop === 'once' ? [0.3, 0.6, 0.95] : [0.1, 0.4, 0.6];
     for (let i = 0; i < d.mistakes.length; i++) {
       const m = d.mistakes[i];
       for (const bad of [false, true]) {
@@ -80,7 +92,7 @@ window.mistakes = async (ids, w) => {
 };
 /** 每一步单独的示范一行：六个时刻，配上那一刻的口令 */
 window.runs = async (ids, w) => {
-  const { runMotion, drillMotion, drillById, beatsOf, beatAt } = await import('../src/content/index');
+  const { runMotion, drillMotion, drillById, beatsOf, beatAt, kindOf } = await import('../src/content/index');
   const h = Math.round(w * 0.86);
   canvas.style.width = w + 'px';
   canvas.style.height = h + 'px';
@@ -94,7 +106,7 @@ window.runs = async (ids, w) => {
       if (i >= 0 && m === drillMotion(d)) continue;
       st.setMotion(m, { run: d.terrain.run, reach: d.reach });
       const beats = beatsOf(d, i < 0 ? null : i);
-      const cycle = i < 0 || !d.runs[i].demo?.clip ? d.motion.kind === 'turns' : false;
+      const cycle = kindOf(d, i < 0 ? null : i) === 'turns';
       for (const p of cycle ? [0.03, 0.1, 0.18, 0.27, 0.36, 0.45] : [0.04, 0.24, 0.42, 0.6, 0.76, 0.94]) {
         st.seek(p); st.setView((i < 0 ? undefined : d.runs[i].demo?.view) ?? d.view); st.settle();
         const img = new Image(); img.src = canvas.toDataURL('image/jpeg', 0.85); await img.decode();

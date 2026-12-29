@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DRILLS, drillById, drillMotion } from '../src/content';
+import { ALL, drillById, drillMotion } from '../src/content';
 import { DEG } from '../src/engine/math';
 import { sampleMotion } from '../src/engine/motion';
 import { solvePose } from '../src/engine/pose';
@@ -38,7 +38,7 @@ describe('自己摆一摆', () => {
     expect(at({ flex: 1 }).pelvis[1]).toBeLessThan(base.pelvis[1] - 0.05);
     expect(at({ sep: -1 }).ch.torsoYaw).not.toBeCloseTo(base.ch.torsoYaw, 1);
     expect(Math.abs(at({ ang: -1 }).ch.torsoLean)).toBeGreaterThan(Math.abs(base.ch.torsoLean) + 5 * DEG);
-    for (const d of DRILLS) {
+    for (const d of ALL) {
       const dm = drillMotion(d);
       for (const k of KNOBS)
         for (const v of [-1, 1])

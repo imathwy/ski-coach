@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DRILLS, STAGES } from '../src/content';
+import { ALL, STAGES } from '../src/content';
 import { merge, pack, unpack } from '../src/store/backup';
 import { EMPTY, Progress } from '../src/store/progress';
 
@@ -22,9 +22,9 @@ describe('带走进度', () => {
   });
 
   it('全部练习都练过时，链接也不会太长，而且不含需要转义的字符', () => {
-    const all: Progress = { v: 1, stage: 'dynamic', drills: Object.fromEntries(DRILLS.map((d) => [d.id, { last: '2027-01-09', times: 12, runs: d.runs.map(() => 'y' as const), passed: '2027-01-09' }])), exams: Object.fromEntries(STAGES.map((s) => [s.id, s.exam.items.map(() => true)])) };
+    const all: Progress = { v: 1, stage: 'dynamic', drills: Object.fromEntries(ALL.map((d) => [d.id, { last: '2027-01-09', times: 12, runs: d.runs.map(() => 'y' as const), passed: '2027-01-09' }])), exams: Object.fromEntries(STAGES.map((s) => [s.id, s.exam.items.map(() => true)])) };
     expect(unpack(url(all))).toEqual(all);
-    expect(pack(all).length).toBeLessThan(1600);
+    expect(pack(all).length).toBeLessThan(3200);
     expect(pack(all)).toMatch(/^[\w.~-]+$/);
   });
 

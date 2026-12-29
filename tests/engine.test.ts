@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { DRILLS, STAGES, drillMotion, mistakeMotion, runMotion } from '../src/content';
+import { ALL, MotionDef, STAGES, drillMotion, mistakeMotion, runDef, runMotion } from '../src/content';
 import { BODY, SKI } from '../src/engine/body';
-import { DEG, V3, cross, dist, dot, headingFwd, headingLeft, norm, sub } from '../src/engine/math';
+import { DEG, TAU, V3, cross, dist, dot, headingFwd, headingLeft, mod, norm, sub } from '../src/engine/math';
 import { Motion, sampleMotion, turns } from '../src/engine/motion';
-import { Pose, Side, solvePose } from '../src/engine/pose';
+import { Channels, Pose, Side, solvePose } from '../src/engine/pose';
 
 const SIDES: Side[] = ['L', 'R'];
 const PHASES = Array.from({ length: 48 }, (_, i) => i / 48);
@@ -11,15 +11,21 @@ const PHASES = Array.from({ length: 48 }, (_, i) => i / 48);
 interface Case {
   name: string;
   motion: Motion;
+  def: MotionDef;
 }
+/** 主线加更多动作：完整动作，和每一步单独的示范 */
 const right: Case[] = [
-  ...STAGES.map((s) => ({ name: `首页 ${s.name}`, motion: turns(s.demo) })),
-  ...DRILLS.map((d) => ({ name: d.title, motion: drillMotion(d) })),
-  ...DRILLS.flatMap((d) => d.runs.flatMap((r, i) => (runMotion(d, i) === drillMotion(d) ? [] : [{ name: `${d.title}，${r.focus}`, motion: runMotion(d, i) }]))),
+  ...STAGES.map((s) => ({ name: `首页 ${s.name}`, motion: turns(s.demo), def: { kind: 'turns', spec: s.demo } as MotionDef })),
+  ...ALL.map((d) => ({ name: d.title, motion: drillMotion(d), def: d.motion })),
+  ...ALL.flatMap((d) => d.runs.flatMap((r, i) => (runMotion(d, i) === drillMotion(d) ? [] : [{ name: `${d.title}，${r.focus}`, motion: runMotion(d, i), def: runDef(d, i) }]))),
 ];
-const wrong: Case[] = DRILLS.flatMap((d) => d.mistakes.map((m, i) => ({ name: `${d.title}，${m.name}`, motion: mistakeMotion(d, i) })));
+/** 每一个错误动作 */
+const wrong: Case[] = ALL.flatMap((d) =>
+  d.mistakes.map((m, i) => ({ name: `${d.title}，${m.name}`, motion: mistakeMotion(d, i), def: { ...d.motion, spec: { ...d.motion.spec, ...m.turn, ...m.clip } } as MotionDef })),
+);
 
 const poses = (m: Motion) => PHASES.map((p) => solvePose(sampleMotion(m, p)));
+const liftOf = (c: Channels, s: Side) => (s === 'L' ? c.liftL : c.liftR);
 
 function numbers(o: unknown): number[] {
   if (typeof o === 'number') return [o];
@@ -72,7 +78,8 @@ describe.each([...right, ...wrong])('$name', ({ motion }) => {
 
   it('板子不穿进雪里，身体不碰雪', () => {
     for (const p of all) {
-      for (const s of SIDES) expect(p.ski[s].origin[1]).toBeGreaterThanOrEqual(-1e-6);
+      // 没穿板的脚，鞋底本来就比板底低 2.5 厘米
+      for (const s of SIDES) expect(p.ski[s].origin[1]).toBeGreaterThanOrEqual(p.ch.bare === s ? -0.026 : -1e-6);
       expect(p.pelvis[1]).toBeGreaterThan(0.25);
       expect(p.head[1]).toBeGreaterThan(p.pelvis[1]);
     }
@@ -81,7 +88,8 @@ describe.each([...right, ...wrong])('$name', ({ motion }) => {
   it('抬起来的板子悬在雪面上，板头板尾都不戳进雪里', () => {
     for (const p of all)
       for (const s of SIDES) {
-        if ((s === 'L' ? p.ch.liftL : p.ch.liftR) < 0.05) continue;
+        // 没穿板的脚没有板头板尾
+        if (liftOf(p.ch, s) < 0.05 || p.ch.bare === s) continue;
         const { origin, frame } = p.ski[s];
         // [离靴心多远, 板底在这里翘起多高]
         for (const [at, rise] of [[SKI.front, 0.088], [0.6, 0], [-SKI.back, 0.012]]) {
@@ -100,17 +108,121 @@ describe.each([...right, ...wrong])('$name', ({ motion }) => {
       }
   });
 
+  it('踩在雪上的板子贴着雪面：不悬空，也不陷进去', () => {
+    for (const p of all)
+      for (const s of SIDES) {
+        if (p.ch.bare === s || liftOf(p.ch, s) >= 0.02) continue;
+        const { origin, frame } = p.ski[s];
+        const low = origin[1] - Math.abs(frame.lat[1]) * SKI.waistHalf;
+        expect(low).toBeGreaterThanOrEqual(p.ch.air - 1e-6);
+        expect(low).toBeLessThan(p.ch.air + 0.021);
+      }
+  });
+
+  it('不跳的时候，总有一只脚踩在雪上', () => {
+    for (const p of all) if (p.ch.air < 0.005) expect(Math.min(p.ch.liftL, p.ch.liftR)).toBeLessThan(0.02);
+  });
+
   if (motion.loop === 'cycle')
     it('循环首尾相接', () => {
       const a = motion.at(0);
       const b = motion.at(1);
-      for (const k of ['dir', 'yawL', 'yawR', 'edgeL', 'edgeR', 'flex', 'torsoYaw', 'lean', 'loadR'] as const) expect(b[k]).toBeCloseTo(a[k], 3);
+      // 平地 360 转完一整圈，板子、上身和头都多了 360 度，差的必须正好是同一圈
+      const lap = Math.round((b.yawL - a.yawL) / TAU) * TAU;
+      if (lap) expect(motion.bends).toBeUndefined();
+      for (const k of ['yawL', 'yawR', 'torsoYaw', 'headYaw'] as const) expect(b[k] - lap).toBeCloseTo(a[k], 3);
+      for (const k of ['dir', 'edgeL', 'edgeR', 'flex', 'lean', 'loadR', 'stance', 'liftL', 'liftR', 'air'] as const) expect(b[k]).toBeCloseTo(a[k], 3);
+      // 走过的路也接得上
+      expect(b.x).toBeCloseTo(a.x + motion.drift[0], 3);
+      expect(b.z).toBeCloseTo(a.z + motion.drift[1], 3);
     });
+
+  if (motion.bend)
+    it('数得清第几个弯：双数是左弯，单数是右弯，一个不漏', () => {
+      const N = 480;
+      const seen = new Map<number, number>();
+      for (let k = 0; k < N; k++) {
+        const p = (k + 0.5) / N;
+        const { i, q } = motion.bend!(p);
+        expect(q).toBeGreaterThanOrEqual(0);
+        expect(q).toBeLessThanOrEqual(1);
+        // 弯里越滑越往后
+        expect(q).toBeGreaterThanOrEqual(seen.get(i) ?? 0);
+        if (!seen.has(i)) expect(i).toBe(seen.size);
+        seen.set(i, q);
+        if (q < 0.2 || q > 0.8) continue;
+        const turning = motion.at(p + 0.002).dir - motion.at(p - 0.002).dir;
+        expect(turning * (i % 2 ? -1 : 1)).toBeGreaterThan(0);
+      }
+      expect(seen.size).toBe(motion.bends);
+      for (const q of seen.values()) expect(q).toBeGreaterThan(0.95);
+    });
+});
+
+const angle = (a: number) => mod(a + Math.PI, TAU) - Math.PI;
+
+describe('正面真的是正面：上身从头到尾不朝山下的动作，都写明了朝哪', () => {
+  // 转圈的动作哪边都朝过，没有正面
+  const facing = right.flatMap(({ name, motion }) => {
+    let [x, z] = [0, 0];
+    for (const p of PHASES) {
+      const { torsoYaw } = motion.at(p);
+      [x, z] = [x + Math.sin(torsoYaw) / PHASES.length, z + Math.cos(torsoYaw) / PHASES.length];
+    }
+    return Math.hypot(x, z) > 0.5 ? [[name, motion, Math.atan2(x, z)] as const] : [];
+  });
+  it('只有转圈的不算', () => expect(right.length - facing.length).toBeLessThanOrEqual(3));
+  it.each(facing)('%s', (_, m, body) => expect(Math.abs(angle(body - (m.face ?? 0) * DEG)) / DEG).toBeLessThan(60));
+});
+
+/** 一只脚在雪面上的位置（没算抬脚时腿够不着的那一点收回） */
+function footAt(c: Channels, s: Side): [number, number] {
+  const yaw = (c.yawL + c.yawR) / 2;
+  const [l, f] = [headingLeft(yaw), headingFwd(yaw)];
+  const half = (s === 'L' ? 0.5 : -0.5) * c.stance;
+  const lead = s === 'L' ? c.leadL : c.leadR;
+  return [c.x + l[0] * half + f[0] * lead, c.z + l[2] * half + f[2] * lead];
+}
+
+describe('一步一步迈：脚不会瞬移，踩住的脚不会打滑', () => {
+  const stepping = [...right, ...wrong].filter(({ def, motion }) => def.kind === 'clip' && (def.spec.steps || def.spec.yawL !== undefined || motion.prints));
+  it('侧踏步、八字爬坡、原地转向、滑冰步、葫芦步都在里面', () => expect(stepping.length).toBeGreaterThan(15));
+  it.each(stepping.map((c) => [c.name, c.motion] as const))('%s', (_, m) => {
+    const N = 960;
+    const dt = m.T / N;
+    for (const s of SIDES) {
+      let last = sampleMotion(m, 0);
+      let stamp: [number, number] | null = null;
+      for (let i = 1; i <= (m.loop === 'cycle' ? N + 20 : N - 1); i++) {
+        const now = sampleMotion(m, i / N);
+        const [a, b] = [footAt(last, s), footAt(now, s)];
+        const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+        const v = Math.hypot(dx, dz) / dt;
+        // 迈步最快也就每秒四五米；滑着迈，再加上滑行的速度
+        expect(v).toBeLessThan(Math.abs(now.speed) + 5);
+        const down = Math.max(liftOf(last, s), liftOf(now, s)) < 1e-6;
+        if (!down) stamp = null;
+        else if (m.prints) {
+          // 踩住的脚钉在原处，前后差不到两毫米
+          stamp ??= a;
+          expect(Math.hypot(b[0] - stamp[0], b[1] - stamp[1])).toBeLessThan(0.002);
+        } else {
+          // 踩着的板子顺着板头往前滑，不往旁边漂
+          const yaw = s === 'L' ? now.yawL : now.yawR;
+          const [fwd, side] = [headingFwd(yaw), headingLeft(yaw)];
+          expect(Math.abs(dx * side[0] + dz * side[2]) / dt).toBeLessThan(0.08);
+          expect((dx * fwd[0] + dz * fwd[2]) / dt).toBeCloseTo(now.speed / Math.cos(yaw - now.dir), 0);
+        }
+        last = now;
+      }
+    }
+  });
 });
 
 /** 合力作用线落在雪面上的位置，离承重点有多远（侧向，米） */
 function offBalance(m: Motion, p: number) {
-  const h = 0.004;
+  // 一趟十几秒的动作，前后还是只看百分之几秒
+  const h = Math.min(0.004, 0.03 / m.T);
   const once = m.loop === 'once';
   const lo = once ? Math.max(0, p - h) : p - h;
   const hi = once ? Math.min(0.999, p + h) : p + h;
@@ -131,19 +243,20 @@ function offBalance(m: Motion, p: number) {
 }
 
 describe('站得住：连续弯的合力始终穿过承重脚', () => {
-  const steady = DRILLS.flatMap((d) => {
-    if (d.motion.kind !== 'turns' || d.motion.spec.steps) return [];
-    const { spec } = d.motion;
-    const all = [{ name: d.title, spec, motion: drillMotion(d) }, ...d.runs.flatMap((r, i) => (r.demo?.turn ? [{ name: `${d.title}，${r.focus}`, spec: { ...spec, ...r.demo.turn }, motion: runMotion(d, i) }] : []))];
-    return all.filter((x) => !x.spec.hold);
+  // 踏步时重量在两脚之间倒换，留平板时板子给不出侧向力，腾空时没有支撑：这三种不算
+  const steady = right.filter(({ name, def }) => {
+    if (def.kind === 'clip' || name.startsWith('首页')) return false;
+    const specs = [def.spec, ...(def.kind === 'line' ? def.seq : [])];
+    return !specs.some((s) => s.steps || s.hold || s.hop);
   });
+  it('大小快慢一路在变的弯也在里面', () => expect(steady.filter((x) => x.def.kind === 'line').length).toBeGreaterThan(5));
   it.each(steady.map((x) => [x.name, x.motion] as const))('%s', (_, m) => {
     for (const p of PHASES) expect(Math.abs(offBalance(m, p))).toBeLessThan(0.06);
   });
 });
 
 describe('对错对比在同一条路线上', () => {
-  it.each(DRILLS.flatMap((d) => d.mistakes.map((m, i) => [`${d.title}，${m.name}`, d, i] as const)))('%s', (_, d, i) => {
+  it.each(ALL.flatMap((d) => d.mistakes.map((m, i) => [`${d.title}，${m.name}`, d, i] as const)))('%s', (_, d, i) => {
     const a = drillMotion(d);
     const b = mistakeMotion(d, i);
     expect(b.T).toBe(a.T);

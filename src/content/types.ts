@@ -1,11 +1,18 @@
-import type { ClipSpec, TurnSpec } from '../engine/motion';
+import type { ClipSpec, Leg, TurnSpec } from '../engine/motion';
 import type { Overlay, Run as RunLevel } from '../engine/scene';
 import type { Part } from '../engine/skier';
 import type { ViewName } from '../engine/stage';
 
 export type StageId = 'wedge' | 'stem' | 'parallel' | 'stork' | 'transition' | 'carve' | 'dynamic';
 
-export type MotionDef = { kind: 'turns'; spec: Partial<TurnSpec> } | { kind: 'clip'; spec: ClipSpec };
+export type MotionDef =
+  | { kind: 'turns'; spec: Partial<TurnSpec> }
+  /** 大小、快慢一路在变的弯，每一项是半个弯 */
+  | { kind: 'line'; spec: Partial<TurnSpec>; seq: Leg[] }
+  | { kind: 'clip'; spec: ClipSpec };
+
+/** 练什么 */
+export type Aim = 'stand' | 'outside' | 'steer' | 'edge' | 'rhythm' | 'speed' | 'agile';
 
 /** 要领：点开后小人会转到对应视角、标出对应部位 */
 export interface Cue {
@@ -46,6 +53,7 @@ export interface Demo {
   turn?: Partial<TurnSpec>;
   /** 或者整段换成另一个动作 */
   clip?: ClipSpec;
+  move?: MotionDef;
   view?: ViewName;
   overlays?: Overlay[];
   /** 不填就沿用完整动作的口令 */
@@ -69,8 +77,12 @@ export interface PracticeRun {
 export interface Drill {
   id: string;
   stage: StageId;
+  /** 主线以外的“更多动作”：过关不看它，挑着练 */
+  extra?: true;
   title: string;
   alias?: string[];
+  /** 主要练什么 */
+  aim: Aim;
   /** 一句话：练成了会怎样 */
   goal: string;
   /** 一句话：在雪上做什么 */
@@ -101,8 +113,18 @@ export interface Drill {
   sources: SourceId[];
 }
 
+/** 真人示范。视频在 YouTube 上，这里只放链接 */
+export interface Video {
+  /** YouTube 的视频编号 */
+  id: string;
+  /** 频道名 */
+  by: string;
+  /** 不填就是英文 */
+  lang?: '中文' | '日文' | '法文';
+}
+
 /** common：教练常用、但下面几份公开资料里没有单独条目的练习 */
-export type SourceId = 'cn2019' | 'psia' | 'psianw' | 'canada' | 'youth' | 'common';
+export type SourceId = 'cn2019' | 'psia' | 'psianw' | 'canada' | 'usst' | 'youth' | 'club' | 'skitalk' | 'common';
 
 export interface Stage {
   id: StageId;
@@ -124,8 +146,8 @@ export interface Stage {
   demo: Partial<TurnSpec>;
   /** 这一级怎样算过关 */
   exam: { how: string; items: string[] };
-  /** 走不下去时：看到什么、问题在哪、回到哪个练习的第几步（从 0 数） */
-  stuck: { see: string; why: string; go: string; run: number }[];
+  /** 走不下去时：看到什么、问题在哪、回到哪个练习的第几步（从 0 数）；more 是这一级“更多动作”里能治它的那个 */
+  stuck: { see: string; why: string; go: string; run: number; more?: string }[];
 }
 
 export interface Fault {

@@ -18,19 +18,13 @@ const open = async () => {
 };
 const first = await open();
 const ids = await first.evaluate(() => window.ids);
-const half = Math.ceil(ids.drills.length / 2);
-await Promise.all([
-  (async () => {
-    for (const id of ids.drills.slice(0, half)) save(id, await first.evaluate((i) => window.drill(i), id));
-  })(),
-  (async () => {
-    const p = await open();
-    for (const id of ids.drills.slice(half)) save(id, await p.evaluate((i) => window.drill(i), id));
-  })(),
-  (async () => {
-    const p = await open();
-    for (const id of ids.levels) save(`stage-${id}`, await p.evaluate((i) => window.level(i), id));
-  })(),
-]);
+/** 一张张领活干，开几页就同时画几张。只画点名的：node tools/make/posters.mjs 网址 编号 编号… */
+const only = process.argv.slice(3);
+const jobs = [...ids.drills.map((id) => [id, 'drill', id]), ...ids.levels.map((id) => [`stage-${id}`, 'level', id])].filter(([name]) => !only.length || only.includes(name));
+const total = jobs.length;
+const work = async (p) => {
+  for (let j; (j = jobs.shift()); ) save(j[0], await p.evaluate(([fn, id]) => window[fn](id), j.slice(1)));
+};
+await Promise.all([work(first), ...Array.from({ length: Math.min(5, total - 1) }, async () => work(await open()))]);
 await b.close();
-console.log(`${ids.drills.length + ids.levels.length} 张，共 ${(bytes / 1024).toFixed(0)} KB`);
+console.log(`${total} 张，共 ${(bytes / 1024).toFixed(0)} KB`);

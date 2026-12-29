@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DRILLS, STAGES, beatAt, beatsOf, doneWhen, drillById, drillMotion, drillsOf, mistakeMotion, nextOf, prevOf, runMotion, rungsOf } from '../src/content';
+import { AIMS, ALL, DRILLS, EXTRAS, STAGES, beatAt, beatsOf, doneWhen, drillById, drillMotion, drillsOf, extrasOf, mistakeMotion, nextOf, prevOf, runMotion, rungsOf } from '../src/content';
 import { FAULTS } from '../src/content/faults';
 import { RULES, TERMS } from '../src/content/guide';
 import { SOURCES, sourceById } from '../src/content/sources';
+import { VIDEOS } from '../src/content/videos';
 
 const width = (s: string) => [...s].length;
 
@@ -17,7 +19,8 @@ describe('路线', () => {
     expect(no).toEqual([...no].sort((a, b) => a - b));
   });
   it('每一级都有不重名的 id，前后可以一路走到底', () => {
-    expect(new Set(DRILLS.map((d) => d.id)).size).toBe(DRILLS.length);
+    expect(new Set(ALL.map((d) => d.id)).size).toBe(ALL.length);
+    expect(new Set(ALL.map((d) => d.title)).size).toBe(ALL.length);
     let d = DRILLS[0];
     let n = 1;
     while (nextOf(d)) {
@@ -26,6 +29,22 @@ describe('路线', () => {
       n++;
     }
     expect(n).toBe(DRILLS.length);
+  });
+  it('更多动作：每一级都有一堆可以挑，只在自己这一级里前后翻', () => {
+    expect(ALL).toHaveLength(DRILLS.length + EXTRAS.length);
+    for (const s of STAGES) {
+      const list = extrasOf(s.id);
+      expect(list.length, s.name).toBeGreaterThanOrEqual(6);
+      expect(list.length + drillsOf(s.id).length, s.name).toBeGreaterThanOrEqual(10);
+      expect(list.map(nextOf)).toEqual([...list.slice(1), undefined]);
+      expect(list.map(prevOf)).toEqual([undefined, ...list.slice(0, -1)]);
+    }
+    expect(DRILLS.some((d) => d.extra)).toBe(false);
+    expect(EXTRAS.every((d) => d.extra)).toBe(true);
+  });
+  it('想练哪一样，都挑得出好几个动作', () => {
+    for (const a of AIMS) expect(ALL.filter((d) => d.aim === a.id).length, a.name).toBeGreaterThanOrEqual(5);
+    for (const d of ALL) expect(AIMS.map((a) => a.id), d.id).toContain(d.aim);
   });
 });
 
@@ -42,11 +61,12 @@ describe.each(STAGES)('$name 这一级', (s) => {
     for (const k of s.stuck) {
       expect(k.why).not.toBe('');
       expect(drillsOf(s.id).find((d) => d.id === k.go)?.runs[k.run], k.see).toBeDefined();
+      if (k.more) expect(extrasOf(s.id).map((d) => d.id), k.see).toContain(k.more);
     }
   });
 });
 
-describe.each(DRILLS)('$title', (d) => {
+describe.each(ALL)('$title', (d) => {
   it('教练要说的都有：步骤、要领、错误、分组、过关标准', () => {
     expect(d.steps.length).toBeGreaterThanOrEqual(3);
     expect(d.cues.length).toBeGreaterThanOrEqual(2);
@@ -55,13 +75,16 @@ describe.each(DRILLS)('$title', (d) => {
     expect(d.pass.length).toBeGreaterThanOrEqual(2);
     expect(d.trace).not.toBe('');
   });
+  it('同一个动作里，没有两句一样的话', () => {
+    for (const list of [d.steps, d.pass, d.cues.map((c) => c.say), d.mistakes.map((m) => m.name), d.runs.map((r) => r.focus)]) expect(new Set(list).size).toBe(list.length);
+  });
   it('要领短到滑的时候记得住', () => {
     for (const c of d.cues) expect(width(c.say), c.say).toBeLessThanOrEqual(9);
   });
   it('每个错误都说清楚怎么改，并且小人真的会演示', () => {
     for (const m of d.mistakes) {
       for (const text of [m.looks, m.why, m.fix]) expect(text).toMatch(/。$/);
-      const o = d.motion.kind === 'turns' ? m.turn : m.clip;
+      const o = d.motion.kind === 'clip' ? m.clip : m.turn;
       expect(Object.keys(o ?? {}).length, m.name).toBeGreaterThan(0);
     }
   });
@@ -82,12 +105,12 @@ describe.each(DRILLS)('$title', (d) => {
   });
   it('做不到时退回去的练习，排在它前面', () => {
     if (!d.back) return expect(d).toBe(DRILLS[0]);
-    expect(DRILLS.indexOf(drillById(d.back)!)).toBeGreaterThanOrEqual(0);
-    expect(DRILLS.indexOf(drillById(d.back)!)).toBeLessThan(DRILLS.indexOf(d));
+    expect(ALL.indexOf(drillById(d.back)!)).toBeGreaterThanOrEqual(0);
+    expect(ALL.indexOf(drillById(d.back)!)).toBeLessThan(ALL.indexOf(d));
   });
   it('有单独示范的步子，动作和完整动作不一样；没有的就是同一个', () => {
     d.runs.forEach((r, i) => {
-      if (r.demo?.clip || r.demo?.turn) expect(runMotion(d, i)).not.toBe(drillMotion(d));
+      if (r.demo?.clip || r.demo?.turn || r.demo?.move) expect(runMotion(d, i)).not.toBe(drillMotion(d));
       else expect(runMotion(d, i)).toBe(drillMotion(d));
       expect(runMotion(d, i)).toBe(runMotion(d, i));
     });
@@ -116,9 +139,24 @@ describe('查毛病', () => {
     expect(show).toBeDefined();
     expect(show.mistakes[f.show.mistake]).toBeDefined();
     expect(f.drills.length).toBeGreaterThanOrEqual(2);
+    expect(f.drills.length).toBeLessThanOrEqual(5);
+    expect(new Set(f.drills).size).toBe(f.drills.length);
     for (const id of f.drills) expect(drillById(id), id).toBeDefined();
   });
   it('id 不重复', () => expect(new Set(FAULTS.map((f) => f.id)).size).toBe(FAULTS.length));
+});
+
+describe('真人示范', () => {
+  it.each(Object.entries(VIDEOS))('%s', (id, list) => {
+    expect(drillById(id), id).toBeDefined();
+    expect(list.length).toBeGreaterThan(0);
+    expect(list.length).toBeLessThanOrEqual(3);
+    expect(new Set(list.map((v) => v.id)).size).toBe(list.length);
+    for (const v of list) {
+      expect(v.id).toMatch(/^[\w-]{11}$/);
+      expect(v.by).not.toBe('');
+    }
+  });
 });
 
 describe('说明页', () => {
@@ -131,8 +169,19 @@ describe('说明页', () => {
   });
 });
 
+describe('写在文档里的数字', () => {
+  const steps = DRILLS.reduce((n, d) => n + d.runs.length, 0);
+  it.each([
+    ['README.md', `${STAGES.length} 级，主线 ${DRILLS.length} 个练习，拆成 ${steps} 步`],
+    ['README.md', `把 ${ALL.length} 个动作从易到难排在一起`],
+    ['README.md', `${Object.keys(VIDEOS).length} 个动作附上 YouTube 上的真人示范`],
+    ['PRODUCT.md', `全站 ${ALL.length} 个动作`],
+    ['DESIGN.md', `把 ${ALL.length} 个动作按级别从易到难排成一列`],
+  ])('%s：%s', (file, text) => expect(readFileSync(file, 'utf8')).toContain(text));
+});
+
 describe('中文排版', () => {
-  const texts = JSON.stringify({ DRILLS, STAGES, FAULTS, RULES, TERMS, SOURCES }, (_, v) => (typeof v === 'function' ? undefined : v)).match(/"(?:[^"\\]|\\.)*"/g)!;
+  const texts = JSON.stringify({ ALL, STAGES, FAULTS, RULES, TERMS, SOURCES }, (_, v) => (typeof v === 'function' ? undefined : v)).match(/"(?:[^"\\]|\\.)*"/g)!;
   it('汉字之间不用半角标点', () => {
     const bad = texts.filter((t) => /[\u4e00-\u9fff][,;:!?][\u4e00-\u9fff]/.test(t));
     expect(bad).toEqual([]);

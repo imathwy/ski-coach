@@ -1,4 +1,4 @@
-import { ClipSpec, Motion, TurnSpec, clip, turns } from '../engine/motion';
+import { Leg, Motion, TurnSpec, clip, line, turns } from '../engine/motion';
 import { CARVE } from './drills/carve';
 import { DYNAMIC } from './drills/dynamic';
 import { PARALLEL } from './drills/parallel';
@@ -6,25 +6,53 @@ import { STEM } from './drills/stem';
 import { STORK } from './drills/stork';
 import { TRANSITION } from './drills/transition';
 import { WEDGE } from './drills/wedge';
+import { MORE_CARVE } from './more/carve';
+import { MORE_DYNAMIC } from './more/dynamic';
+import { MORE_PARALLEL } from './more/parallel';
+import { MORE_STEM } from './more/stem';
+import { MORE_STORK } from './more/stork';
+import { MORE_TRANSITION } from './more/transition';
+import { MORE_WEDGE } from './more/wedge';
 import { STAGES, stageById } from './stages';
-import type { Drill, Mistake, Stage, StageId } from './types';
+import type { Aim, Drill, MotionDef, Stage, StageId } from './types';
+import { VIDEOS } from './videos';
 
 export * from './types';
 export { STAGES, stageById };
 
-/** 全部练习，按路线顺序 */
+/** 主线：每一级必练的，按路线顺序。练完就能过关 */
 export const DRILLS: Drill[] = [...WEDGE, ...STEM, ...PARALLEL, ...STORK, ...TRANSITION, ...CARVE, ...DYNAMIC];
+/** 更多动作：每一级另外能练的，挑着练 */
+export const EXTRAS: Drill[] = [...MORE_WEDGE, ...MORE_STEM, ...MORE_PARALLEL, ...MORE_STORK, ...MORE_TRANSITION, ...MORE_CARVE, ...MORE_DYNAMIC];
+/** 全部动作，按级别排，每一级先主线后更多 */
+export const ALL: Drill[] = STAGES.flatMap((s) => [...DRILLS, ...EXTRAS].filter((d) => d.stage === s.id));
 
-const byId = new Map(DRILLS.map((d) => [d.id, d]));
+/** 练什么，按这个顺序列 */
+export const AIMS: { id: Aim; name: string }[] = [
+  { id: 'stand', name: '站得稳' },
+  { id: 'outside', name: '踩住外脚' },
+  { id: 'steer', name: '腿转身不转' },
+  { id: 'edge', name: '立刃' },
+  { id: 'rhythm', name: '换弯和节奏' },
+  { id: 'speed', name: '收住速度' },
+  { id: 'agile', name: '脚下灵活' },
+];
+export const aimName = (d: Drill) => AIMS.find((a) => a.id === d.aim)!.name;
+
+const byId = new Map(ALL.map((d) => [d.id, d]));
 export const drillById = (id: string) => byId.get(id);
 export const drillsOf = (stage: StageId) => DRILLS.filter((d) => d.stage === stage);
+export const extrasOf = (stage: StageId) => EXTRAS.filter((d) => d.stage === stage);
 export const stageOf = (d: Drill): Stage => stageById(d.stage)!;
+export const videosOf = (d: Drill) => VIDEOS[d.id] ?? [];
 
+/** 主线一路往下走；更多动作只在这一级里前后翻 */
+const row = (d: Drill) => (d.extra ? extrasOf(d.stage) : DRILLS);
 export function nextOf(d: Drill): Drill | undefined {
-  return DRILLS[DRILLS.indexOf(d) + 1];
+  return row(d)[row(d).indexOf(d) + 1];
 }
 export function prevOf(d: Drill): Drill | undefined {
-  return DRILLS[DRILLS.indexOf(d) - 1];
+  return row(d)[row(d).indexOf(d) - 1];
 }
 
 /** 同一个动作只算一次。界面靠“是不是同一个对象”来判断动作换没换 */
@@ -35,37 +63,39 @@ function once(key: string, make: () => Motion): Motion {
   return m;
 }
 
-export const drillMotion = (d: Drill): Motion => once(d.id, () => (d.motion.kind === 'turns' ? turns(d.motion.spec) : clip(d.motion.spec)));
+const play = (m: MotionDef): Motion => (m.kind === 'turns' ? turns(m.spec) : m.kind === 'line' ? line(m.spec, m.seq) : clip(m.spec));
+
+export const drillMotion = (d: Drill): Motion => once(d.id, () => play(d.motion));
 
 /** 某一步的示范；没有单独示范的，就是完整动作 */
+export function runDef(d: Drill, i: number): MotionDef {
+  const { turn, clip: whole, move } = d.runs[i].demo ?? {};
+  if (move) return move;
+  if (whole) return { kind: 'clip', spec: whole };
+  return turn && d.motion.kind !== 'clip' ? { kind: 'turns', spec: { ...d.motion.spec, ...turn } } : d.motion;
+}
 export function runMotion(d: Drill, i: number): Motion {
-  const { turn, clip: whole } = d.runs[i].demo ?? {};
-  if (whole) return once(`${d.id}/${i}`, () => clip(whole));
-  if (turn && d.motion.kind === 'turns') {
-    const { spec } = d.motion;
-    return once(`${d.id}/${i}`, () => turns({ ...spec, ...turn }));
-  }
-  return drillMotion(d);
+  const def = runDef(d, i);
+  return def === d.motion ? drillMotion(d) : once(`${d.id}/${i}`, () => play(def));
 }
 
 /** 把错误动作的参数叠到正确动作上。路径不变，才能在同一个位置对比 */
 export const mistakeMotion = (d: Drill, i: number): Motion =>
   once(`${d.id}!${i}`, () => {
-    const m: Mistake = d.mistakes[i];
-    return d.motion.kind === 'turns'
-      ? turns({ ...d.motion.spec, ...m.turn } as Partial<TurnSpec>)
-      : clip({ ...d.motion.spec, ...m.clip } as ClipSpec);
+    const { turn, clip: over } = d.mistakes[i];
+    if (d.motion.kind === 'clip') return clip({ ...d.motion.spec, ...over });
+    return d.motion.kind === 'line' ? line(d.motion.spec, d.motion.seq as Leg[], turn) : turns({ ...d.motion.spec, ...turn } as Partial<TurnSpec>);
   });
 
-/** 演的是连续弯，还是单段动作 */
-export const kindOf = (d: Drill, run?: number | null) => (run != null && d.runs[run].demo?.clip ? 'clip' : d.motion.kind);
+/** 演的是连续弯，还是从头到尾只走一遍的动作 */
+export const kindOf = (d: Drill, run?: number | null): MotionDef['kind'] => (run == null ? d.motion : runDef(d, run)).kind;
 
 export type Beats = [number, string][];
 
 /** 口令。连续弯只写了半个循环，另一半镜像重复 */
 export function beatsOf(d: Drill, run?: number | null): Beats {
   const list = (run == null ? undefined : d.runs[run].demo?.beats) ?? d.beats;
-  return kindOf(d, run) === 'clip' ? list : [...list, ...list.map(([p, t]) => [p + 0.5, t] as [number, string])];
+  return kindOf(d, run) === 'turns' ? [...list, ...list.map(([p, t]) => [p + 0.5, t] as [number, string])] : list;
 }
 
 export function beatAt(b: Beats, phase: number): string {

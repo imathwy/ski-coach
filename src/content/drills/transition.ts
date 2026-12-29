@@ -6,7 +6,7 @@ import { stageById, stemWedge } from '../stages';
 const mid = stageById('parallel')!.demo;
 const short = stageById('transition')!.demo;
 
-const PIVOT: ClipSpec = {
+export const PIVOT: ClipSpec = {
   T: 6.4, loop: 'cycle', slope: 17, dir: 0, speed: 2.1,
   yaw: [[0, -82], [0.28, -82], [0.5, 82], [0.78, 82]],
   edge: [[0, -8], [0.24, -8], [0.38, 0], [0.5, 7], [0.74, 8], [0.88, 0]],
@@ -23,6 +23,7 @@ export const TRANSITION: Drill[] = [
     stage: 'transition',
     title: '换弯平板一拍',
     alias: ['换弯练习', '放平换刃'],
+    aim: 'rhythm',
     goal: '板子先平一下，再进下一个弯。',
     act: '换弯时把板子放平，数一拍，再进下一个弯。',
     back: 'parallel',
@@ -98,6 +99,7 @@ export const TRANSITION: Drill[] = [
     stage: 'transition',
     title: '点杖换弯',
     alias: ['Pole Plant', '点杖'],
+    aim: 'rhythm',
     goal: '用手给换弯打拍子。',
     act: '弯快结束时手腕送出杖尖，轻点一下，马上换弯。',
     back: 'flat-beat',
@@ -169,6 +171,7 @@ export const TRANSITION: Drill[] = [
     stage: 'transition',
     title: '变向横滑降',
     alias: ['Pivot Slip', '腿转身不转'],
+    aim: 'steer',
     goal: '腿转了一百八十度，人还沿一条直线往下走。',
     act: '横滑降时放平板子，两条腿一起把板头转到另一边。',
     back: 'sideslip',
@@ -234,6 +237,7 @@ export const TRANSITION: Drill[] = [
     stage: 'transition',
     title: '取景框小弯',
     alias: ['Goal Post', '窗框练习'],
+    aim: 'steer',
     goal: '目标一直在框里，腿在下面快转。',
     act: '竖起双杖当窗框，看着框里的目标滑小弯。',
     back: 'cradle',
@@ -300,6 +304,7 @@ export const TRANSITION: Drill[] = [
     stage: 'transition',
     title: '点杖小弯',
     alias: ['短弯', '国标 8 级'],
+    aim: 'rhythm',
     goal: '一条车道宽，连着转，速度不涨。',
     act: '点杖，两腿一起转，在一条车道宽里连着滑小弯。',
     back: 'window',

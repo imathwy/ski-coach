@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DRILLS, drillById, stageById } from '../src/content';
+import { ALL, DRILLS, drillById, stageById } from '../src/content';
 import { ALL_PATHS, metaOf } from '../src/meta';
 import { parse } from '../src/router';
 import { Action, Session, reduce, restore, startSession, stepsOf } from '../src/session/session';
@@ -70,7 +70,7 @@ describe('上雪流程', () => {
   });
 
   it('每个练习都能从头走到尾', () => {
-    for (const d of DRILLS) {
+    for (const d of ALL) {
       let s = play(startSession(d, null, DAY), null, { t: 'begin' });
       let guard = 0;
       while (s.screen !== 'pass' && guard++ < 50) s = play(s, null, { t: 'ride' }, { t: 'stop' }, { t: 'answer', a: 'y' });
@@ -104,6 +104,14 @@ describe('进度', () => {
     expect(countPassed(p, 'parallel')).toEqual([4, 4]);
     expect(nextDrill(p, 'parallel').id).toBe('one-foot');
     expect(nextDrill(p, 'parallel').stage).toBe('stork');
+  });
+
+  it('更多动作练了、过了关，都不改主线的进度', () => {
+    const p = log(log(EMPTY, 'tap', true), 'lift-ways', false);
+    expect(statusOf(p, 'tap')).toBe('passed');
+    expect(statusOf(p, 'lift-ways')).toBe('doing');
+    expect(countPassed(p, 'stork')).toEqual([0, 4]);
+    expect(nextDrill(p, 'stork').id).toBe('one-foot');
   });
 
   it('全部过关以后，推荐最久没练的复习', () => {

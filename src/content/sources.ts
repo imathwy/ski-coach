@@ -36,7 +36,7 @@ export const SOURCES: Source[] = [
     short: 'PSIA 西北分会',
     title: 'Exercises / Skiing Fundamentals',
     org: 'PSIA Northwest',
-    used: '双手抱杖、连环横滑、抬内脚等练习的细节。',
+    used: '双手抱杖、连环横滑、抬内脚、跳换弯、宽站弯等练习的细节。',
     urls: [
       { label: '练习手册', href: 'https://www.psia-nw.org/wp-content/uploads/Exercises-2016.pdf' },
       { label: '滑雪基本功', href: 'https://www.psia-nw.org/wp-content/uploads/2018/11/Skiing-Fundamentals.pdf' },
@@ -47,8 +47,19 @@ export const SOURCES: Source[] = [
     short: '加拿大高山滑雪协会',
     title: 'Drills & Exercises Handbook',
     org: 'Alpine Canada',
-    used: '横杖、双杖框、飞机弯、外侧手摸靴等练习。',
+    used: '横杖、双杖框、飞机弯、外侧手摸靴、空手滑、宽站窄站等练习。',
     urls: [{ label: '练习手册', href: 'https://ltad.alpinecanada.org/uploads/documents/Drills_Exercises_Handbook_en.pdf' }],
+  },
+  {
+    id: 'usst',
+    short: '美国滑雪协会',
+    title: 'SkillsQuest Drills / Angulation',
+    org: 'U.S. Ski & Snowboard，美国滑雪队由它管理',
+    used: '年轻队员的基本功测试怎么做、做到什么程度。跳过雪杖、横滑急刹、提前换脚、换道弯、沙漏弯、跳转、推胯举手弯都用到了它。',
+    urls: [
+      { label: '基本功测试说明', href: 'https://dev.usskiandsnowboard.org/sites/default/files/files-resources/files/2017-11/Descriptions%20SkillsQuest%20Drills%202017.pdf' },
+      { label: '反弓练习课', href: 'https://my.usskiandsnowboard.org/sites/default/files/documents/athletics/education/2012-13/documents/Angulation.pdf' },
+    ],
   },
   {
     id: 'youth',
@@ -59,14 +70,42 @@ export const SOURCES: Source[] = [
     urls: [{ label: '考核说明', href: 'https://adminskiracing.com/sites/default/files/race_info_docs/2025-02/24-25CYSLSkillsTasks.pdf' }],
   },
   {
+    id: 'club',
+    short: 'Thetford 滑雪练习单',
+    title: 'Games and Drills',
+    org: '美国佛蒙特州 Thetford 镇的社区活动网站',
+    used: '定点停、一弯一停、内脚点雪、搓步弯怎么做。',
+    urls: [{ label: '练习单', href: 'https://thetfordvt.myrec.com/documents/games_and_drills.pdf' }],
+  },
+  {
+    id: 'skitalk',
+    short: 'SkiTalk 论坛',
+    title: 'SkiTalk 论坛的五条讨论',
+    org: '滑手和教练聊天的论坛，说的是个人经验，不是标准',
+    used: '看大家平时真的在练什么，用来挑动作。斜滑降踏步只有这里讲到，落叶飘和平地 360 也参考了它。',
+    urls: [
+      { label: '每天出发先练什么', href: 'https://www.skitalk.com/threads/ski-drills-to-start-the-day.12223/' },
+      { label: '雪季刚开始练什么', href: 'https://www.skitalk.com/threads/favorite-drills-for-early-season.21545/' },
+      { label: '哪些练习没有用', href: 'https://www.skitalk.com/threads/useless-or-pointless-drills-or-exercises.25425/' },
+      { label: '前后重心怎么练', href: 'https://www.skitalk.com/threads/favorite-drills-progressions-for-fore-aft.17811/' },
+      { label: '孩子怎样从八字到平行', href: 'https://www.skitalk.com/threads/transitioning-kids-from-wedge-to-parallel.25749/' },
+    ],
+  },
+  {
     id: 'common',
     short: '教练常用练习',
     title: '教练常用练习',
     org: '上面几份公开资料里没有单独条目',
-    used: '拖杖弯和屈腿换弯按常见教法整理，没有直接出处。',
+    used: '拖杖弯、屈腿换弯、抱杖鹤弯等十几个动作，按常见教法整理，没有直接出处。练习页底部会写明。',
     urls: [],
   },
 ];
+
+/** 练习页里“真人示范”的说明，和一份可以自己逛的视频列表 */
+export const FILMS = {
+  note: '练习页里的“真人示范”链接到 YouTube。视频按标题、频道和截图挑选，没有从头看完。和这里讲的不一样时，听现场教练的。',
+  list: { label: '新西兰滑雪教练协会 NZSIA 的练习视频', href: 'https://www.youtube.com/playlist?list=PL0qpyQfzv5uti10VMsJJmDgim4CYQUQTK' },
+};
 
 export const sourceById = (id: SourceId) => SOURCES.find((s) => s.id === id)!;
 

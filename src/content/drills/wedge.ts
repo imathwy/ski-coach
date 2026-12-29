@@ -1,4 +1,5 @@
 import type { Drill } from '../types';
+import { GET_UP, HOP_GLIDE, SCOOTER, STAR } from '../moves';
 import { BACKSEAT, BACKSEAT_CLIP, FALL_IN } from '../presets';
 import { stageById } from '../stages';
 
@@ -10,6 +11,7 @@ export const WEDGE: Drill[] = [
     stage: 'wedge',
     title: '平地滑行',
     alias: ['双杖推', '原地转向'],
+    aim: 'agile',
     goal: '在平地上自己挪得动，摔了也能自己站起来。',
     act: '平地上双杖推着走，再练原地转向、摔倒了自己站起来。',
     why: '排缆车、过平路都靠它。先让脚习惯踩着会滑的东西站稳，再去坡上。',
@@ -65,16 +67,19 @@ export const WEDGE: Drill[] = [
         focus: '踩住一只板', how: '脱掉一只板，用穿着板的脚站住往前滑，像玩滑板车。',
         dose: '左右脚各 20 米', check: '一只脚能滑出两三米，不用扶地？',
         stuck: { why: '重心还落在没穿板的那只脚上。', fix: '蹬出去以后，肚脐移到板子正上方，眼睛看前面。' },
+        demo: { clip: SCOOTER, view: 'side', beats: [[0, '没穿板的脚，蹬一下雪'], [0.26, '站到板子正上方，往前滑']] },
       },
       {
         focus: '板头一点点挪', how: '板尾不动，板头像表针一样往旁边挪，原地转一整圈。',
         dose: '左右各 1 圈', check: '转完一圈，两块板没有踩到一起？',
         stuck: { why: '一步迈得太大，后一只板没地方放。', fix: '每次只挪一个拳头宽，两只脚轮着来。' },
+        demo: { clip: STAR, view: 'top', beats: [[0, '一只板头先挪'], [0.06, '另一只跟上'], [0.13, '一次一个拳头宽'], [0.3, '板尾留在原地'], [0.5, '换个方向，再挪回来'], [0.63, '两只脚轮着来']] },
       },
       {
         focus: '摔倒，再站起来', how: '两块板收到身体的山下侧，和坡横着。身体靠近板子，用手撑起来。',
         dose: '左右侧各 2 次', check: '不用别人拉，也能站起来？',
         stuck: { why: '板子朝着低处，一用力就往下溜。', fix: '先把两块板摆成和坡横着，收到身体下面，再撑。' },
+        demo: { clip: GET_UP, view: 'side', beats: [[0, '板子放到山下侧，和坡横着'], [0.22, '身体往板子上方靠'], [0.5, '手撑一把，站起来'], [0.8, '站稳']] },
       },
     ],
     pass: ['双杖推 30 米，中途不用停下来调整', '原地转一整圈，两块板没有互相踩住', '摔倒以后，能自己站起来'],
@@ -86,6 +91,7 @@ export const WEDGE: Drill[] = [
     stage: 'wedge',
     title: '直滑降站姿',
     alias: ['基本站姿'],
+    aim: 'stand',
     goal: '站在板子正中间，往下滑时人不往后躲。',
     act: '缓坡直着滑到底，边滑边蹲起、抬板尾。',
     back: 'glide',
@@ -158,6 +164,7 @@ export const WEDGE: Drill[] = [
         focus: '轻轻跳一下', how: '滑行中从脚踝发力，轻轻跳离雪面。',
         dose: '2 趟，每趟 3 次', check: '板头和板尾是一起离地的？',
         stuck: { why: '起跳前重心在脚后跟，只有板头抬得起来。', fix: '跳之前先压一下鞋舌，用脚踝把自己弹起来。' },
+        demo: { clip: HOP_GLIDE, view: 'side', beats: [[0, '直着滑'], [0.27, '压一下鞋舌'], [0.43, '脚踝弹起，板头板尾一起离地'], [0.74, '继续滑']] },
       },
     ],
     pass: ['滑到自己停下，全程没有往后仰', '滑行中抬起任意一只板尾，都能数到 2', '轻跳落地以后，两块板还是平行的'],
@@ -169,6 +176,7 @@ export const WEDGE: Drill[] = [
     stage: 'wedge',
     title: '犁式刹车',
     alias: ['八字刹车', '犁式制动'],
+    aim: 'speed',
     goal: '想慢就慢，想停就停。',
     act: '直滑两三秒，推成大八字，停住。',
     back: 'straight',
@@ -266,6 +274,7 @@ export const WEDGE: Drill[] = [
     stage: 'wedge',
     title: '犁式转弯',
     alias: ['八字转弯'],
+    aim: 'outside',
     goal: '换一只脚踩，板子就转。',
     act: '保持小八字，轮流踩实一只脚，左右连着转。',
     back: 'wedge-stop',
@@ -342,6 +351,7 @@ export const WEDGE: Drill[] = [
     stage: 'wedge',
     title: '飞机手犁式弯',
     alias: ['Airplane Turn', '张开翅膀'],
+    aim: 'outside',
     goal: '用手臂帮自己找到外脚。',
     act: '张开手臂滑犁式弯，外侧翅膀压低，内侧抬高。',
     back: 'wedge-turn',
