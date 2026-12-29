@@ -1,0 +1,27 @@
+{
+  "name": "ski-coach",
+  "version": "0.1.0",
+  "private": true,
+  "description": "一趟：双板滑雪分级练习网站，3D 小人演示 + 一趟一个要点的电子教练",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@preact/signals": "^2.12.0",
+    "preact": "^11.3.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "playwright-core": "^1.66.1",
+    "preact-render-to-string": "^6.8.4",
+    "subset-font": "^2.10.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
