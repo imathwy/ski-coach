@@ -1,6 +1,6 @@
 {
   "name": "ski-coach",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "一趟：双板滑雪分级练习。3D 小人讲动作，上雪时一趟只练一件事",
   "homepage": "https://imathwy.github.io/ski-coach/",
