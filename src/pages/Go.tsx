@@ -161,11 +161,6 @@ export function GoPage({ d }: { d: Drill }) {
       <>
         <H>{d.title}</H>
         <p class="lead">{d.runs.length} 组，每组只想一件事。滑完停下来，再拿出手机。</p>
-        <ol class="go-list">
-          {d.runs.map((r) => (
-            <li key={r.focus}>{r.focus}</li>
-          ))}
-        </ol>
         <p class="go-where">
           <RunLabel run={d.terrain.run} note={d.terrain.note} />
         </p>
@@ -173,6 +168,11 @@ export function GoPage({ d }: { d: Drill }) {
           <Warn size={24} />
           <span>{d.caution ?? '停在雪道边上，上面的人看得到你，再拿出手机。'}</span>
         </p>
+        <ol class="go-list">
+          {d.runs.map((r) => (
+            <li key={r.focus}>{r.focus}</li>
+          ))}
+        </ol>
         {voiceOk.value && (
           <label class="switch">
             <input type="checkbox" checked={!!progress.value.voice} onChange={(e) => saveProgress({ ...progress.peek(), voice: e.currentTarget.checked })} />
@@ -241,12 +241,12 @@ export function GoPage({ d }: { d: Drill }) {
       ) : (
         <>
           <H>回头看看你的雪痕</H>
+          <p class="lead">{r.check}</p>
           <div class="go-trace">
             <TraceMark drill={d} size={132} />
             <p>{d.trace}</p>
           </div>
-          <p class="lead">也可以请同伴站在山下，录一段正面的视频。</p>
-          <p class="go-note">{r.check}</p>
+          <p class="go-note">也可以请同伴站在山下，录一段正面的视频。</p>
         </>
       );
     foot = (

@@ -76,6 +76,7 @@ html[data-tone='pocket'] {
 }
 .go h1.big {
   font-size: min(7.5rem, calc((min(100vw, 44rem) - 3rem) / var(--per) / 0.82));
+  font-size: min(7.5rem, 15svh, calc((min(100vw, 44rem) - 3rem) / var(--per) / 0.82));
   line-height: 1.04;
 }
 .go-at {
@@ -298,13 +299,75 @@ html[data-tone='pocket'] {
     display: none;
   }
 }
+/* 矮屏上收紧间距、并排按钮。戴着手套不方便滚动，要紧的话得一眼看全 */
+@media (orientation: portrait) and (max-height: 42rem) {
+  .go-body {
+    padding-block: 0.5rem 0.75rem;
+  }
+  .go .lead {
+    margin-top: 0.75rem;
+  }
+  .go-note {
+    margin-top: 0.875rem;
+    padding-top: 0.75rem;
+  }
+  .go-trace svg {
+    width: 5.5rem;
+    height: 5.5rem;
+  }
+  .go-check .go-foot,
+  .go-unsure .go-foot {
+    grid-template-columns: 1fr 1fr;
+  }
+  .go-check .go-side,
+  .go-unsure .go-side {
+    grid-column: 1 / -1;
+  }
+  .go-dose {
+    margin-top: 0.5rem;
+    font-size: 2rem;
+  }
+  .go-ready .go-foot {
+    grid-template-columns: 1fr 6rem;
+  }
+  .go-ready .go-main {
+    font-size: 1.65rem;
+  }
+}
 @media (orientation: landscape) and (max-height: 32rem) {
-  .go h1,
+  .go-top {
+    padding-top: max(0.25rem, env(safe-area-inset-top));
+  }
+  .go-body {
+    padding-block: 0 0.75rem;
+  }
+  .go h1 {
+    font-size: min(12svh, 2.5rem);
+  }
   .go h1.big {
     font-size: min(18svh, 4rem);
+  }
+  .go .lead,
+  .go-where,
+  .go-warn,
+  .go-dose {
+    margin-top: 0.5rem;
+  }
+  .go-note {
+    margin-top: 0.625rem;
+    padding-top: 0.5rem;
+  }
+  .go-trace svg {
+    width: 5rem;
+    height: 5rem;
   }
   .go-foot {
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
+    padding-block: 0.5rem calc(0.75rem + env(safe-area-inset-bottom));
+  }
+  .go-main,
+  .go-side {
+    min-height: 3.75rem;
   }
 }
