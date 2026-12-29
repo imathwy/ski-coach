@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import { DRILLS, STAGES, drillById, drillsOf } from '../content';
+import { DRILLS, STAGES, drillById, drillsOf, stageById } from '../content';
 import type { Drill, StageId } from '../content';
 
 /** 自查答案：y 做到了 / n 没做到 / u 说不准 */
@@ -10,7 +10,7 @@ export interface DrillLog {
   last: string;
   /** 上雪练过几天 */
   times: number;
-  /** 每一组最近一次的自查 */
+  /** 每一步最近一次的自查 */
   runs: (Answer | null)[];
   /** 过关的日期 */
   passed?: string;
@@ -18,9 +18,11 @@ export interface DrillLog {
 
 export interface Progress {
   v: 1;
-  /** 用户选的级别 */
+  /** 在哪一级：自己选的，或者练到更高的一级时跟上去的 */
   stage?: StageId;
   drills: Record<string, DrillLog>;
+  /** 每一级的过关标准，勾了哪几条 */
+  exams?: Partial<Record<StageId, boolean[]>>;
   /** 滑行中用语音提醒 */
   voice?: boolean;
 }
@@ -49,13 +51,19 @@ export function countPassed(p: Progress, stage: StageId): [passed: number, all: 
   return [list.filter((d) => statusOf(p, d.id) === 'passed').length, list.length];
 }
 
-/** 还没做到的第一组；都做到了返回 -1 */
+/** 还没做到的第一步；都做到了返回 -1 */
 export function openRun(p: Progress, d: Drill): number {
   const runs = p.drills[d.id]?.runs;
   return runs ? d.runs.findIndex((_, i) => runs[i] !== 'y') : -1;
 }
 
-/** 每答完一组就记一次；同一天重复调用不会多算 */
+/** 练到更高的一级，首页就跟到那一级；回头复习，不往回退 */
+function climb(p: Progress, to: StageId): Progress {
+  const no = (id?: StageId) => STAGES.findIndex((s) => s.id === id);
+  return no(to) > no(p.stage) ? { ...p, stage: to } : p;
+}
+
+/** 每答完一步就记一次；同一天重复调用不会多算 */
 export function logSession(p: Progress, d: Drill, answers: (Answer | null)[], passed: boolean, day: string): Progress {
   const old = p.drills[d.id];
   const log: DrillLog = {
@@ -64,7 +72,30 @@ export function logSession(p: Progress, d: Drill, answers: (Answer | null)[], pa
     runs: d.runs.map((_, i) => answers[i] ?? old?.runs[i] ?? null),
   };
   if (passed || old?.passed) log.passed = passed ? day : old!.passed;
-  return { ...p, drills: { ...p.drills, [d.id]: log } };
+  return climb({ ...p, drills: { ...p.drills, [d.id]: log } }, d.stage);
+}
+
+/** 没进上雪模式，在页面上直接记“这一步做到了” */
+export const markRun = (p: Progress, d: Drill, i: number, day: string): Progress =>
+  logSession(p, d, d.runs.map((_, j) => (j === i ? 'y' : null)), false, day);
+
+/** 这一级的过关标准，勾上或者取消第 i 条。全勾上就去下一级 */
+export function tickExam(p: Progress, stage: StageId, i: number): Progress {
+  const now = stageById(stage)!.exam.items.map((_, j) => (p.exams?.[stage]?.[j] ?? false) !== (j === i));
+  const next = STAGES[STAGES.findIndex((s) => s.id === stage) + 1];
+  return climb({ ...p, exams: { ...p.exams, [stage]: now } }, next && now.every(Boolean) ? next.id : stage);
+}
+export const passedStage = (p: Progress, stage: StageId): boolean => stageById(stage)!.exam.items.every((_, i) => p.exams?.[stage]?.[i]);
+
+/** 只留认得的级别，长短和现在的标准对齐；一条都没勾的不留 */
+function parseExams(raw: unknown): Progress['exams'] {
+  const out: Progress['exams'] = {};
+  if (raw && typeof raw === 'object')
+    for (const s of STAGES) {
+      const list = (raw as Record<string, unknown>)[s.id];
+      if (Array.isArray(list) && list.some((x) => x === true)) out[s.id] = s.exam.items.map((_, i) => list[i] === true);
+    }
+  return Object.keys(out).length ? out : undefined;
 }
 
 /** 本地存储里的内容可能来自旧版本或被改过，只收下认得的部分 */
@@ -84,9 +115,11 @@ export function parseProgress(raw: string | null): Progress {
         ...(typeof l.passed === 'string' ? { passed: l.passed } : {}),
       };
     }
+    const exams = parseExams(o.exams);
     return {
       v: 1,
       drills,
+      ...(exams ? { exams } : {}),
       ...(STAGES.some((s) => s.id === o.stage) ? { stage: o.stage } : {}),
       ...(typeof o.voice === 'boolean' ? { voice: o.voice } : {}),
     };

@@ -206,15 +206,21 @@ a:hover {
   min-height: 4.25rem;
   font-size: 1.65rem;
 }
+.btn-s {
+  min-height: 3rem;
+  padding: 0.25rem 1.25rem;
+  font-size: 1.2rem;
+}
 .btn:active,
 .btn-snow:active {
   transform: translateY(1px);
 }
 .btn-line {
   min-height: 3rem;
-  padding: 0 1.25rem;
+  padding: 0 1.125rem;
   border: 2px solid var(--pine);
   border-radius: var(--radius);
+  white-space: nowrap;
 }
 .btn-line:hover {
   background: var(--shade);

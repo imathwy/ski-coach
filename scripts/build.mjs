@@ -40,17 +40,18 @@ const common = `
     <link rel="preload" href="${BASE}assets/${font}" as="font" type="font/woff2" crossorigin />`;
 
 /** 有 3D 小人的页面，提前下载引擎和第一帧 */
-function hints(path) {
-  const [a, id] = path.split('/');
-  const poster = path === '' ? 'stage-parallel' : a === 'd' ? id : null;
-  if (!poster && !(a === 'fix' && id)) return '';
-  return `
-    <link rel="modulepreload" href="${BASE}${stage}" />${poster ? `\n    <link rel="preload" href="${BASE}posters/${poster}.webp" as="image" />` : ''}`;
+function hints(html) {
+  const poster = /<div class="viewer[^>]*><img src="([^"]+)"/.exec(html)?.[1];
+  return poster
+    ? `
+    <link rel="modulepreload" href="${BASE}${stage}" />
+    <link rel="preload" href="${poster}" as="image" />`
+    : '';
 }
 
 function page(path, { html, meta }, o = {}) {
   const url = `${ORIGIN}${BASE}${path}`;
-  const head = `${common}${hints(path)}
+  const head = `${common}${hints(html)}
     <meta name="description" content="${esc(meta.description)}" />
     ${o.index === false ? '<meta name="robots" content="noindex" />' : `<link rel="canonical" href="${url}" />`}
     <meta property="og:type" content="website" />

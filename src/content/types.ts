@@ -3,7 +3,7 @@ import type { Overlay, Run as RunLevel } from '../engine/scene';
 import type { Part } from '../engine/skier';
 import type { ViewName } from '../engine/stage';
 
-export type StageId = 'wedge' | 'stem' | 'parallel' | 'transition' | 'carve' | 'dynamic';
+export type StageId = 'wedge' | 'stem' | 'parallel' | 'stork' | 'transition' | 'carve' | 'dynamic';
 
 export type MotionDef = { kind: 'turns'; spec: Partial<TurnSpec> } | { kind: 'clip'; spec: ClipSpec };
 
@@ -22,12 +22,34 @@ export interface Mistake {
   name: string;
   /** 看起来 / 感觉起来是什么样 */
   looks: string;
+  /** 问题出在哪 */
+  why: string;
   fix: string;
   view: ViewName;
   part?: Part;
   /** 覆盖到正确动作上的参数 */
   turn?: Partial<TurnSpec>;
   clip?: Partial<ClipSpec>;
+}
+
+/** 没做到：多半卡在哪，马上怎么改 */
+export interface Stuck {
+  why: string;
+  fix: string;
+  /** 像哪个常见错误，小人可以演给你看 */
+  see?: number;
+}
+
+/** 某一步单独的示范 */
+export interface Demo {
+  /** 在完整动作上改几个参数 */
+  turn?: Partial<TurnSpec>;
+  /** 或者整段换成另一个动作 */
+  clip?: ClipSpec;
+  view?: ViewName;
+  overlays?: Overlay[];
+  /** 不填就沿用完整动作的口令 */
+  beats?: [number, string][];
 }
 
 /** 一趟只练一件事 */
@@ -37,8 +59,11 @@ export interface PracticeRun {
   how: string;
   /** 滑多少 */
   dose: string;
-  /** 停下来后的自查问题，答案只有做到 / 没做到 */
+  /** 停下来后的自查问题，答案只有做到 / 没做到。去掉问号就是“做到的样子” */
   check: string;
+  stuck: Stuck;
+  /** 和完整动作不一样时才需要 */
+  demo?: Demo;
 }
 
 export interface Drill {
@@ -48,6 +73,10 @@ export interface Drill {
   alias?: string[];
   /** 一句话：练成了会怎样 */
   goal: string;
+  /** 一句话：在雪上做什么 */
+  act: string;
+  /** 连着做不到时，退回哪个练习 */
+  back?: string;
   why: string;
   terrain: { run: RunLevel; note: string };
   motion: MotionDef;
@@ -55,6 +84,10 @@ export interface Drill {
   view: ViewName;
   /** 画幅倍率：举着杖等动作需要拉远一点 */
   reach?: number;
+  /** 从哪一刻开始放，静态图也停在这里；不填就按动作类型定 */
+  start?: number;
+  /** 一直开着的标注 */
+  overlays?: Overlay[];
   steps: string[];
   /** 跟着动作走的口令：[相位, 文字]，连续弯只写半个循环 */
   beats: [number, string][];
@@ -89,6 +122,10 @@ export interface Stage {
   terrain: string;
   /** 首页演示用的弯 */
   demo: Partial<TurnSpec>;
+  /** 这一级怎样算过关 */
+  exam: { how: string; items: string[] };
+  /** 走不下去时：看到什么、问题在哪、回到哪个练习的第几步（从 0 数） */
+  stuck: { see: string; why: string; go: string; run: number }[];
 }
 
 export interface Fault {

@@ -1,4 +1,4 @@
-import { DRILLS, STAGES, drillById, stageOf } from './content';
+import { DRILLS, STAGES, drillById, drillsOf, rungsOf, stageById, stageOf } from './content';
 import { FAULTS, faultById } from './content/faults';
 import type { Route } from './router';
 
@@ -17,13 +17,20 @@ export function metaOf(r: Route): Meta {
         title: `${SITE}：双板滑雪分级练习`,
         description: `双板滑雪的线上教练。${STAGES.length} 级路线，${DRILLS.length} 个雪上练习，每个都有能转、能慢放的 3D 小人。上雪以后，一趟只练一件事。`,
       };
+    case 'stage': {
+      const s = stageById(r.id)!;
+      return {
+        title: `${s.name}一步一步怎么练｜${SITE}`,
+        description: `${s.goal}${drillsOf(s.id).length} 个练习，分成 ${rungsOf(s.id).length} 步。每一步怎样算做到、做不到是什么问题、退回哪一步，都写清楚了。`,
+      };
+    }
     case 'drill': {
       const d = drillById(r.id)!;
       return { title: `${d.title}怎么练｜${SITE}`, description: `${stageOf(d).name}阶段的练习。${d.goal}${d.why}` };
     }
     case 'go': {
       const d = drillById(r.id)!;
-      return { title: `上雪：${d.title}｜${SITE}`, description: `${d.title}，分 ${d.runs.length} 组练。每组只想一件事，停下来再自查。` };
+      return { title: `上雪：${d.title}｜${SITE}`, description: `${d.title}，分 ${d.runs.length} 步练。每步只想一件事，停下来再自查。` };
     }
     case 'faults':
       return { title: `查毛病｜${SITE}`, description: `从症状倒着找练习：${FAULTS.slice(0, 3).map((f) => f.symptom).join('、')}……` };
@@ -41,6 +48,7 @@ export function metaOf(r: Route): Meta {
 /** 需要预渲染的全部地址（相对站点根路径） */
 export const ALL_PATHS: string[] = [
   '',
+  ...STAGES.map((s) => `s/${s.id}/`),
   ...DRILLS.map((d) => `d/${d.id}/`),
   ...DRILLS.map((d) => `go/${d.id}/`),
   'fix/',

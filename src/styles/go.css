@@ -193,6 +193,18 @@ html[data-tone='pocket'] {
   display: block;
   font: 400 1.9rem/1.25 var(--display);
 }
+.go-text {
+  align-self: flex-start;
+  min-height: 3.5rem;
+  margin-top: 0.75rem;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.24em;
+}
+.go-text + .go-text {
+  margin-top: 0;
+}
 .go-ticks {
   margin-top: 1rem;
 }

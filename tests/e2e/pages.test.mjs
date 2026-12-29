@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { availableParallelism } from 'node:os';
 import { describe, it } from 'node:test';
-import { open, ready, setup } from './browser.mjs';
+import { launch, open, ready, setup } from './browser.mjs';
 
 setup();
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
@@ -17,17 +18,23 @@ const base = process.env.BASE_PATH ?? '/ski-coach/';
 const paths = [...readFileSync('dist/sitemap.xml', 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname.slice(base.length));
 const drills = paths.filter((p) => p.startsWith('d/'));
 
-/** 页面分成几份同时检查 */
+/** 页面分成几份同时检查，核多的机器多分几份。每份用自己的浏览器：同一个浏览器里，3D 画面要排队等同一个显卡进程 */
+const LANES = Math.min(8, Math.max(4, availableParallelism() >> 3));
 const share = (list, n) => Array.from({ length: n }, (_, i) => list.filter((_, j) => j % n === i));
 
-describe('每一页', { concurrency: 4 }, () => {
+describe('每一页', { concurrency: LANES }, () => {
   const all = [...paths, ...drills.map((d) => d.replace('d/', 'go/')), '不存在/'];
-  share(all, 4).forEach((list, i) =>
-    it(`不溢出、不报错、无障碍（${i + 1}/4，${list.length} 页）`, async () => {
+  share(all, LANES).forEach((list, i) =>
+    it(`不溢出、不报错、无障碍（${i + 1}/${LANES}，${list.length} 页）`, async (t) => {
+      const b = await launch();
+      t.after(() => b.close());
       for (const path of list) {
-        const { page, ctx, errors } = await open(encodeURI(path));
+        const { page, ctx, errors } = await open(encodeURI(path), {}, b);
         await page.waitForSelector('h1');
-        if (/^(d|fix)\/.+/.test(path) || path === '') await ready(page);
+        if (/^(d|s|fix)\/.+/.test(path) || path === '') await ready(page);
+        // 动起来没报错，就先停住：后面量宽度、查无障碍跟动画无关，软件渲染又很费时间
+        const play = page.locator('.play');
+        if ((await play.count()) && (await play.getAttribute('aria-label')) === '停住') await play.click();
         for (const width of [320, 390, 768, 1024, 1440]) {
           await page.setViewportSize({ width, height: 844 });
           const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

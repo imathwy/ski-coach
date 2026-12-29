@@ -1,8 +1,11 @@
 import { Signal, useSignal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
-import { useEffect, useMemo, useRef, useLayoutEffect } from 'preact/hooks';
-import { beatAt, drillMotion, mistakeMotion } from '../content';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import { beatAt, beatsOf, drillMotion, kindOf, mistakeMotion, runMotion } from '../content';
 import type { Drill } from '../content';
+import { DEG } from '../engine/math';
+import type { Motion } from '../engine/motion';
+import type { Pose, Side } from '../engine/pose';
 import type { Overlay } from '../engine/scene';
 import type { Part } from '../engine/skier';
 import type { Stage, Tick, ViewName } from '../engine/stage';
@@ -17,6 +20,8 @@ export interface Look {
   view: ViewName;
   part?: Part | null;
   overlays?: Overlay[];
+  /** 演第几步；不填 = 完整动作 */
+  run?: number | null;
   /** 演示第几个错误；null = 正确动作 */
   wrong?: number | null;
   tuning?: Tuning;
@@ -27,6 +32,16 @@ export interface Look {
   caption?: string;
 }
 
+/** 看某一步；wrong 为真时，演它最容易犯的那个错 */
+export function runLook(d: Drill, i: number, wrong = false): Look {
+  const { demo, stuck } = d.runs[i];
+  if (wrong && stuck.see !== undefined) {
+    const m = d.mistakes[stuck.see];
+    return { view: m.view, part: m.part, overlays: d.overlays, wrong: stuck.see, pin: m.name, tone: 'wrong' };
+  }
+  return { run: i, view: demo?.view ?? d.view, overlays: demo?.overlays ?? d.overlays };
+}
+
 const VIEWS: [ViewName, string][] = [
   ['front', '正面'],
   ['quarter', '斜侧'],
@@ -34,26 +49,32 @@ const VIEWS: [ViewName, string][] = [
   ['back', '背后'],
   ['top', '俯视'],
 ];
-const LEGEND: Record<Overlay, string> = {
+const LEGEND: Record<Exclude<Overlay, 'load'>, string> = {
   facing: '深色箭头：胸口\n橙色箭头：板头',
   com: '竖线：重心落点',
   edge: '扇形：立刃角度',
   fall: '虚线：滚落线',
-  load: '橙色条：力踩在哪只脚',
 };
 const SPEEDS = [1, 0.5, 0.25];
 const W = 320;
 const H = 56;
 
 /** 连续弯从弯中开始放；单段动作从头放 */
-export const startPhase = (d: Drill) => (d.motion.kind === 'turns' ? 0.22 : 0.04);
+export const startPhase = (d: Drill, run?: number | null) => (run == null ? d.start : undefined) ?? (kindOf(d, run) === 'turns' ? 0.22 : 0.04);
 
 /** 相位 → 弯的哪一段 */
-function partOfTurn(d: Drill, p: number): string {
-  if (d.motion.kind !== 'turns') return `${Math.round(p * 100)}%`;
+function partOfTurn(turning: boolean, p: number): string {
+  if (!turning) return `${Math.round(p * 100)}%`;
   const q = (p * 2) % 1;
   const seg = q < 0.09 || q > 0.92 ? '换弯' : q < 0.38 ? '入弯' : q < 0.62 ? '弯中' : '出弯';
   return `${p < 0.5 ? '左弯' : '右弯'}，${seg}`;
+}
+
+/** 力在哪只脚：[第一行叫什么, 第二行叫什么, 第一行是哪只脚] */
+function feet(turning: boolean, p: Pose, phase: number): [string, string, Side] {
+  if (turning) return ['外脚', '内脚', phase < 0.5 ? 'R' : 'L'];
+  // 板子横过来时分山上、山下，朝着山下时分左右
+  return Math.abs(p.yaw) > 45 * DEG ? ['山下脚', '山上脚', p.yaw > 0 ? 'R' : 'L'] : ['左脚', '右脚', 'L'];
 }
 
 interface Props {
@@ -62,21 +83,29 @@ interface Props {
   playing: Signal<boolean>;
   /** 停在某个相位（用于摆姿势），改变时跳过去 */
   freeze?: number | null;
+  /** 手机上只留播放、进度和慢放，把地方让给下面的文字 */
+  slim?: boolean;
   children?: ComponentChildren;
 }
 
-export function Player({ drill, look, playing, freeze = null, children }: Props) {
+export function Player({ drill, look, playing, freeze = null, slim = false, children }: Props) {
   const stage = useRef<Stage | null>(null);
+  const shown = useRef<Motion | null>(null);
   const dot = useRef<HTMLSpanElement>(null);
   const range = useRef<HTMLInputElement>(null);
   const pin = useRef<HTMLDivElement>(null);
   const leader = useRef<SVGSVGElement>(null);
-  const motion = useMemo(() => drillMotion(drill), [drill]);
+  const gauge = useRef<HTMLDivElement>(null);
+
+  const motion = look.run == null ? drillMotion(drill) : runMotion(drill, look.run);
+  const turning = kindOf(drill, look.run) === 'turns';
+  const start = startPhase(drill, look.run);
   const line = useMemo(() => traceTimeline(motion, { w: W, h: H }), [motion]);
+  const beats = useMemo(() => beatsOf(drill, look.run), [drill, look.run]);
   const view = useSignal<ViewName | null>(look.view);
   const speed = useSignal(0);
-  const beat = useSignal(beatAt(drill, startPhase(drill)));
-  const start = startPhase(drill);
+  const beat = useSignal(beatAt(beats, start));
+  const marks = look.overlays ?? [];
 
   // 系统要求减弱动态效果时不自动播放
   useEffect(() => {
@@ -84,9 +113,13 @@ export function Player({ drill, look, playing, freeze = null, children }: Props)
   }, []);
 
   const apply = (s: Stage) => {
+    if (shown.current !== motion) {
+      shown.current = motion;
+      s.setMotion(motion, { run: drill.terrain.run, phase: freeze ?? start, reach: drill.reach });
+    }
     // 下面留给字幕；俯视看朝向时再多留一点，箭头才不会出画面
-    s.setShift(0, look.view === 'top' && look.overlays?.includes('facing') ? 0.16 : 0.07);
-    s.setOverlays(look.overlays ?? []);
+    s.setShift(0, look.view === 'top' && marks.includes('facing') ? 0.16 : 0.07);
+    s.setOverlays(marks);
     s.setTuning(look.tuning ?? NO_TUNING);
     s.setWrong(look.wrong != null ? mistakeMotion(drill, look.wrong) : null);
     // 错误多半是整个人的姿势，镜头少推一点；两膝靠拢这种要凑近才看得出
@@ -95,24 +128,39 @@ export function Player({ drill, look, playing, freeze = null, children }: Props)
 
   useEffect(() => {
     if (stage.current) apply(stage.current);
-  }, [look.part, look.wrong, look.tone, look.tuning, look.view, (look.overlays ?? []).join()]);
+  }, [motion, look.part, look.wrong, look.tone, look.tuning, look.view, marks.join()]);
   // 和文字在同一帧里更新，按钮不会慢半拍
   useLayoutEffect(() => {
     view.value = look.view;
     stage.current?.setView(look.view);
-  }, [look.view, look.part, look.wrong]);
+  }, [look.view, look.part, look.wrong, motion]);
   useEffect(() => {
     if (freeze !== null) stage.current?.seek(freeze);
   }, [freeze]);
 
-  const onTick = ({ phase, anchor }: Tick) => {
+  const onTick = ({ phase, pose, anchor }: Tick) => {
     if (dot.current) {
       dot.current.style.left = `${phase * 100}%`;
       dot.current.style.top = `${(line.at(phase) / H) * 100}%`;
     }
     if (range.current) range.current.value = String(Math.round(phase * 1000));
-    const b = beatAt(drill, phase);
+    const b = beatAt(beats, phase);
     if (b !== beat.peek()) beat.value = b;
+    if (gauge.current) {
+      const [first, second, side] = feet(turning, pose, phase);
+      const { loadR, liftL, liftR } = pose.ch;
+      const rows = [
+        [first, side],
+        [second, side === 'L' ? 'R' : 'L'],
+      ] as const;
+      rows.forEach(([name, foot], i) => {
+        const row = gauge.current!.children[i] as HTMLElement;
+        const lift = foot === 'L' ? liftL : liftR;
+        if (row.firstElementChild!.textContent !== name) row.firstElementChild!.textContent = name;
+        row.style.setProperty('--load', (foot === 'R' ? loadR : 1 - loadR).toFixed(3));
+        row.classList.toggle('off', lift > 0.03);
+      });
+    }
     // 标签不动，线头跟着身体走
     const [a, svg] = [pin.current, leader.current];
     if (!svg) return;
@@ -130,20 +178,21 @@ export function Player({ drill, look, playing, freeze = null, children }: Props)
 
   const caption = look.caption ?? (look.pin ? '' : beat.value);
   const pace = speed.value === 0 ? '慢放' : `${SPEEDS[speed.value]}×`;
-  const legend = (look.overlays ?? []).map((o) => LEGEND[o]).join('\n');
+  const legend = marks.flatMap((o) => (o === 'load' ? [] : [LEGEND[o]])).join('\n');
+  const what = look.wrong != null ? `，常见错误“${drill.mistakes[look.wrong].name}”` : look.run != null ? `，${drill.runs[look.run].focus}` : '';
 
   return (
-    <div class="player">
+    <div class={`player ${slim ? 'is-slim' : ''}`}>
       <Viewer
-        label={`3D 小人演示：${drill.title}${look.wrong != null ? `，常见错误“${drill.mistakes[look.wrong].name}”` : ''}`}
+        label={`3D 小人演示：${drill.title}${what}`}
         poster={`${BASE}posters/${drill.id}.webp`}
         playing={playing.value}
         onStage={(s) => {
           stage.current = s;
-          s.setMotion(motion, { run: drill.terrain.run, phase: freeze ?? start, reach: drill.reach });
+          shown.current = null;
           s.setSpeed(SPEEDS[speed.value]);
-          s.setView(look.view);
           apply(s);
+          s.setView(look.view);
         }}
         onTick={onTick}
         onOrbit={() => {
@@ -161,7 +210,26 @@ export function Player({ drill, look, playing, freeze = null, children }: Props)
           </div>
         )}
         {caption && <p class="caption">{caption}</p>}
-        {legend && <p class="legend">{legend}</p>}
+        {(legend || marks.includes('load')) && (
+          <div class={`legend ${look.pin && marks.includes('load') ? 'low' : ''}`}>
+            {marks.includes('load') && (
+              <div class="gauge" aria-hidden="true">
+                <span class="gauge-name">力踩在哪</span>
+                <div ref={gauge}>
+                  <p>
+                    <span>外脚</span>
+                    <i />
+                  </p>
+                  <p>
+                    <span>内脚</span>
+                    <i />
+                  </p>
+                </div>
+              </div>
+            )}
+            {legend && <p>{legend}</p>}
+          </div>
+        )}
       </Viewer>
 
       <div class="controls">
@@ -183,7 +251,7 @@ export function Player({ drill, look, playing, freeze = null, children }: Props)
             step="5"
             defaultValue={String(start * 1000)}
             aria-label="动作进度"
-            aria-valuetext={`${partOfTurn(drill, Number(range.current?.value ?? start * 1000) / 1000)}：${beat.value}`}
+            aria-valuetext={`${partOfTurn(turning, Number(range.current?.value ?? start * 1000) / 1000)}：${beat.value}`}
             onInput={(e) => {
               const to = Number(e.currentTarget.value) / 1000;
               playing.value = false;

@@ -3,11 +3,13 @@ import { turns, clip, TurnSpec, ClipSpec, Motion } from '../src/engine/motion';
 import { Stage, ViewName } from '../src/engine/stage';
 
 declare global {
-  interface Window { sheet: (o: SheetOpts) => Promise<void>; mistakes: (ids: string[], w: number) => Promise<void>; ready: boolean }
+  interface Window { sheet: (o: SheetOpts) => Promise<void>; mistakes: (ids: string[], w: number) => Promise<void>; runs: (ids: string[], w: number) => Promise<void>; ready: boolean }
 }
 interface SheetOpts {
   turn?: Partial<TurnSpec>; clip?: ClipSpec; wrong?: Partial<TurnSpec>; drill?: string; mistake?: number;
   phases: number[]; views: ViewName[]; w?: number; h?: number; overlays?: any[]; zoom?: number; title?: string;
+  /** 镜头推近：[观察高度, 距离倍率] */
+  near?: [number, number];
 }
 const grid = document.getElementById('g')!;
 const canvas = document.createElement('canvas');
@@ -31,6 +33,15 @@ window.sheet = async (o) => {
   st.setMotion(m, { run: 'blue' });
   if (bad) st.setWrong(bad);
   st.setOverlays(o.overlays ?? []);
+  const { near } = o;
+  if (near) {
+    const s = st as unknown as { goal: () => { y: number; r: number } };
+    const goal = s.goal.bind(st);
+    s.goal = () => {
+      const g = goal();
+      return { ...g, y: near[0], r: g.r * near[1] };
+    };
+  }
   grid.style.gridTemplateColumns = `repeat(${o.phases.length}, ${w}px)`;
   for (const v of o.views) for (const p of o.phases) {
     st.seek(p); st.setView(v); st.settle();
@@ -62,6 +73,33 @@ window.mistakes = async (ids, w) => {
           const f = document.createElement('figure'); f.append(img);
           const c = document.createElement('figcaption'); c.textContent = (bad ? '✗ ' : '✓ ') + (p === ps[0] ? `${d.title}｜${m.name}` : p.toFixed(2)); f.append(c); grid.append(f);
         }
+      }
+    }
+  }
+  st.dispose();
+};
+/** 每一步单独的示范一行：六个时刻，配上那一刻的口令 */
+window.runs = async (ids, w) => {
+  const { runMotion, drillMotion, drillById, beatsOf, beatAt } = await import('../src/content/index');
+  const h = Math.round(w * 0.86);
+  canvas.style.width = w + 'px';
+  canvas.style.height = h + 'px';
+  const st = new Stage(canvas, { orbit: false });
+  st.resize();
+  grid.style.gridTemplateColumns = `repeat(6, ${w}px)`;
+  for (const id of ids) {
+    const d = drillById(id)!;
+    for (let i = -1; i < d.runs.length; i++) {
+      const m = i < 0 ? drillMotion(d) : runMotion(d, i);
+      if (i >= 0 && m === drillMotion(d)) continue;
+      st.setMotion(m, { run: d.terrain.run, reach: d.reach });
+      const beats = beatsOf(d, i < 0 ? null : i);
+      const cycle = i < 0 || !d.runs[i].demo?.clip ? d.motion.kind === 'turns' : false;
+      for (const p of cycle ? [0.03, 0.1, 0.18, 0.27, 0.36, 0.45] : [0.04, 0.24, 0.42, 0.6, 0.76, 0.94]) {
+        st.seek(p); st.setView((i < 0 ? undefined : d.runs[i].demo?.view) ?? d.view); st.settle();
+        const img = new Image(); img.src = canvas.toDataURL('image/jpeg', 0.85); await img.decode();
+        const f = document.createElement('figure'); f.append(img);
+        const c = document.createElement('figcaption'); c.textContent = `${i < 0 ? d.title : `${i + 1} ${d.runs[i].focus}`}｜${p.toFixed(2)} ${beatAt(beats, p)}`; f.append(c); grid.append(f);
       }
     }
   }

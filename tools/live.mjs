@@ -9,7 +9,7 @@ const ok = (name, pass, more = '') => out.push([pass, name, more]);
 
 /* 地址、状态码、分享信息 */
 const get = (path) => fetch(url + path, { redirect: 'follow' });
-for (const [path, want] of [['', 200], ['d/cradle/', 200], ['d/cradle', 200], ['go/cradle/', 200], ['fix/tails-wash/', 200], ['about/', 200], ['sw.js', 200], ['manifest.webmanifest', 200], ['share.jpg', 200], ['sitemap.xml', 200], ['没有这一页/', 404]]) {
+for (const [path, want] of [['', 200], ['s/stork/', 200], ['d/cradle/', 200], ['d/cradle', 200], ['go/cradle/', 200], ['fix/tails-wash/', 200], ['about/', 200], ['sw.js', 200], ['manifest.webmanifest', 200], ['share.jpg', 200], ['sitemap.xml', 200], ['没有这一页/', 404]]) {
   const r = await get(path);
   ok(`/${path}`, r.status === want, `${r.status} ${r.headers.get('content-type')}`);
 }

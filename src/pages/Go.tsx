@@ -1,12 +1,12 @@
 import { useSignal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef } from 'preact/hooks';
-import { DRILLS, drillById, nextOf, prevOf } from '../content';
+import { DRILLS, drillById, nextOf, stageOf } from '../content';
 import type { Drill } from '../content';
 import { link } from '../router';
 import { buzz, hasVoice, hush, keepAwake, speak } from '../session/device';
 import { Action, Session, reduce, restore, startSession, stepsOf } from '../session/session';
-import { canSave, logSession, openRun, progress, saveProgress, statusOf, today } from '../store/progress';
+import { canSave, countPassed, logSession, openRun, progress, saveProgress, statusOf, today } from '../store/progress';
 import { Check, Close, Mute, Sound, Warn } from '../ui/icons';
 import { RunLabel, TraceMark } from '../ui/marks';
 import { Zh, perLine } from '../ui/Zh';
@@ -146,11 +146,18 @@ export function GoPage({ d }: { d: Drill }) {
   );
   const at = (
     <p class="go-at">
-      {step.kind === 'warm' ? '热身' : step.kind === 'free' ? '最后一趟' : `第 ${runNo} 组`}
-      {runNo > 0 && <span class="go-of">，共 {d.runs.length} 组</span>}
+      {step.kind === 'warm' ? '热身' : step.kind === 'free' ? '最后一趟' : `第 ${runNo} 步`}
+      {runNo > 0 && <span class="go-of">，共 {d.runs.length} 步</span>}
       {screen === 'ride' && '，正在滑'}
     </p>
   );
+
+  /** 没做到是因为什么、怎么改。没说出原因时是空 */
+  const why = () => {
+    const { mistake } = s.value;
+    if (mistake === null || step.kind !== 'run') return null;
+    return mistake === 'run' ? d.runs[step.index].stuck : d.mistakes[mistake];
+  };
 
   let body: ComponentChildren;
   let foot: ComponentChildren;
@@ -160,7 +167,7 @@ export function GoPage({ d }: { d: Drill }) {
     body = (
       <>
         <H>{d.title}</H>
-        <p class="lead">{d.runs.length} 组，每组只想一件事。滑完停下来，再拿出手机。</p>
+        <p class="lead">{d.runs.length} 步，每步只想一件事。滑完停下来，再拿出手机。</p>
         <p class="go-where">
           <RunLabel run={d.terrain.run} note={d.terrain.note} />
         </p>
@@ -188,7 +195,7 @@ export function GoPage({ d }: { d: Drill }) {
       <>
         {from > 0 && (
           <button type="button" class="go-main" onClick={() => begin(from)}>
-            从第 {from + 1} 组接着练
+            从第 {from + 1} 步接着练
           </button>
         )}
         <button type="button" class={from > 0 ? 'go-side' : 'go-main'} onClick={() => begin(0)}>
@@ -198,7 +205,7 @@ export function GoPage({ d }: { d: Drill }) {
     );
   } else if (screen === 'ready') {
     const r = step.kind === 'run' ? d.runs[step.index] : null;
-    const fix = s.value.mistake !== null ? d.mistakes[s.value.mistake].fix : null;
+    const fix = why()?.fix;
     body = (
       <>
         <H big>{say}</H>
@@ -285,34 +292,59 @@ export function GoPage({ d }: { d: Drill }) {
       </>
     );
   } else if (screen === 'fix') {
-    const m = s.value.mistake !== null ? d.mistakes[s.value.mistake] : null;
-    const back = prevOf(d);
+    const w = why();
+    /** 连着两次没做到，先劝退一步：同一个练习的上一步，或者更简单的那个练习。整条路线的第一步没得退 */
+    const easier = d.back ? drillById(d.back) : undefined;
+    const tired = s.value.misses >= 2 && (runNo > 1 || !!easier);
     body = (
       <>
-        <H>{m ? m.fix : '换一段更缓的坡，速度放慢，再滑一次。'}</H>
-        {m ? (
-          <p class="lead">刚才是“{m.name}”。再滑一次，只改这一处。</p>
-        ) : (
-          <p class="lead">
-            还是找不到原因，就<a href={link.drill(d.id)}>回去看一眼慢放</a>。
-          </p>
-        )}
-        {s.value.misses >= 2 && (
+        <H>{w ? w.fix : '换一段更缓的坡，速度放慢，再滑一次。'}</H>
+        <p class="lead">{w ? `多半是这样：${w.why}` : '说不出原因也没关系。先慢下来，让动作有时间做完。'}</p>
+        {tired && (
           <p class="go-note">
             <b>连着两次没做到，退一步反而更快</b>
-            换一段更缓的坡{back && <>，或者先练<a href={link.go(back.id)}>{back.title}</a></>}。
+            退回去做顺了，再回来滑这一步。
           </p>
+        )}
+        {s.value.mistake === 'run' && (
+          <button type="button" class="go-text" onClick={() => act({ t: 'other' })}>
+            不像我的情况
+          </button>
+        )}
+        {tired && (
+          <button type="button" class="go-text" onClick={() => act({ t: 'next' })}>
+            不退，先往下练
+          </button>
         )}
       </>
     );
-    foot = (
+    const again = (
+      <button type="button" class={tired ? 'go-side' : 'go-main'} onClick={() => act({ t: 'again' })}>
+        再滑这一步
+      </button>
+    );
+    foot = !tired ? (
       <>
-        <button type="button" class="go-main" onClick={() => act({ t: 'again' })}>
-          再滑这一组
-        </button>
+        {again}
         <button type="button" class="go-side" onClick={() => act({ t: 'next' })}>
           先往下练
         </button>
+      </>
+    ) : runNo > 1 ? (
+      <>
+        <button type="button" class="go-main" onClick={() => act({ t: 'back' })}>
+          退回第 {runNo - 1} 步
+        </button>
+        {again}
+      </>
+    ) : (
+      <>
+        {easier && (
+          <a class="go-main" href={link.go(easier.id)}>
+            先练“{easier.title}”
+          </a>
+        )}
+        {again}
       </>
     );
   } else if (screen === 'pass') {
@@ -340,21 +372,29 @@ export function GoPage({ d }: { d: Drill }) {
   } else {
     const next = nextOf(d);
     const from = openRun(progress.value, d);
+    const level = stageOf(d);
+    const [got, all] = countPassed(progress.value, d.stage);
+    /** 这一级的练习全过了：该去对一遍这一级的过关标准 */
+    const whole = s.value.passed && got === all;
     body = s.value.passed ? (
       <>
         <Check class="go-done" size={96} />
         <H>过关了</H>
-        <p class="lead">{next ? `下一个练“${next.title}”：${next.goal}` : '整条路线走完了。回头挑一个最弱的，再练一遍。'}</p>
+        <p class="lead">{whole ? `${level.name}这一级的 ${all} 个练习都过了。对一遍这一级的过关标准，再往上走。` : next ? `下一个练“${next.title}”：${next.goal}` : '回头挑一个最弱的，再练一遍。'}</p>
       </>
     ) : (
       <>
         <H>今天先到这里</H>
-        <p class="lead">{from >= 0 ? `下次从第 ${from + 1} 组接着练：${d.runs[from].focus}。` : '每组都做到了，只差过关标准里的几条。下次先滑一趟，再对一遍。'}</p>
+        <p class="lead">{from >= 0 ? `下次从第 ${from + 1} 步接着练：${d.runs[from].focus}。` : '每一步都做到了，只差过关标准里的几条。下次先滑一趟，再对一遍。'}</p>
       </>
     );
     foot = (
       <>
-        {s.value.passed && next ? (
+        {whole ? (
+          <a class="go-main" href={`${link.stage(d.stage)}#exam`}>
+            对过关标准
+          </a>
+        ) : s.value.passed && next ? (
           <a class="go-main" href={link.drill(next.id)}>
             看下一个动作
           </a>
@@ -363,8 +403,8 @@ export function GoPage({ d }: { d: Drill }) {
             再看看动作
           </a>
         )}
-        <a class="go-side" href={link.home()}>
-          回路线
+        <a class="go-side" href={link.stage(d.stage)}>
+          回到这一级
         </a>
         {!canSave.value && <p class="go-note">浏览器不让这个网站保存数据，这次的进度关掉页面就没了。</p>}
       </>

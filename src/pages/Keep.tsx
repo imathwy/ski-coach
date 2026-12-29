@@ -2,14 +2,17 @@ import { useSignal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { link } from '../router';
 import { backupUrl, merge, unpack } from '../store/backup';
-import { EMPTY, Progress, progress, saveProgress } from '../store/progress';
+import { STAGES } from '../content';
+import { EMPTY, Progress, passedStage, progress, saveProgress } from '../store/progress';
 
 type Mode = 'idle' | 'copied' | 'by-hand' | 'paste' | 'incoming' | 'done' | 'clear';
 
 const count = (p: Progress) => {
   const list = Object.values(p.drills);
   const passed = list.filter((l) => l.passed).length;
-  return `练过 ${list.length} 个${passed ? `，过关 ${passed} 个` : ''}`;
+  const levels = STAGES.filter((s) => passedStage(p, s.id)).length;
+  const all = [list.length > 0 && `练过 ${list.length} 个`, passed > 0 && `过关 ${passed} 个`, levels > 0 && `过了 ${levels} 级`].filter(Boolean);
+  return all.join('，') || '勾了几条过关标准';
 };
 
 /** 你的进度：带到别的手机、清除 */
@@ -19,7 +22,7 @@ export function Keep() {
   const text = useSignal('');
   const bad = useSignal(false);
   const field = useRef<HTMLTextAreaElement>(null);
-  const has = Object.keys(progress.value.drills).length > 0;
+  const has = Object.keys(progress.value.drills).length > 0 || !!progress.value.exams;
 
   /** 打开的是带进度的链接：先问一句，再并进来 */
   useEffect(() => {
@@ -77,7 +80,7 @@ export function Keep() {
             并好了，现在{count(progress.value)}。<a href={`${link.home()}#route`}>去看路线</a>
           </p>
         )}
-        {mode.value === 'incoming' && incoming.value && <p>链接里有一份进度：{count(incoming.value)}。并进这台设备吗？同一个练习取最近一次，过关记录不会丢。</p>}
+        {mode.value === 'incoming' && incoming.value && <p>链接里有一份进度：{count(incoming.value)}。并进这台设备吗？同一个练习取最近一次，过关记录和勾过的标准不会丢。</p>}
         {mode.value === 'clear' && <p>全部进度都会清掉，找不回来。</p>}
       </div>
 

@@ -104,7 +104,7 @@
 @media (min-width: 60rem) {
   .fault {
     display: grid;
-    grid-template-columns: minmax(0, 1.55fr) minmax(20rem, 1fr);
+    grid-template-columns: minmax(0, 1.4fr) minmax(24rem, 1fr);
   }
   .fault .page-head {
     grid-column: 1 / -1;

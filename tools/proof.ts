@@ -1,12 +1,23 @@
-/** 打印练习的全部文字，方便通读校对：node tools/run-ts.mjs tools/proof.ts stem parallel */
-import { DRILLS } from '../src/content';
+/** 打印一级或几级的全部文字，方便通读校对：npm run -s proof -- stork parallel */
+import { STAGES, doneWhen, drillById, drillsOf } from '../src/content';
+import type { PracticeRun, Drill } from '../src/content';
+
 const want = process.argv.slice(3);
-for (const d of DRILLS.filter((x) => !want.length || want.includes(x.stage))) {
-  console.log(`\n### ${d.title}（${d.stage}/${d.id}）目标：${d.goal}\n为什么：${d.why}\n地形：${d.terrain.run} ${d.terrain.note}${d.caution ? `\n当心：${d.caution}` : ''}`);
-  console.log(`步骤：${d.steps.join(' / ')}`);
-  console.log(`字幕：${d.beats.map((b) => b[1]).join(' / ')}`);
-  for (const c of d.cues) console.log(`要领 ${c.say}：${c.feel}`);
-  for (const m of d.mistakes) console.log(`错误 ${m.name}：${m.looks} → ${m.fix}`);
-  for (const r of d.runs) console.log(`组 ${r.focus}：${r.how}｜${r.dose}｜${r.check}`);
-  console.log(`过关：${d.pass.join(' / ')}\n雪痕：${d.trace}｜出处 ${d.sources.join(',')}`);
+const step = (d: Drill, r: PracticeRun, i: number) => {
+  const see = r.stuck.see === undefined ? '' : `（看错的样子：${d.mistakes[r.stuck.see].name}）`;
+  const demo = r.demo ? `\n     小人：${[r.demo.view, ...(r.demo.beats ?? []).map((b) => b[1])].filter(Boolean).join(' / ') || '自己的动作，沿用练习的字幕'}` : '';
+  return `  ${i + 1}. ${r.focus}：${r.how}\n     ${r.dose}｜${r.check}→${doneWhen(r.check)}\n     没做到：${r.stuck.why}→ ${r.stuck.fix}${see}${demo}`;
+};
+for (const s of STAGES.filter((x) => !want.length || want.includes(x.id))) {
+  console.log(`\n\n# ${s.no} ${s.name}（${s.id}）${s.goal}\n适合：${s.fit}\n地形：${s.terrain}\n过关：${s.exam.how}\n${s.exam.items.map((x) => `  - ${x}`).join('\n')}`);
+  console.log(`做不到：\n${s.stuck.map((k) => `  - ${k.see}：${k.why}→ 退回“${drillById(k.go)!.title}”第 ${k.run + 1} 步：${drillById(k.go)!.runs[k.run].focus}`).join('\n')}`);
+  for (const d of drillsOf(s.id)) {
+    console.log(`\n## ${d.title}（${d.id}${d.alias ? `，也叫${d.alias}` : ''}）${d.goal}\n做什么：${d.act}\n为什么：${d.why}`);
+    console.log(`地形：${d.terrain.run} ${d.terrain.note}${d.caution ? `｜当心：${d.caution}` : ''}｜更简单的：${d.back ? drillById(d.back)!.title : '没有'}`);
+    console.log(`怎么做：${d.steps.join(' / ')}\n字幕：${d.beats.map((b) => b[1]).join(' / ')}`);
+    for (const c of d.cues) console.log(`要领 ${c.say}：${c.feel}`);
+    for (const m of d.mistakes) console.log(`错误 ${m.name}：${m.looks} 因为：${m.why} 改：${m.fix}`);
+    console.log(`分步：\n${d.runs.map((r, i) => step(d, r, i)).join('\n')}`);
+    console.log(`过关：${d.pass.join(' / ')}\n雪痕：${d.trace}｜出处 ${d.sources.join(',')}`);
+  }
 }

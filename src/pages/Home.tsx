@@ -1,13 +1,13 @@
 import { useSignal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
-import { DRILLS, STAGES, drillsOf, stageById } from '../content';
+import { DRILLS, STAGES, drillsOf, rungsOf, stageById } from '../content';
 import type { Stage as Level, StageId } from '../content';
 import { FAULTS } from '../content/faults';
 import { TURN, turns } from '../engine/motion';
 import type { Stage } from '../engine/stage';
 import { BASE, link } from '../router';
 import { inIosBrowser } from '../session/device';
-import { countPassed, nextDrill, openRun, progress, saveProgress, statusOf } from '../store/progress';
+import { countPassed, nextDrill, openRun, passedStage, progress, saveProgress, statusOf } from '../store/progress';
 import { Close, Forward, Pause, Play } from '../ui/icons';
 import { RunLabel, RunSign, StatusTag, TraceMark } from '../ui/marks';
 import { traceGlyph } from '../ui/trace';
@@ -16,7 +16,7 @@ import { Zh } from '../ui/Zh';
 
 const DEFAULT: StageId = 'parallel';
 
-/** 六级连成一条雪痕：从两道粗刷痕，收到两条细线 */
+/** 每一级连成一条雪痕：从两道粗刷痕，收到两条细线 */
 function LevelTrace({ seg, h, detail, hair, now, cls }: { seg: number; h: number; detail: number; hair: number; now: number; cls: string }) {
   return (
     <svg class={cls} viewBox={`0 0 ${seg * STAGES.length} ${h}`} aria-hidden="true">
@@ -63,7 +63,7 @@ function Hero() {
     <section class="hero" aria-labelledby="ask">
       <div class="hero-ask">
         <h1 id="ask">你在练哪种弯？</h1>
-        <p>选一级，看小人怎么做，再上雪一组一组练。</p>
+        <p>选一级，看小人一步一步演，再上雪照着练。</p>
       </div>
 
       <div class="hero-view">
@@ -82,7 +82,7 @@ function Hero() {
         </button>
       </div>
 
-      <div class="levels">
+      <div class="levels" style={{ '--n': STAGES.length }}>
         <LevelTrace cls="levels-s" seg={60} h={56} detail={9.5} hair={0.9} now={at} />
         <LevelTrace cls="levels-l" seg={200} h={132} detail={18} hair={1.5} now={at} />
         <input
@@ -124,12 +124,12 @@ function Hero() {
             <TraceMark drill={next} size={64} />
             <span>
               <strong>{next.title}</strong>
-              <span>{left >= 0 && next.runs[left] ? `上次停在第 ${left + 1} 组：${next.runs[left].focus}` : next.goal}</span>
+              <span>{left >= 0 && next.runs[left] ? `上次停在第 ${left + 1} 步：${next.runs[left].focus}` : next.goal}</span>
             </span>
           </a>
           <div class="next-act">
-            <a class="btn" href={link.drill(next.id)}>
-              看动作
+            <a class="btn" href={link.stage(id)}>
+              这一级怎么练
             </a>
             <a class="btn-snow" href={link.go(next.id)}>
               上雪练
@@ -195,11 +195,17 @@ function Route() {
               <header>
                 <RunSign run={s.run} no={s.no} size={44} />
                 <div>
-                  <h3 id={`${s.id}-h`}>{s.name}</h3>
+                  <div class="level-name">
+                    <h3 id={`${s.id}-h`}>{s.name}</h3>
+                    {passedStage(p, s.id) && <StatusTag s="passed" />}
+                  </div>
                   <p>{s.goal}</p>
                   <p class="level-meta">
                     {s.official}，{s.terrain}
                   </p>
+                  <a class="level-go" href={link.stage(s.id)}>
+                    分 {rungsOf(s.id).length} 步练，看怎样算过关
+                  </a>
                 </div>
               </header>
               <ol>

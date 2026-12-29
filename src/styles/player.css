@@ -68,6 +68,51 @@
   white-space: pre-line;
   pointer-events: none;
 }
+/* 镜头推近讲身体时，上面是头和肩膀，下面没有字幕，就让到下面来 */
+.legend.low {
+  top: auto;
+  bottom: 0.75rem;
+}
+/* 力踩在哪只脚：条越长，这只脚踩得越重 */
+.gauge {
+  padding-bottom: 0.25rem;
+}
+.gauge p {
+  color: var(--pine);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.5rem;
+}
+.gauge i {
+  position: relative;
+  width: 5rem;
+  height: 0.75rem;
+  background: var(--shade);
+  overflow: hidden;
+}
+.gauge i::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--hot);
+  transform: scaleX(var(--load, 0));
+  transform-origin: left;
+}
+.gauge .off i {
+  height: auto;
+  background: none;
+}
+.gauge .off i::before {
+  content: '离地';
+  position: static;
+  background: none;
+  transform: none;
+  font-style: normal;
+}
+.gauge + p {
+  margin-top: 0.25rem;
+}
 .leader {
   position: absolute;
   inset: 0;
@@ -95,6 +140,27 @@
 }
 .compare ~ .pin {
   top: 4.25rem;
+}
+/* 正在演第几步 */
+.now {
+  position: absolute;
+  top: 0.75rem;
+  left: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-right: 0.75rem;
+  background: var(--snow);
+  font: 400 1.3rem/1.1 var(--display);
+  pointer-events: none;
+}
+.now b {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  background: var(--yellow);
+  font-weight: 400;
 }
 .pin-wrong {
   background: var(--hot-ink);
@@ -224,7 +290,25 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 级别页：文字更要紧，手机上只留一行控制 */
+.is-slim .controls {
+  grid-template: 'play rail speed' auto / auto 1fr auto;
+}
+.is-slim .views {
+  display: none;
+}
+
 @media (max-width: 23rem) {
+  .pin,
+  .now {
+    font-size: 1.15rem;
+  }
+  .gauge-name {
+    display: none;
+  }
+  .gauge i {
+    width: 2.5rem;
+  }
   .controls {
     gap: 0.25rem 0.5rem;
   }

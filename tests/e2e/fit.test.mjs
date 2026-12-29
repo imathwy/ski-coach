@@ -1,4 +1,4 @@
-/** 上雪页面在矮屏上：每个练习的每一组都走一遍，要紧的内容不用滚动就能看全 */
+/** 上雪页面在矮屏上：每个练习的每一步都走一遍，要紧的内容不用滚动就能看全 */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
@@ -55,11 +55,22 @@ describe('矮屏', { concurrency: 4 }, () => {
           await on('unsure');
           await fits(page, '.go-trace', `${id} 说不准 ${n}`);
           await page.click('.go-no');
-          await on('which');
-          await page.locator('.go-pick button').first().click();
           await on('fix');
           await fits(page, '.go .lead', `${id} 改法 ${n}`);
-          await page.click('.go-side');
+          // 连着两次没做到：多出一段劝退一步的话
+          await page.evaluate(() => {
+            const s = JSON.parse(localStorage.getItem('yitang.session'));
+            localStorage.setItem('yitang.session', JSON.stringify({ ...s, misses: 2 }));
+          });
+          await page.reload();
+          await on('fix');
+          await fits(page, '.go .lead', `${id} 两次没做到 ${n}`);
+          await page.locator('.go-text', { hasText: '不像' }).click();
+          await on('which');
+          await page.locator('.go-pick button').nth(n % 3).click();
+          await on('fix');
+          await fits(page, '.go .lead', `${id} 自己认的错误 ${n}`);
+          await page.locator('.go-side, .go-text', { hasText: '先往下练' }).click();
           await page.waitForSelector('.go-fix', { state: 'detached' });
         }
       }

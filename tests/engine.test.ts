@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DRILLS, STAGES, drillMotion, mistakeMotion } from '../src/content';
-import { BODY } from '../src/engine/body';
+import { DRILLS, STAGES, drillMotion, mistakeMotion, runMotion } from '../src/content';
+import { BODY, SKI } from '../src/engine/body';
 import { DEG, V3, cross, dist, dot, headingFwd, headingLeft, norm, sub } from '../src/engine/math';
 import { Motion, sampleMotion, turns } from '../src/engine/motion';
 import { Pose, Side, solvePose } from '../src/engine/pose';
@@ -15,6 +15,7 @@ interface Case {
 const right: Case[] = [
   ...STAGES.map((s) => ({ name: `首页 ${s.name}`, motion: turns(s.demo) })),
   ...DRILLS.map((d) => ({ name: d.title, motion: drillMotion(d) })),
+  ...DRILLS.flatMap((d) => d.runs.flatMap((r, i) => (runMotion(d, i) === drillMotion(d) ? [] : [{ name: `${d.title}，${r.focus}`, motion: runMotion(d, i) }]))),
 ];
 const wrong: Case[] = DRILLS.flatMap((d) => d.mistakes.map((m, i) => ({ name: `${d.title}，${m.name}`, motion: mistakeMotion(d, i) })));
 
@@ -77,6 +78,19 @@ describe.each([...right, ...wrong])('$name', ({ motion }) => {
     }
   });
 
+  it('抬起来的板子悬在雪面上，板头板尾都不戳进雪里', () => {
+    for (const p of all)
+      for (const s of SIDES) {
+        if ((s === 'L' ? p.ch.liftL : p.ch.liftR) < 0.05) continue;
+        const { origin, frame } = p.ski[s];
+        // [离靴心多远, 板底在这里翘起多高]
+        for (const [at, rise] of [[SKI.front, 0.088], [0.6, 0], [-SKI.back, 0.012]]) {
+          const low = origin[1] + frame.fwd[1] * at + frame.up[1] * rise - Math.abs(frame.lat[1]) * SKI.tailHalf;
+          expect(low).toBeGreaterThan(-0.02);
+        }
+      }
+  });
+
   it('板子坐标系保持正交', () => {
     for (const p of all)
       for (const s of SIDES) {
@@ -117,8 +131,13 @@ function offBalance(m: Motion, p: number) {
 }
 
 describe('站得住：连续弯的合力始终穿过承重脚', () => {
-  const steady = DRILLS.filter((d) => d.motion.kind === 'turns' && !d.motion.spec.steps && !d.motion.spec.hold);
-  it.each(steady.map((d) => [d.title, drillMotion(d)] as const))('%s', (_, m) => {
+  const steady = DRILLS.flatMap((d) => {
+    if (d.motion.kind !== 'turns' || d.motion.spec.steps) return [];
+    const { spec } = d.motion;
+    const all = [{ name: d.title, spec, motion: drillMotion(d) }, ...d.runs.flatMap((r, i) => (r.demo?.turn ? [{ name: `${d.title}，${r.focus}`, spec: { ...spec, ...r.demo.turn }, motion: runMotion(d, i) }] : []))];
+    return all.filter((x) => !x.spec.hold);
+  });
+  it.each(steady.map((x) => [x.name, x.motion] as const))('%s', (_, m) => {
     for (const p of PHASES) expect(Math.abs(offBalance(m, p))).toBeLessThan(0.06);
   });
 });

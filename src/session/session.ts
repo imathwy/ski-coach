@@ -2,9 +2,9 @@ import type { Drill } from '../content';
 import type { Answer } from '../store/progress';
 
 /**
- * 上雪流程。教练在缆车上说一句，滑一组，停下来问一句，没做到就改一句再滑。
+ * 上雪流程。教练在缆车上说一句，滑一步，停下来问一句，没做到就改一句再滑。
  *
- *   开始 → [准备 → 滑 → 自查 →（没做到）像哪种错 → 怎么改 → 再滑 / 往下] × 每组
+ *   开始 → [准备 → 滑 → 自查 →（没做到）问题在哪、怎么改 → 再滑 / 退一步 / 往下] × 每一步
  *        → 正常滑一趟 → 过关标准 → 结束
  */
 export type Step = { kind: 'warm'; drill: Drill } | { kind: 'run'; index: number } | { kind: 'free' };
@@ -18,9 +18,9 @@ export interface Session {
   step: number;
   screen: Screen;
   answers: (Answer | null)[];
-  /** 自己认出来的错误；null = 都不像 */
-  mistake: number | null;
-  /** 这一组连续没做到几次 */
+  /** 没做到是因为什么：'run' = 这一步最常见的原因；数字 = 自己认出来的错误；null = 都不像 */
+  mistake: 'run' | number | null;
+  /** 这一步连续没做到几次 */
   misses: number;
   ticks: boolean[];
   passed: boolean;
@@ -32,7 +32,9 @@ export type Action =
   | { t: 'ride' }
   | { t: 'stop' }
   | { t: 'answer'; a: Answer }
+  | { t: 'other' }
   | { t: 'blame'; i: number | null }
+  | { t: 'back' }
   | { t: 'again' }
   | { t: 'next' }
   | { t: 'tick'; i: number }
@@ -74,11 +76,15 @@ export function reduce(s: Session, a: Action, steps: Step[]): Session {
       if ((s.screen !== 'check' && s.screen !== 'unsure') || step.kind !== 'run') return s;
       if (a.a === 'u' && s.screen === 'check') return { ...s, screen: 'unsure' };
       const answers = s.answers.map((x, i) => (i === step.index ? a.a : x));
-      if (a.a === 'n') return { ...s, answers, misses: s.misses + 1, screen: 'which' };
+      if (a.a === 'n') return { ...s, answers, misses: s.misses + 1, mistake: 'run', screen: 'fix' };
       return { ...advance(), answers };
     }
+    case 'other':
+      return s.screen === 'fix' ? { ...s, screen: 'which' } : s;
     case 'blame':
       return s.screen === 'which' ? { ...s, mistake: a.i, screen: 'fix' } : s;
+    case 'back':
+      return s.screen === 'fix' && steps[s.step - 1]?.kind === 'run' ? { ...s, step: s.step - 1, screen: 'ready', mistake: null, misses: 0 } : s;
     case 'again':
       return s.screen === 'fix' ? { ...s, screen: 'ready' } : s;
     case 'next':
@@ -103,6 +109,7 @@ export function restore(raw: string | null, d: Drill, day: string): Session | nu
       s.answers.length === d.runs.length &&
       Array.isArray(s.ticks) &&
       s.ticks.length === d.pass.length &&
+      (s.mistake === null || s.mistake === 'run' || !!d.mistakes[s.mistake]) &&
       Number.isInteger(s.step) &&
       s.step >= 0 &&
       s.step < d.runs.length + (s.warm ? 2 : 1);

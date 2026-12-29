@@ -1,4 +1,4 @@
-import { drillById } from './content';
+import { drillById, stageById } from './content';
 import { faultById } from './content/faults';
 import { SITE } from './meta';
 import { About } from './pages/About';
@@ -6,6 +6,7 @@ import { DrillPage } from './pages/Drill';
 import { FaultPage, FaultsPage } from './pages/Fix';
 import { GoPage } from './pages/Go';
 import { Home } from './pages/Home';
+import { StagePage } from './pages/Stage';
 import { link, route } from './router';
 
 declare const __VERSION__: string;
@@ -55,6 +56,7 @@ export function App() {
       {!go && <Header at={r.name} />}
       <main id="main" tabIndex={-1}>
         {r.name === 'home' && <Home />}
+        {r.name === 'stage' && <StagePage key={r.id} s={stageById(r.id)!} />}
         {r.name === 'drill' && <DrillPage key={r.id} d={drillById(r.id)!} />}
         {r.name === 'go' && <GoPage key={r.id} d={drillById(r.id)!} />}
         {r.name === 'faults' && <FaultsPage />}

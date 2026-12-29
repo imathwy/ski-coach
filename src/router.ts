@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals';
-import { drillById } from './content';
+import { drillById, stageById } from './content';
 import { faultById } from './content/faults';
+import type { StageId } from './content';
 import { metaOf } from './meta';
 
 /** 站点根路径，结尾带斜杠 */
@@ -8,6 +9,7 @@ export const BASE: string = import.meta.env.BASE_URL;
 
 export type Route =
   | { name: 'home' }
+  | { name: 'stage'; id: StageId }
   | { name: 'drill'; id: string }
   | { name: 'go'; id: string }
   | { name: 'faults' }
@@ -17,6 +19,7 @@ export type Route =
 
 export const link = {
   home: () => BASE,
+  stage: (id: StageId) => `${BASE}s/${id}/`,
   drill: (id: string) => `${BASE}d/${id}/`,
   go: (id: string) => `${BASE}go/${id}/`,
   faults: () => `${BASE}fix/`,
@@ -29,6 +32,7 @@ export function parse(pathname: string, base = BASE): Route {
   const [a, b, c] = rel.replace(/index\.html$/, '').split('/').filter(Boolean);
   if (!a) return { name: 'home' };
   if (c) return { name: 'missing' };
+  if (a === 's' && b && stageById(b as StageId)) return { name: 'stage', id: b as StageId };
   if (a === 'd' && b && drillById(b)) return { name: 'drill', id: b };
   if (a === 'go' && b && drillById(b)) return { name: 'go', id: b };
   if (a === 'fix' && !b) return { name: 'faults' };

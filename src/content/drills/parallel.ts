@@ -1,5 +1,5 @@
 import type { Drill } from '../types';
-import { BACKSEAT, FALL_IN } from '../presets';
+import { BACKSEAT } from '../presets';
 import { stageById, stemWedge } from '../stages';
 
 const demo = stageById('parallel')!.demo;
@@ -11,6 +11,8 @@ export const PARALLEL: Drill[] = [
     title: '平行式中弯',
     alias: ['平行转弯'],
     goal: '两块板一起换刃，一起转。',
+    act: '滑中弯，两只脚踝一起滚过去，滑到横过来再换。',
+    back: 'stem-turn',
     why: '会了它，蓝道才真正能滑。速度靠弯的形状来控制，弯滑得越完整，人越不慌。',
     terrain: { run: 'blue', note: '较陡的绿道、平整的蓝道' },
     motion: { kind: 'turns', spec: demo },
@@ -31,6 +33,7 @@ export const PARALLEL: Drill[] = [
       {
         name: '入弯先推一只板',
         looks: '一紧张，又推回了八字。',
+        why: '心里怕，身体就用回了老办法：先撑出去一只脚。',
         fix: '换弯前先站高，等两块板都放平了，再滚脚踝。',
         view: 'top', part: 'feet',
         turn: { wedge: stemWedge, wedgeEdge: 9, tipLead: 0 },
@@ -38,6 +41,7 @@ export const PARALLEL: Drill[] = [
       {
         name: '肩膀带着转',
         looks: '上身先拧过去，板尾一下甩开。',
+        why: '腿还没学会自己转，就先用上身去甩。',
         fix: '去做两趟“双手抱杖弯”，让胸口留在山下。',
         view: 'top', part: 'chest',
         turn: { sep: 0, twist: 28, skid: 28 },
@@ -45,16 +49,35 @@ export const PARALLEL: Drill[] = [
       {
         name: '后坐',
         looks: '弯尾越滑越快，收不住。',
+        why: '弯尾没有跟上板子，人被留在后面。',
         fix: '弯尾把手往前伸，压住鞋舌，再换弯。',
         view: 'side', part: 'hips',
         turn: BACKSEAT,
       },
     ],
     runs: [
-      { focus: '站高，放平，再滚', how: '换弯时特意站高，感到板子平了再进弯。', dose: '4 趟', check: '没有一次先推出去一只板？' },
-      { focus: '站在外脚上', how: '弯中随时抬一下内脚，看抬不抬得起来。', dose: '3 趟', check: '左弯和右弯都抬得起来？' },
-      { focus: '滑到横过来', how: '每个弯都滑完整，用弯的形状控制速度。', dose: '4 趟', check: '滑到底，没有越来越快？' },
-      { focus: '大弯接小一点的弯', how: '先滑 4 个大弯，再接 4 个小一点的弯。', dose: '2 趟', check: '换大小的时候，节奏没断？' },
+      {
+        focus: '站高，放平，再滚', how: '换弯时特意站高，感到板子平了再进弯。',
+        dose: '4 趟', check: '没有一次先推出去一只板？',
+        stuck: { why: '还没放平就急着转，只好先推出去一只脚。', fix: '换弯时先站高，说一声“平”，再滚脚踝。', see: 0 },
+      },
+      {
+        focus: '站在外脚上', how: '弯中随时抬一下内脚，看抬不抬得起来。',
+        dose: '3 趟', check: '左弯和右弯都抬得起来？',
+        stuck: { why: '重量还在两脚中间，或者人已经往弯里倒了。', fix: '外侧手往外靴的方向伸，再试着抬内脚。' },
+        demo: { turn: { inside: { lift: 0.09, tail: 9, from: 0.36, to: 0.76 } }, beats: [[0, '站高，两板放平'], [0.1, '踩住外脚'], [0.2, '抬一下内脚'], [0.37, '放下，滑完']] },
+      },
+      {
+        focus: '滑到横过来', how: '每个弯都滑完整，用弯的形状控制速度。',
+        dose: '4 趟', check: '滑到底，没有越来越快？',
+        stuck: { why: '弯没滑完就换，板子一直朝着山下。', fix: '等板头指到雪道边再换。觉得快了，就让它再往山上走一点。', see: 2 },
+        demo: { turn: { A: 72, T: 8.6 }, view: 'back', beats: [[0, '站高，两板放平'], [0.12, '踩住外脚'], [0.3, '继续转，别急着换'], [0.41, '横过来了，再换']] },
+      },
+      {
+        focus: '大弯接小一点的弯', how: '先滑 4 个大弯，再接 4 个小一点的弯。',
+        dose: '2 趟', check: '换大小的时候，节奏没断？',
+        stuck: { why: '小弯是急着拧出来的，没有先放平。', fix: '小弯也照样先放平，只是每一步都快一点。' },
+      },
     ],
     pass: ['蓝道连续 10 个弯，没有一次出现八字', '全程速度差不多', '左右弯一样大'],
     trace: '两条平行的窄刷痕，弯中稍宽，换弯处收细。',
@@ -66,6 +89,8 @@ export const PARALLEL: Drill[] = [
     title: '双手抱杖弯',
     alias: ['双手端杖', 'Horizontal Pole'],
     goal: '胸口一直朝着山下，转弯交给两条腿。',
+    act: '双杖横端在胸前滑中弯，杖一直对着山下。',
+    back: 'parallel',
     why: '上身一跟着板子转，下一个弯就得先把它转回来，自然慢半拍。把雪杖横着端在身前，它就成了仪表：杖歪了、转了，你一眼就能看到。',
     terrain: { run: 'blue', note: '平整、人少的蓝道，先从宽道开始' },
     motion: {
@@ -90,6 +115,7 @@ export const PARALLEL: Drill[] = [
       {
         name: '杖跟着板头转',
         looks: '弯滑到一半，杖已经指向雪道边了。',
+        why: '上身和腿锁在一起转，腰没有拧开。',
         fix: '放慢，弯变小。眼睛盯住山下的目标，别看板头。',
         view: 'top', part: 'chest',
         turn: { sep: 0, twist: 12, tilt: 0 },
@@ -97,6 +123,7 @@ export const PARALLEL: Drill[] = [
       {
         name: '杖往弯里歪',
         looks: '内侧手低、外侧手高，人正在往弯里倒。',
+        why: '内侧肩膀先掉下去，人在往弯里倒。',
         fix: '特意把内侧手抬高一点，外侧腰夹住。',
         view: 'front', part: 'hands',
         turn: { ang: 0, tilt: -15, out: 0.5 },
@@ -104,16 +131,35 @@ export const PARALLEL: Drill[] = [
       {
         name: '手缩回胸口',
         looks: '手一收，人就往后坐。',
+        why: '胳膊肘贴着肋骨。手一近，重心就往后走。',
         fix: '胳膊肘推到身体前面，像端着一个大托盘。',
         view: 'side', part: 'hands',
         turn: { ...BACKSEAT, arms: 'tucked' },
       },
     ],
     runs: [
-      { focus: '杖端平', how: '先滑两三个大弯，习惯手里横着两根杖。', dose: '2 趟', check: '从头到尾，杖都是平的？' },
-      { focus: '胸口对着那棵树', how: '在山下选一个目标。连续中弯，胸口一直对着它。', dose: '4 趟', check: '到了弯尾，杖还正对着山下？' },
-      { focus: '弯变小，杖不动', how: '缩到半条雪道宽，腿转得更快，杖照样不动。', dose: '4 趟', check: '换弯时，没有先把杖甩过去？' },
-      { focus: '放下杖，胸口照旧', how: '前半趟端杖，后半趟正常握杖，保持同样的上身。', dose: '3 趟', check: '正常握杖以后，胸口还朝着山下？' },
+      {
+        focus: '杖端平', how: '先滑两三个大弯，习惯手里横着两根杖。',
+        dose: '2 趟', check: '从头到尾，杖都是平的？',
+        stuck: { why: '手臂太松，或者身体往弯里歪，杖就跟着斜了。', fix: '把杖当成一盆满的水，内侧手特意抬高一点。', see: 1 },
+      },
+      {
+        focus: '胸口对着那棵树', how: '在山下选一个目标。连续中弯，胸口一直对着它。',
+        dose: '4 趟', check: '到了弯尾，杖还正对着山下？',
+        stuck: { why: '到弯尾时，上身跟着板头转走了。', fix: '弯的最后三分之一，特意把外侧手往山下推。', see: 0 },
+      },
+      {
+        focus: '弯变小，杖不动', how: '缩到半条雪道宽，腿转得更快，杖照样不动。',
+        dose: '4 趟', check: '换弯时，没有先把杖甩过去？',
+        stuck: { why: '腿转不快，就拿上身去带。', fix: '弯先放大一点，让大腿在胯里转。只看那棵树，不看板头。', see: 0 },
+        demo: { turn: { T: 4.4, v: 3.9, A: 48, skid: 19, sep: 0.98, flexA: 0.5, flexT: 0.3, stance: 0.28 }, beats: [[0, '杖不动，快转腿'], [0.22, '压外脚'], [0.36, '看着那棵树']] },
+      },
+      {
+        focus: '放下杖，胸口照旧', how: '前半趟端杖，后半趟正常握杖，保持同样的上身。',
+        dose: '3 趟', check: '正常握杖以后，胸口还朝着山下？',
+        stuck: { why: '手里没了参照，胸口又跟着板子转。', fix: '想象杖还端着。忘了感觉，就停下来再端半趟。', see: 0 },
+        demo: { turn: { arms: 'ready', plant: true }, beats: [[0, '正常握杖'], [0.09, '只转腿'], [0.23, '压外脚'], [0.38, '胸口还朝着山下']] },
+      },
     ],
     pass: ['连续 10 个弯，杖一直是平的，并且正对山下', '缩到半条雪道宽，杖也不晃', '正常握杖滑行时，站在山下的同伴一直看得到你的胸口'],
     trace: '和平时的平行式一样圆。弯尾要是突然刮宽，多半是上身跟着甩过去了。',
@@ -121,61 +167,13 @@ export const PARALLEL: Drill[] = [
     sources: ['canada', 'psianw', 'psia'],
   },
   {
-    id: 'stork',
-    stage: 'parallel',
-    title: '抬内脚弯',
-    alias: ['鹤立弯', 'Stork Turn', '提板尾'],
-    goal: '外脚一只脚，就撑得住整个弯。',
-    why: '嘴上说踩外脚，重量可能还在两脚中间。把内侧板尾抬起来，骗不了自己。',
-    terrain: { run: 'green', note: '绿道或缓蓝道，压过的雪面' },
-    motion: {
-      kind: 'turns',
-      spec: { ...demo, T: 7.4, v: 4.3, A: 54, slope: 11, skid: 11, tilt: 6, ang: 0.8, out: 0.92, plant: false, inside: { lift: 0.045, tail: 13 } },
-    },
-    view: 'quarter',
-    steps: [
-      '滑平行式中弯，进弯后把内侧板尾抬离雪面，板头轻轻点着雪。',
-      '全程站在外脚的脚弓上，两块板大致平行。',
-      '弯尾放下内脚，换脚，再抬另一边。',
-      '先从弯的中段抬，慢慢做到一进弯就抬。',
-    ],
-    beats: [[0, '抬起内侧板尾'], [0.12, '全部站到外脚'], [0.25, '站稳，别放下来'], [0.4, '轻轻放下，换脚']],
-    cues: [
-      { say: '板头留在雪上', feel: '只抬板尾，人就不会往后躲。', view: 'side', part: 'inside' },
-      { say: '站外脚脚弓', feel: '压力在脚弓正中，不在脚后跟。', view: 'side', part: 'outside', overlays: ['com'] },
-      { say: '外侧腰夹住', feel: '上身往外脚上方靠，内侧的胯轻轻提起来。', view: 'front', part: 'hips', overlays: ['com'] },
-    ],
-    mistakes: [
-      {
-        name: '往弯里倒',
-        looks: '内脚一抬，马上就掉回来。',
-        fix: '先把上身移到外脚上方，再抬脚。',
-        view: 'front', part: 'chest',
-        turn: { ...FALL_IN, inside: undefined },
-      },
-      {
-        name: '仰着抬',
-        looks: '板头翘起来，板尾拖在雪里。',
-        fix: '小腿压住鞋舌，把脚跟往屁股的方向提。',
-        view: 'side', part: 'inside',
-        turn: { ...BACKSEAT, arms: 'ready', inside: { lift: 0.1, tail: -10 } },
-      },
-    ],
-    runs: [
-      { focus: '抬起板尾，数到二', how: '斜滑降时抬山上脚的板尾，两个方向都试。', dose: '左右各 3 次', check: '数到二的时候，还站得住？' },
-      { focus: '弯中抬内脚', how: '板头朝山下时抬起内侧板尾，一直抬到弯尾。', dose: '3 趟', check: '左弯和右弯都抬得住？' },
-      { focus: '一进弯就抬', how: '一换弯就抬起新的内脚，整个弯只站外脚。', dose: '4 趟', check: '连续 4 个弯，内脚都没有中途掉下来？' },
-    ],
-    pass: ['连续 6 个弯，从入弯抬到弯尾', '内侧板头一直轻轻碰着雪', '弱的那一侧也做得到'],
-    trace: '外侧一条清楚的弧线，内侧只有一道很浅的划痕。',
-    sources: ['psia', 'psianw', 'canada'],
-  },
-  {
     id: 'thousand-steps',
     stage: 'parallel',
     title: '千步弯',
     alias: ['Thousand Steps', '碎步弯'],
     goal: '滑行中随时能换脚，重心跟得上板子。',
+    act: '一边转弯一边踏小步，换弯也不停。',
+    back: 'parallel',
     why: '一边转一边不停踏步，站得太靠后、太靠里，马上就踩不下去。它会逼着你一直留在板子正上方。',
     terrain: { run: 'green', note: '平整的绿道，宽一点' },
     motion: {
@@ -199,6 +197,7 @@ export const PARALLEL: Drill[] = [
       {
         name: '步子又大又慢',
         looks: '每一步都要晃一下才站稳。',
+        why: '每一步都想踩稳了再迈下一步，重心来回晃。',
         fix: '减小步幅，心里数拍子：一、二、三、四。',
         view: 'quarter', part: 'feet',
         turn: { steps: 6, tilt: 6 },
@@ -206,15 +205,37 @@ export const PARALLEL: Drill[] = [
       {
         name: '坐着踏步',
         looks: '板尾抬不起来，只能拖着走。',
+        why: '重心在脚后跟，板尾被体重压住了。',
         fix: '手往前伸，脚踝弯下去，抬脚时板头板尾一起离地。',
         view: 'side', part: 'hips',
         turn: BACKSEAT,
       },
     ],
     runs: [
-      { focus: '直滑踏步', how: '缓坡直滑，原地踏步一直到坡底。', dose: '2 趟', check: '板头和板尾是一起离地的？' },
-      { focus: '一个弯踏六步', how: '滑大一点的弯，边转边踏。', dose: '3 趟', check: '弯的中段也没有停下来？' },
-      { focus: '换弯也不停', how: '连着滑，换弯时继续踏。', dose: '3 趟', check: '换弯那几步没有乱？' },
+      {
+        focus: '直滑踏步', how: '缓坡直滑，原地踏步一直到坡底。',
+        dose: '2 趟', check: '板头和板尾是一起离地的？',
+        stuck: { why: '站得太靠后，只有板头抬得起来。', fix: '手往前伸，脚踝弯下去，像在原地小跑。', see: 1 },
+        demo: {
+          clip: {
+            T: 0.9, loop: 'cycle', slope: 6, dir: 0, speed: 3, flex: 0.38, bias: 0.5, stance: 0.32,
+            liftL: [[0, 0], [0.08, 0.02], [0.22, 0.12], [0.36, 0.1], [0.48, 0]],
+            liftR: [[0, 0], [0.5, 0], [0.58, 0.02], [0.72, 0.12], [0.86, 0.1], [0.98, 0]],
+            loadR: [[0, 0.5], [0.12, 0.95], [0.38, 0.95], [0.5, 0.5], [0.62, 0.05], [0.88, 0.05]],
+          },
+          beats: [[0, '小步，别停']],
+        },
+      },
+      {
+        focus: '一个弯踏六步', how: '滑大一点的弯，边转边踏。',
+        dose: '3 趟', check: '弯的中段也没有停下来？',
+        stuck: { why: '弯中重量没有完全到外脚，内脚就迈不出去。', fix: '步子再小一半。先踩住外脚，再挪内脚。', see: 0 },
+      },
+      {
+        focus: '换弯也不停', how: '连着滑，换弯时继续踏。',
+        dose: '3 趟', check: '换弯那几步没有乱？',
+        stuck: { why: '换弯时停下来想了一下，脚就断了。', fix: '嘴里一直数“一二、一二”，脚跟着嘴走。' },
+      },
     ],
     pass: ['连续 4 个弯，踏步没有断', '一个弯踏 6 步以上，弯还是圆的', '上身没有跟着左右晃'],
     trace: '一串错开的短弧，像羽毛一样排成一个大弯。',
@@ -226,6 +247,8 @@ export const PARALLEL: Drill[] = [
     title: '急停',
     alias: ['平行急停', 'Hockey Stop'],
     goal: '说停就停，停住时胸口还朝着山下。',
+    act: '直滑起速，两条腿一起把板子横过来停住。',
+    back: 'sideslip',
     why: '遇到突发情况，这是最快的停法。它也是上下分离的考试：腿转了九十度，胸口还留在山下。',
     terrain: { run: 'green', note: '平整的绿道或缓蓝道，身后没人' },
     motion: {
@@ -260,6 +283,7 @@ export const PARALLEL: Drill[] = [
       {
         name: '全身一起拧过去',
         looks: '停下时胸口对着雪道边，人容易往后倒。',
+        why: '腿没有单独转过，只会整个人一起转。',
         fix: '山下侧的手往前伸，指着山下，再转腿。',
         view: 'top', part: 'chest',
         clip: { torso: [[0, 0], [0.36, 0], [0.52, 88], [1, 92]], torsoLean: 0 },
@@ -267,15 +291,28 @@ export const PARALLEL: Drill[] = [
       {
         name: '往山上倒',
         looks: '怕速度，身体躲向山里，下面那块板打滑。',
+        why: '怕停不住，身体往山上躲，山下脚就空了。',
         fix: '重量压在山下脚，山下侧的肩膀放低。',
         view: 'front', part: 'chest',
         clip: { torsoLean: [[0, 0], [0.42, 0], [0.62, 30], [1, 22]], loadR: [[0, 0.5], [0.42, 0.5], [0.6, 0.24], [1, 0.3]] },
       },
     ],
     runs: [
-      { focus: '站高，转腿', how: '先用慢速练，两侧分开练。', dose: '左右各 4 次', check: '停下时，还在原来那条直线上？' },
-      { focus: '胸口留在山下', how: '停住以后保持三秒，低头检查胸口的方向。', dose: '左右各 4 次', check: '胸口还朝着山下？' },
-      { focus: '停在指定位置', how: '选一个标志，在它旁边停住。', dose: '左右各 3 次', check: '误差在一个板长以内？' },
+      {
+        focus: '站高，转腿', how: '先用慢速练，两侧分开练。',
+        dose: '左右各 4 次', check: '停下时，还在原来那条直线上？',
+        stuck: { why: '刃立得太早，板子还没横就咬住雪，带着人拐弯了。', fix: '先让板子平着横过来，溜一小段，再立刃。' },
+      },
+      {
+        focus: '胸口留在山下', how: '停住以后保持三秒，低头检查胸口的方向。',
+        dose: '左右各 4 次', check: '胸口还朝着山下？',
+        stuck: { why: '上身和板子一起拧过去了。', fix: '山下侧的手一直指着山下，再转腿。', see: 0 },
+      },
+      {
+        focus: '停在指定位置', how: '选一个标志，在它旁边停住。',
+        dose: '左右各 3 次', check: '误差在一个板长以内？',
+        stuck: { why: '转腿晚了，或者停的时候往山上倒，板子打滑。', fix: '提前两个板长就开始转。停的那一下，往山下脚上蹲。', see: 1 },
+      },
     ],
     pass: ['左右两侧都能急停，停在原来的直线上', '停住以后，不用挪脚就站得稳', '停在指定位置，误差一个板长以内'],
     trace: '两条直线，最后接一块扇形的刮痕。',

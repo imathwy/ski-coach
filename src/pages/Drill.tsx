@@ -1,26 +1,27 @@
 import { Signal, useSignal } from '@preact/signals';
 import { useMemo, useRef } from 'preact/hooks';
-import { drillMotion, drillsOf, nextOf, prevOf, stageOf } from '../content';
+import { drillById, drillMotion, drillsOf, nextOf, prevOf, stageOf } from '../content';
 import type { Drill } from '../content';
 import { faultsFor } from '../content/faults';
 import { sourceById } from '../content/sources';
 import { BASE, link } from '../router';
 import { Dial, KNOBS, NO_DIAL, judge, knobsFor, toTuning } from '../session/coach';
-import { openRun, progress, statusOf } from '../store/progress';
+import { markRun, openRun, progress, saveProgress, statusOf, today } from '../store/progress';
 import { Back, Check, Forward, Warn } from '../ui/icons';
 import { RunLabel, StatusTag, TraceMark } from '../ui/marks';
-import { Look, Player } from '../ui/Player';
+import { Look, Player, runLook } from '../ui/Player';
+import { Runs, didRun, stepId } from '../ui/Runs';
 
 type Tab = 'how' | 'cues' | 'wrong' | 'tune';
 const TABS: [Tab, string][] = [
   ['how', '怎么做'],
   ['cues', '要领'],
-  ['wrong', '常见错误'],
+  ['wrong', '做不到？'],
   ['tune', '自己摆'],
 ];
 
-/** 一组单选的行：点一行，小人就演这一行 */
-function Rows({ items, at, name }: { items: { title: string; text: string; more?: string }[]; at: Signal<number>; name: string }) {
+/** 单选的行：点一行，小人就演这一行 */
+function Rows({ items, at, name }: { items: { title: string; text: string; why?: string; fix?: string }[]; at: Signal<number>; name: string }) {
   return (
     <ul class="rows" aria-label={name}>
       {items.map((it, i) => (
@@ -29,11 +30,13 @@ function Rows({ items, at, name }: { items: { title: string; text: string; more?
             <strong>{it.title}</strong>
             <span>{it.text}</span>
           </button>
-          {it.more && at.value === i && (
-            <p class="remedy">
-              <b>改法</b>
-              {it.more}
-            </p>
+          {it.fix && at.value === i && (
+            <dl class="remedy">
+              <dt>问题在哪</dt>
+              <dd>{it.why}</dd>
+              <dt>马上改</dt>
+              <dd>{it.fix}</dd>
+            </dl>
           )}
         </li>
       ))}
@@ -43,7 +46,13 @@ function Rows({ items, at, name }: { items: { title: string; text: string; more?
 
 function Learn({ d }: { d: Drill }) {
   const s = stageOf(d);
+  const log = progress.value.drills[d.id];
+  const from = openRun(progress.value, d);
+  const easier = d.back ? drillById(d.back) : undefined;
   const tab = useSignal<Tab>('how');
+  /** 正在看第几步；null = 看完整动作 */
+  const run = useSignal<number | null>(null);
+  const runWrong = useSignal(false);
   const cue = useSignal(0);
   const err = useSignal(0);
   const showWrong = useSignal(true);
@@ -58,20 +67,24 @@ function Learn({ d }: { d: Drill }) {
   const c = d.cues[cue.value];
   const m = d.mistakes[err.value];
   const k = KNOBS.find((x) => x.id === knob.value);
+  const always = d.overlays ?? [];
   const look: Look =
     tab.value === 'cues'
-      ? { view: c.view, part: c.part, overlays: c.overlays, pin: c.say }
+      ? { view: c.view, part: c.part, overlays: [...always, ...(c.overlays ?? [])], pin: c.say }
       : tab.value === 'wrong'
-        ? { view: m.view, part: m.part, wrong: showWrong.value ? err.value : null, pin: showWrong.value ? m.name : '这样才对', tone: showWrong.value ? 'wrong' : 'right' }
+        ? { view: m.view, part: m.part, overlays: always, wrong: showWrong.value ? err.value : null, pin: showWrong.value ? m.name : '这样才对', tone: showWrong.value ? 'wrong' : 'right' }
         : tab.value === 'tune'
           ? { view: k?.view ?? 'quarter', part: null, overlays: ['com'], tuning, caption: verdict.say }
-          : { view: d.view };
+          : run.value !== null
+            ? runLook(d, run.value, runWrong.value)
+            : { view: d.view, overlays: always };
 
   const go = (t: Tab) => {
     if (t === tab.value) return;
     if (t === 'tune') playing.value = false;
     else if (tab.value === 'tune' && !matchMedia('(prefers-reduced-motion: reduce)').matches) playing.value = true;
     if (t === 'wrong') showWrong.value = true;
+    run.value = null;
     dial.value = NO_DIAL;
     knob.value = null;
     tab.value = t;
@@ -86,10 +99,23 @@ function Learn({ d }: { d: Drill }) {
     (tabs.current?.children[n] as HTMLElement).focus();
   };
 
+  const pick = (i: number | null) => {
+    run.value = i;
+    runWrong.value = false;
+  };
+  const done = (i: number) => {
+    if (!didRun(log, i)) saveProgress(markRun(progress.peek(), d, i, today()));
+    if (i + 1 < d.runs.length) {
+      pick(i + 1);
+      // 等这一步展开了再滚过去
+      requestAnimationFrame(() => document.getElementById(stepId(d, i + 1))?.scrollIntoView({ block: 'nearest' }));
+    } else document.getElementById('pass-h')?.scrollIntoView();
+  };
+
   return (
     <div class="learn">
       <header class="drill-head">
-        <a class="crumb" href={`${link.home()}#${s.id}`}>
+        <a class="crumb" href={link.stage(s.id)}>
           <Back size={18} />
           {s.name}，第 {drillsOf(s.id).indexOf(d) + 1} 个练习
         </a>
@@ -106,6 +132,12 @@ function Learn({ d }: { d: Drill }) {
 
       <div class="learn-stage">
         <Player drill={d} look={look} playing={playing} freeze={tab.value === 'tune' ? (d.motion.kind === 'turns' ? 0.26 : 0.55) : null}>
+          {tab.value === 'how' && run.value !== null && !runWrong.value && (
+            <p class="now" aria-hidden="true">
+              <b>{run.value + 1}</b>
+              {d.runs[run.value].focus}
+            </p>
+          )}
           {tab.value === 'wrong' && (
             <div class="compare" role="group" aria-label="对比">
               <button type="button" aria-pressed={showWrong.value} onClick={() => (showWrong.value = true)}>
@@ -129,14 +161,61 @@ function Learn({ d }: { d: Drill }) {
         </div>
         <div class="panel" role="tabpanel" id="panel" aria-labelledby={`tab-${tab.value}`}>
           {tab.value === 'how' && (
-            <ol class="steps">
-              {d.steps.map((s) => (
-                <li key={s}>{s}</li>
-              ))}
-            </ol>
+            <>
+              <ol class="steps">
+                {d.steps.map((s) => (
+                  <li key={s}>{s}</li>
+                ))}
+              </ol>
+              <h2 class="runs-h">分 {d.runs.length} 步练会它</h2>
+              <p class="where">
+                <RunLabel run={d.terrain.run} note={d.terrain.note} />
+              </p>
+              {d.caution && (
+                <p class="caution">
+                  <Warn size={22} />
+                  {d.caution}
+                </p>
+              )}
+              <Runs
+                d={d}
+                at={run.value}
+                wrong={runWrong.value}
+                log={log}
+                onPick={(i) => pick(run.value === i ? null : i)}
+                onWrong={(on) => (runWrong.value = on)}
+                onward={run.value !== null && run.value + 1 < d.runs.length ? '看下一步' : '对一遍过关标准'}
+                onDone={done}
+                back={(i) =>
+                  i > 0 ? (
+                    <button type="button" class="step-back" onClick={() => pick(i - 1)}>
+                      还是不行，退回第 {i} 步
+                    </button>
+                  ) : (
+                    easier && (
+                      <a class="step-back" href={link.drill(easier.id)}>
+                        还是不行，退回“{easier.title}”
+                      </a>
+                    )
+                  )
+                }
+              />
+              <a class="btn-snow btn-snow-big" href={link.go(d.id)}>
+                {from > 0 ? `上雪，接着练第 ${from + 1} 步` : log && from < 0 ? '上雪，再练一遍' : '上雪，从第 1 步开始'}
+              </a>
+            </>
           )}
           {tab.value === 'cues' && <Rows name="要领" at={cue} items={d.cues.map((x) => ({ title: x.say, text: x.feel }))} />}
-          {tab.value === 'wrong' && <Rows name="常见错误" at={err} items={d.mistakes.map((x) => ({ title: x.name, text: x.looks, more: x.fix }))} />}
+          {tab.value === 'wrong' && (
+            <>
+              <Rows name="常见错误" at={err} items={d.mistakes.map((x) => ({ title: x.name, text: x.looks, why: x.why, fix: x.fix }))} />
+              {easier && (
+                <p class="easier">
+                  改了还是不行，先退回去练<a href={link.drill(easier.id)}>{easier.title}</a>。
+                </p>
+              )}
+            </>
+          )}
           {tab.value === 'tune' && (
             <div class="tune">
               <p class={`verdict ${verdict.ok ? '' : 'bad'}`} aria-live="polite">
@@ -180,8 +259,6 @@ function Learn({ d }: { d: Drill }) {
 }
 
 export function DrillPage({ d }: { d: Drill }) {
-  const log = progress.value.drills[d.id];
-  const from = openRun(progress.value, d);
   const next = nextOf(d);
   const prev = prevOf(d);
   const related = faultsFor(d.id);
@@ -191,48 +268,6 @@ export function DrillPage({ d }: { d: Drill }) {
       <Learn d={d} />
 
       <div class="drill-body">
-        <section class="practice" aria-labelledby="practice-h">
-          <h2 id="practice-h">上雪怎么练</h2>
-          <p class="where">
-            <RunLabel run={d.terrain.run} note={d.terrain.note} />
-          </p>
-          {d.caution && (
-            <p class="caution">
-              <Warn size={22} />
-              {d.caution}
-            </p>
-          )}
-          <ol class="runs">
-            {d.runs.map((r, i) => {
-              const a = log?.runs[i];
-              return (
-                <li key={r.focus}>
-                  <h3>
-                    {r.focus}
-                    {a === 'y' && (
-                      <span class="tag tag-passed">
-                        <Check size={16} />
-                        上次做到了
-                      </span>
-                    )}
-                    {a === 'n' && <span class="tag tag-doing">上次没做到</span>}
-                  </h3>
-                  <p>{r.how}</p>
-                  <dl>
-                    <dt>滑多少</dt>
-                    <dd>{r.dose}</dd>
-                    <dt>停下来问自己</dt>
-                    <dd>{r.check}</dd>
-                  </dl>
-                </li>
-              );
-            })}
-          </ol>
-          <a class="btn-snow btn-snow-big" href={link.go(d.id)}>
-            {from > 0 ? `上雪，接着练第 ${from + 1} 组` : log && from < 0 ? '上雪，再练一遍' : '上雪，从第一组开始'}
-          </a>
-        </section>
-
         <section class="pass" aria-labelledby="pass-h">
           <h2 id="pass-h">做到这些，就过关</h2>
           <ul>
