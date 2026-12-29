@@ -36,6 +36,7 @@ export function Viewer({ label, poster, playing, zoom, onStage, onTick, onOrbit,
         const s = new Stage(canvas.current!, { zoom, onTick: (t) => cb.current.onTick?.(t), onOrbit: () => cb.current.onOrbit?.() });
         stage.current = s;
         onStage(s);
+        s.settle(); // 第一帧要和静态图对上，不从默认机位转过来
         state.value = 'ready';
       })
       .catch(() => {

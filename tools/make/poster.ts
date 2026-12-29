@@ -10,7 +10,7 @@ let stage: Stage | null = null;
 function shot(set: (s: Stage) => void): string {
   stage ??= new Stage(canvas, { orbit: false });
   set(stage);
-  stage.render();
+  stage.settle();
   return canvas.toDataURL('image/webp', 0.74);
 }
 const drill = (id: string) => {
@@ -29,7 +29,7 @@ const level = (id: string) => {
   const s = new Stage(fresh, { orbit: false });
   s.setShift(0, 0.02);
   s.setLive({ ...TURN, ...l.demo }, { run: l.run, slope: l.demo.slope ?? TURN.slope });
-  s.render();
+  s.settle();
   const url = fresh.toDataURL('image/webp', 0.74);
   s.dispose();
   return url;

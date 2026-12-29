@@ -61,6 +61,36 @@ describe('功能', { concurrency: 4 }, () => {
     await ctx.close();
   });
 
+  it('镜头转到一半就暂停：也会转到位，不会冻在半路', async () => {
+    const { page, ctx } = await open('d/cradle/');
+    await ready(page);
+    const scrub = (v) =>
+      page.locator('.rail input').evaluate((el, x) => {
+        el.value = x;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }, v);
+    /** 引线末端指着身体，能反映镜头的位置 */
+    const end = () => page.locator('.leader circle').evaluate((c) => [Number(c.getAttribute('cx')), Number(c.getAttribute('cy'))]);
+    // 先等镜头转好，再拖到同一个时刻：这是标准答案
+    await page.click('#tab-cues');
+    await page.waitForTimeout(2000);
+    await scrub(230);
+    await page.waitForTimeout(300);
+    const want = await end();
+    // 回到别的视角接着播放，再点一次要领，镜头转到一半时拖
+    await page.click('#tab-how');
+    await page.click('.play');
+    await page.waitForTimeout(1500);
+    assert.equal(await page.locator('.play').getAttribute('aria-label'), '停住');
+    await page.click('#tab-cues');
+    await page.waitForTimeout(150);
+    await scrub(230);
+    await page.waitForTimeout(2000);
+    const got = await end();
+    assert.ok(Math.hypot(got[0] - want[0], got[1] - want[1]) < 3, `应该指着 ${want}，实际在 ${got}`);
+    await ctx.close();
+  });
+
   it('上雪：没做到就给改法，页面被关掉能接着练，全部做到就过关', async () => {
     const { page, ctx, errors } = await open('go/cradle/');
     await page.click('.go-main');
@@ -136,7 +166,7 @@ describe('功能', { concurrency: 4 }, () => {
     await page.click('button:text-is("复制进度")');
     await page.locator('.keep', { hasText: '复制好了' }).waitFor();
     const url = await page.evaluate(() => navigator.clipboard.readText());
-    assert.match(url, /\/ski-coach\/about\/#p=1~transition~cradle\./);
+    assert.match(url, /\/about\/#p=1~transition~cradle\./);
 
     // 另一台手机：直接打开链接
     const other = await open(url.slice(url.indexOf('about/')));

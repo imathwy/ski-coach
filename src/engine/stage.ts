@@ -101,6 +101,8 @@ export class Stage {
   private w = 1;
   private h = 1;
   private shift: Shift = [0, 0];
+  private shiftNow: Shift = [0, 0];
+  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   private readonly v = new Vector3();
   private readonly cleanup: (() => void)[] = [];
   pose: Pose | null = null;
@@ -143,18 +145,12 @@ export class Stage {
       this.wrongTable = new TrackTable(m);
     }
     this.blendTo = m ? 1 : 0;
-    if (!this.playing) {
-      this.blend = this.blendTo;
-      this.render();
-    }
+    this.ease();
   }
 
   setTuning(t: Tuning) {
     this.tuning = { ...t };
-    if (!this.playing) {
-      this.tuningNow = { ...t };
-      this.render();
-    }
+    this.ease();
   }
 
   /** 首页：在不同级别的弯之间渐变 */
@@ -220,14 +216,13 @@ export class Stage {
   /* ------------------------------------------------------------ 播放 */
 
   play() {
-    if (this.playing || this.disposed) return;
     this.playing = true;
-    this.last = performance.now();
-    this.raf = requestAnimationFrame(this.loop);
+    this.wake();
   }
+  /** 只停住动作。正在进行的镜头、对错切换会继续放完，不会冻在半路 */
   pause() {
     this.playing = false;
-    cancelAnimationFrame(this.raf);
+    this.ease();
   }
   get isPlaying() {
     return this.playing;
@@ -245,22 +240,58 @@ export class Stage {
     return this.live ? fract(this.live.phase) : fract(this.u);
   }
 
-  private loop = (now: number) => {
-    if (!this.playing) return;
-    const dt = Math.min(0.05, (now - this.last) / 1000);
-    this.last = now;
-    this.advance(dt);
+  private wake() {
+    if (this.raf || this.disposed) return;
+    this.last = performance.now();
     this.raf = requestAnimationFrame(this.loop);
+  }
+  private loop = (now: number) => {
+    this.raf = 0;
+    const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
+    this.last = now;
+    this.advance(dt, this.playing);
+    if (this.playing || !this.settled) this.raf = requestAnimationFrame(this.loop);
   };
 
-  /** 推进 dt 秒并画一帧。测试里也直接调用 */
-  advance(dt: number) {
-    this.clock += dt;
+  /** 播放时由循环慢慢过渡；停着时补放一段过渡。系统要求减弱动态效果时直接到位 */
+  private ease() {
+    if (this.playing || this.disposed) return;
+    if (this.calm.matches) this.settle();
+    else this.wake();
+  }
+  /** 所有过渡直接到位，并画一帧。刚打开画面、生成静态图时用 */
+  settle() {
+    this.blend = this.blendTo;
+    this.tuningNow = { ...this.tuning };
+    this.shiftNow = this.shift;
+    this.cam = this.goal();
+    this.frame();
+  }
+  private get settled(): boolean {
+    const g = this.goal();
+    const close = (a: number, b: number, e: number) => Math.abs(a - b) < e;
+    return (
+      this.blend === this.blendTo &&
+      (Object.keys(this.tuning) as (keyof Tuning)[]).every((n) => close(this.tuning[n], this.tuningNow[n], 0.002)) &&
+      (!this.live || this.live.k >= 1) &&
+      this.shift.every((x, i) => close(x, this.shiftNow[i], 0.0005)) &&
+      close(this.nearest(g.az, this.cam.az), this.cam.az, 0.05) &&
+      close(g.el, this.cam.el, 0.05) &&
+      close(g.r, this.cam.r, 0.004) &&
+      close(g.y, this.cam.y, 0.002)
+    );
+  }
+
+  /** 推进 dt 秒并画一帧；run 为 false 时动作不走，只放过渡。工具脚本也直接调用 */
+  advance(dt: number, run = true) {
+    // 首页换级别换到一半：让它换完再停
+    const moving = run || (!!this.live && this.live.k < 1);
+    if (moving) this.clock += dt;
     const k = 1 - Math.exp(-dt * 7);
     this.blend += (this.blendTo - this.blend) * k;
     if (Math.abs(this.blend - this.blendTo) < 0.002) this.blend = this.blendTo;
     (Object.keys(this.tuning) as (keyof Tuning)[]).forEach((n) => (this.tuningNow[n] += (this.tuning[n] - this.tuningNow[n]) * k));
-    if (this.motion) {
+    if (this.motion && moving) {
       if (this.hold > 0) this.hold -= dt;
       else {
         const next = this.u + (dt * this.speed) / this.motion.T;
@@ -276,7 +307,7 @@ export class Stage {
         } else this.u = next;
       }
     }
-    this.render(dt);
+    this.render(dt, moving);
   }
 
   /* ------------------------------------------------------------ 视角 */
@@ -286,19 +317,13 @@ export class Stage {
     this.orbit = { az: 0, el: 0 };
     // 就近转过去
     this.cam.az = this.nearest(this.cam.az, this.goalAz());
-    if (!this.playing) this.snap();
+    this.ease();
   }
   setFocus(p: Part | null, near = 1) {
     this.part = p;
     this.near = near;
     this.rig.setFocus(p);
-    if (!this.playing) this.snap();
-  }
-  /** 不播放时直接跳到目标机位 */
-  private snap() {
-    const g = this.goal();
-    this.cam = { ...g };
-    this.render();
+    this.ease();
   }
   private goal() {
     const narrow = this.w / this.h < 0.95 ? 1.08 : 1;
@@ -315,7 +340,7 @@ export class Stage {
   }
   setOverlays(list: Overlay[]) {
     this.overlays.set(list);
-    if (!this.playing) this.render();
+    this.ease();
   }
 
   private goalAz(): number {
@@ -384,18 +409,20 @@ export class Stage {
   }
 
   setShift(right: number, up: number) {
-    if (right === this.shift[0] && up === this.shift[1]) return;
     this.shift = [right, up];
-    this.frame();
+    this.ease();
   }
 
-  private frame() {
+  private project() {
     const { w, h } = this;
-    const [right, up] = this.shift;
+    const [right, up] = this.shiftNow;
     this.camera.aspect = w / h;
     if (right || up) this.camera.setViewOffset(w, h, -w * right, h * up, w, h);
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
+  }
+  private frame() {
+    this.project();
     this.render();
   }
 
@@ -419,9 +446,9 @@ export class Stage {
     return c;
   }
 
-  render(dt = 0) {
+  render(dt = 0, moving = true) {
     if (this.disposed) return;
-    const c = this.channels(dt);
+    const c = this.channels(moving ? dt : 0);
     if (!c) return;
     const p = solvePose(c);
     this.pose = p;
@@ -448,6 +475,10 @@ export class Stage {
     this.cam.el += (goal.el - this.cam.el) * k;
     this.cam.r += (goal.r - this.cam.r) * k;
     this.cam.y += (goal.y - this.cam.y) * k;
+    if (this.shift.some((x, i) => x !== this.shiftNow[i])) {
+      this.shiftNow = this.shiftNow.map((x, i) => (Math.abs(this.shift[i] - x) < 0.0005 ? this.shift[i] : x + (this.shift[i] - x) * k)) as Shift;
+      this.project();
+    }
 
     const tx = lerp(p.support[0], p.com[0], 0.5);
     const tz = lerp(p.support[2], p.com[2], 0.5);
@@ -493,7 +524,8 @@ export class Stage {
 
   dispose() {
     this.disposed = true;
-    this.pause();
+    this.playing = false;
+    cancelAnimationFrame(this.raf);
     this.cleanup.forEach((f) => f());
     this.rig.dispose();
     this.hill.dispose();

@@ -33,7 +33,7 @@ window.sheet = async (o) => {
   st.setOverlays(o.overlays ?? []);
   grid.style.gridTemplateColumns = `repeat(${o.phases.length}, ${w}px)`;
   for (const v of o.views) for (const p of o.phases) {
-    st.seek(p); st.setView(v); st.setView(v); st.render();
+    st.seek(p); st.setView(v); st.settle();
     const img = new Image(); img.src = canvas.toDataURL('image/png'); await img.decode();
     const f = document.createElement('figure'); f.append(img);
     const c = document.createElement('figcaption'); c.textContent = `${o.title ?? ''} ${v} ${p.toFixed(2)}`; f.append(c); grid.append(f);
@@ -57,7 +57,7 @@ window.mistakes = async (ids, w) => {
         st.setMotion(drillMotion(d), { run: 'blue' });
         if (bad) st.setWrong(mistakeMotion(d, i));
         for (const p of ps) {
-          st.seek(p); st.setView(m.view); st.setFocus(m.part ?? null); st.render();
+          st.seek(p); st.setView(m.view); st.setFocus(m.part ?? null); st.settle();
           const img = new Image(); img.src = canvas.toDataURL('image/jpeg', 0.85); await img.decode();
           const f = document.createElement('figure'); f.append(img);
           const c = document.createElement('figcaption'); c.textContent = (bad ? '✗ ' : '✓ ') + (p === ps[0] ? `${d.title}｜${m.name}` : p.toFixed(2)); f.append(c); grid.append(f);
