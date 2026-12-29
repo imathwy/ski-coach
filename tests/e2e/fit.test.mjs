@@ -6,7 +6,9 @@ import { describe, it } from 'node:test';
 import { env, open, setup } from './browser.mjs';
 
 setup();
-const ids = [...readFileSync('dist/sitemap.xml', 'utf8').matchAll(/\/d\/([\w-]+)\//g)].map((m) => m[1]);
+/** 只改了几个练习时，ONLY="stork tap" 就只走这几个 */
+const only = process.env.ONLY?.split(' ');
+const ids = [...readFileSync('dist/sitemap.xml', 'utf8').matchAll(/\/d\/([\w-]+)\//g)].map((m) => m[1]).filter((id) => !only || only.includes(id));
 /** 小手机的浏览器窗口、最小的手机、常见手机的浏览器窗口、两种横屏 */
 const SIZES = [[375, 553], [320, 568], [390, 664], [844, 390], [667, 375]];
 
@@ -21,7 +23,7 @@ async function fits(page, seen, where) {
 }
 
 /** 每种屏幕开一页，从头走到尾：来回改窗口大小在 Safari 的内核里很慢。核多的机器再把练习分成几份 */
-const PARTS = availableParallelism() >= 16 ? 3 : 1;
+const PARTS = !only && availableParallelism() >= 16 ? 3 : 1;
 const JOBS = SIZES.flatMap((size) => Array.from({ length: PARTS }, (_, i) => [...size, ids.filter((_, j) => j % PARTS === i)]));
 describe('矮屏', { concurrency: JOBS.length }, () => {
   for (const [width, height, list] of JOBS) {

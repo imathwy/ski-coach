@@ -66,6 +66,8 @@ npm run proof       # 打印全部文字，通读校对用；后面可以加级�
 
 浏览器测试默认用系统里的 Chrome，也可以用 `CHROME_BIN` 指定。想在 Safari 的内核里测，先运行一次 `npx playwright-core install --with-deps webkit`，再运行 `E2E_BROWSER=webkit npm run test:e2e`。每次推送，流水线会把两种都测一遍。
 
+只改了几个练习的文字，想快点知道小屏上放不放得下：先构建，再运行 `ONLY="stork tap" node --test tests/e2e/fit.test.mjs`。
+
 | 目录 | 内容 |
 |---|---|
 | `src/content/` | 级别、主线练习（`drills/`）、更多动作（`more/`）、毛病、真人示范、资料出处。改教学内容只动这里 |

@@ -384,7 +384,7 @@ export const MORE_DYNAMIC: Drill[] = [
         name: '平着落地',
         looks: '落地时板子是平的，往旁边滑了一截。',
         why: '等脚着了地，才想起来倾脚踝。',
-        fix: '人还在空中，膝盖就先往回倾：往左跳，膝盖指向右边。往右跳，膝盖指向左边。',
+        fix: '人还在空中，膝盖就先往回倾：往左跳，膝盖指向右边。',
         view: 'front', part: 'shins',
         turn: { knee: -18, skid: 16, flexA: 0.2, flexT: 0.14 },
       },
