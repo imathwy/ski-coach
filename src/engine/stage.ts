@@ -1,0 +1,513 @@
+import { PCFSoftShadowMap, PerspectiveCamera, Vector3, WebGLRenderer } from 'three';
+import { DEG, TAU, V3, clamp, fract, lerp, mod, smooth } from './math';
+import { Motion, TurnSpec, sampleMotion, turnChannels } from './motion';
+import { Channels, Pose, mixChannels, solvePose } from './pose';
+import { Hill, Overlay, Overlays, Run } from './scene';
+import { Part, SkierRig } from './skier';
+import { TrackPoint, TrackTable, trackPoint } from './track';
+
+export type ViewName = 'quarter' | 'front' | 'back' | 'side' | 'top';
+
+interface View {
+  /** 方位角（度）：0 = 从山下往上看 */
+  az: number;
+  el: number;
+  r: number;
+  /** 方位跟着板头转（看前后重心时用） */
+  follow?: boolean;
+  /** 观察点高度 */
+  y?: number;
+}
+
+export const VIEWS: Record<ViewName, View> = {
+  quarter: { az: 32, el: 13, r: 5.5, y: 0.8 },
+  front: { az: 0, el: 9, r: 5.3, y: 0.8 },
+  back: { az: 180, el: 24, r: 5.8, y: 0.8 },
+  side: { az: 90, el: 6, r: 5.3, follow: true, y: 0.8 },
+  top: { az: 4, el: 76, r: 6.4, y: 0.5 },
+};
+
+/** 讲到某个部位时，镜头推近到那里：[观察高度, 距离倍率] */
+const CLOSE_UP: Record<Part, [number, number]> = {
+  head: [1.05, 0.8],
+  chest: [0.98, 0.78],
+  hands: [0.9, 0.82],
+  hips: [0.72, 0.76],
+  knees: [0.5, 0.66],
+  shins: [0.42, 0.64],
+  feet: [0.36, 0.72],
+  outside: [0.4, 0.7],
+  inside: [0.4, 0.7],
+};
+
+/** 实时微调：叠加在当前动作上，用于“动手调” */
+export interface Tuning {
+  /** 上下分离的增减，-1..1 */
+  sep: number;
+  /** 立刃增减（度） */
+  edge: number;
+  flex: number;
+  /** 重心前后（米） */
+  fore: number;
+  /** 反弓增减 -1..1 */
+  ang: number;
+}
+export const NO_TUNING: Tuning = { sep: 0, edge: 0, flex: 0, fore: 0, ang: 0 };
+
+export interface Tick {
+  /** 0..1 */
+  phase: number;
+  pose: Pose;
+  /** 身体部位在画布上的位置（像素） */
+  anchor: { x: number; y: number; on: boolean };
+}
+
+export interface StageOptions {
+  onTick?: (t: Tick) => void;
+  /** 手指横向拖动转视角 */
+  orbit?: boolean;
+  onOrbit?: () => void;
+  zoom?: number;
+}
+
+export class Stage {
+  private readonly renderer: WebGLRenderer;
+  private readonly camera = new PerspectiveCamera(30, 1, 0.1, 220);
+  private readonly hill = new Hill();
+  private readonly rig = new SkierRig();
+  private readonly overlays = new Overlays();
+
+  private motion: Motion | null = null;
+  private wrong: Motion | null = null;
+  private table: TrackTable | null = null;
+  private wrongTable: TrackTable | null = null;
+  private blend = 0;
+  private blendTo = 0;
+  private tuning: Tuning = { ...NO_TUNING };
+  private tuningNow: Tuning = { ...NO_TUNING };
+
+  /** 首页用：参数可以连续渐变的实时弯 */
+  private live: { from: TurnSpec; to: TurnSpec; k: number; now: TurnSpec; x: number; z: number; phase: number; L: TrackPoint[]; R: TrackPoint[]; half: number } | null = null;
+
+  private u = 0.2;
+  private hold = 0;
+  private speed = 1;
+  private playing = false;
+  private raf = 0;
+  private last = 0;
+  private clock = 0;
+  private disposed = false;
+
+  private view: View = { ...VIEWS.quarter };
+  private cam = { az: VIEWS.quarter.az, el: VIEWS.quarter.el, r: VIEWS.quarter.r, y: 0.82 };
+  private orbit = { az: 0, el: 0 };
+  private focusPt = new Vector3();
+  private focusInit = false;
+  private part: Part | null = null;
+  /** 需要更大画幅的动作（比如举着杖） */
+  private reach = 1;
+  private w = 1;
+  private h = 1;
+  private readonly v = new Vector3();
+  private readonly cleanup: (() => void)[] = [];
+  pose: Pose | null = null;
+
+  constructor(private readonly canvas: HTMLCanvasElement, private readonly opts: StageOptions = {}) {
+    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFSoftShadowMap;
+    this.hill.slope.add(this.rig.root, this.overlays.root);
+    if (opts.orbit !== false) this.bindOrbit();
+    const ro = new ResizeObserver(() => this.resize());
+    ro.observe(canvas);
+    this.cleanup.push(() => ro.disconnect());
+    this.resize();
+  }
+
+  /* ------------------------------------------------------------ 动作 */
+
+  setMotion(m: Motion, o: { run: Run; phase?: number; reach?: number }) {
+    this.live = null;
+    this.motion = m;
+    this.table = new TrackTable(m);
+    this.wrong = null;
+    this.wrongTable = null;
+    this.blend = this.blendTo = 0;
+    let half = 6;
+    for (let i = 0; i <= 60; i++) half = Math.max(half, Math.abs(m.at(i / 60).x) + 4.5);
+    this.hill.configure({ slope: m.slope, half, run: o.run });
+    this.rig.setPolesVisible(m.poles);
+    this.reach = o.reach ?? 1;
+    this.u = o.phase ?? 0.1;
+    this.focusInit = false;
+    this.render();
+  }
+
+  /** 设定 / 取消“常见错误”。切换时平滑过渡，方便对比 */
+  setWrong(m: Motion | null) {
+    if (m) {
+      this.wrong = m;
+      this.wrongTable = new TrackTable(m);
+    }
+    this.blendTo = m ? 1 : 0;
+    if (!this.playing) {
+      this.blend = this.blendTo;
+      this.render();
+    }
+  }
+
+  setTuning(t: Tuning) {
+    this.tuning = { ...t };
+    if (!this.playing) {
+      this.tuningNow = { ...t };
+      this.render();
+    }
+  }
+
+  /** 首页：在不同级别的弯之间渐变 */
+  setLive(spec: TurnSpec, o: { run: Run; slope: number }) {
+    if (!this.live) {
+      this.motion = null;
+      this.live = { from: spec, to: spec, k: 1, now: spec, x: 0, z: 0, phase: 0.12, L: [], R: [], half: 11 };
+      this.hill.configure({ slope: o.slope, half: 11, run: o.run });
+      this.warmLive();
+    } else {
+      this.live.from = this.live.now;
+      this.live.to = spec;
+      this.live.k = this.playing ? 0 : 1;
+      if (!this.playing) {
+        this.live.now = spec;
+        this.live.L = [];
+        this.live.R = [];
+        this.warmLive();
+      }
+      this.hill.configure({ slope: o.slope, half: 11, run: o.run });
+    }
+    this.rig.setPolesVisible(spec.poles);
+    this.render();
+  }
+
+  private warmLive() {
+    // 先滑出一段轨迹，画面一出来就有弯
+    for (let i = 0; i < 260; i++) this.stepLive(1 / 30);
+  }
+
+  private stepLive(dt: number): Channels {
+    const l = this.live!;
+    if (l.k < 1) {
+      l.k = Math.min(1, l.k + dt / 1.1);
+      const t = smooth(l.k);
+      const now = { ...l.to } as TurnSpec;
+      (Object.keys(l.to) as (keyof TurnSpec)[]).forEach((key) => {
+        const a = l.from[key];
+        const b = l.to[key];
+        if (typeof a === 'number' && typeof b === 'number') (now as unknown as Record<string, number>)[key] = lerp(a, b, t);
+      });
+      const wa = l.from.wedge;
+      const wb = l.to.wedge;
+      const at = (w: TurnSpec['wedge'], q: number) => (typeof w === 'number' ? w : w(q));
+      now.wedge = (q) => lerp(at(wa, q), at(wb, q), t);
+      l.now = l.k >= 1 ? l.to : now;
+    }
+    l.phase += dt / l.now.T;
+    const c = turnChannels(l.now, fract(l.phase));
+    l.x += Math.sin(c.dir) * l.now.v * dt;
+    l.z += Math.cos(c.dir) * l.now.v * dt;
+    // 慢慢拉回雪道中线，避免参数渐变后跑偏
+    l.x *= 1 - 0.05 * dt;
+    c.x = l.x;
+    c.z = l.z;
+    for (const s of ['L', 'R'] as const) {
+      l[s].push(trackPoint(c, s));
+      if (l[s].length > 400) l[s].shift();
+    }
+    return c;
+  }
+
+  /* ------------------------------------------------------------ 播放 */
+
+  play() {
+    if (this.playing || this.disposed) return;
+    this.playing = true;
+    this.last = performance.now();
+    this.raf = requestAnimationFrame(this.loop);
+  }
+  pause() {
+    this.playing = false;
+    cancelAnimationFrame(this.raf);
+  }
+  get isPlaying() {
+    return this.playing;
+  }
+  setSpeed(s: number) {
+    this.speed = s;
+  }
+  /** 跳到某个相位（保持当前循环数） */
+  seek(phase: number) {
+    this.u = Math.floor(this.u) + clamp(phase, 0, 0.9999);
+    this.hold = 0;
+    if (!this.playing) this.render();
+  }
+  get phase() {
+    return this.live ? fract(this.live.phase) : fract(this.u);
+  }
+
+  private loop = (now: number) => {
+    if (!this.playing) return;
+    const dt = Math.min(0.05, (now - this.last) / 1000);
+    this.last = now;
+    this.advance(dt);
+    this.raf = requestAnimationFrame(this.loop);
+  };
+
+  /** 推进 dt 秒并画一帧。测试里也直接调用 */
+  advance(dt: number) {
+    this.clock += dt;
+    const k = 1 - Math.exp(-dt * 7);
+    this.blend += (this.blendTo - this.blend) * k;
+    if (Math.abs(this.blend - this.blendTo) < 0.002) this.blend = this.blendTo;
+    (Object.keys(this.tuning) as (keyof Tuning)[]).forEach((n) => (this.tuningNow[n] += (this.tuning[n] - this.tuningNow[n]) * k));
+    if (this.motion) {
+      if (this.hold > 0) this.hold -= dt;
+      else {
+        const next = this.u + (dt * this.speed) / this.motion.T;
+        if (this.motion.loop === 'once' && Math.floor(next) > Math.floor(this.u)) {
+          // 单段动作：停在最后一拍，再从头来
+          this.u = Math.floor(this.u) + 0.9999;
+          if (this.hold === 0) this.hold = 0.9;
+          else {
+            this.hold = 0;
+            this.u = Math.floor(this.u) + 1;
+            this.focusInit = false;
+          }
+        } else this.u = next;
+      }
+    }
+    this.render(dt);
+  }
+
+  /* ------------------------------------------------------------ 视角 */
+
+  setView(name: ViewName) {
+    this.view = { ...VIEWS[name] };
+    this.orbit = { az: 0, el: 0 };
+    // 就近转过去
+    this.cam.az = this.nearest(this.cam.az, this.goalAz());
+    if (!this.playing) this.snap();
+  }
+  setFocus(p: Part | null) {
+    this.part = p;
+    this.rig.setFocus(p);
+    if (!this.playing) this.snap();
+  }
+  /** 不播放时直接跳到目标机位 */
+  private snap() {
+    const g = this.goal();
+    this.cam = { ...g };
+    this.render();
+  }
+  private goal() {
+    const narrow = this.w / this.h < 0.95 ? 1.08 : 1;
+    const [y, k] = this.part ? CLOSE_UP[this.part] : [this.view.y ?? 0.8, 1];
+    const top = this.view.el > 60;
+    return {
+      az: this.goalAz(),
+      el: this.view.el + this.orbit.el,
+      r: this.view.r * (this.opts.zoom ?? 1) * this.reach * narrow * (top ? lerp(1, k, 0.55) : k),
+      y: top ? 0.5 : y,
+    };
+  }
+  setOverlays(list: Overlay[]) {
+    this.overlays.set(list);
+    if (!this.playing) this.render();
+  }
+
+  private goalAz(): number {
+    const yaw = this.view.follow && this.pose ? (this.pose.ch.dir / DEG) * 0.9 : 0;
+    return this.view.az + yaw + this.orbit.az;
+  }
+  private nearest(a: number, b: number) {
+    return b + (mod(a - b + 180, 360) - 180);
+  }
+
+  private bindOrbit() {
+    const el = this.canvas;
+    let id = -1;
+    let px = 0;
+    let py = 0;
+    const down = (e: PointerEvent) => {
+      if (id !== -1) return;
+      id = e.pointerId;
+      px = e.clientX;
+      py = e.clientY;
+      el.setPointerCapture(id);
+    };
+    const move = (e: PointerEvent) => {
+      if (e.pointerId !== id) return;
+      this.orbitBy(-(e.clientX - px) * 0.4, (e.clientY - py) * 0.22);
+      px = e.clientX;
+      py = e.clientY;
+    };
+    const up = (e: PointerEvent) => {
+      if (e.pointerId === id) id = -1;
+    };
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    this.cleanup.push(() => {
+      el.removeEventListener('pointerdown', down);
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+    });
+  }
+
+  orbitBy(az: number, el: number) {
+    this.orbit.az += az;
+    this.orbit.el = clamp(this.orbit.el + el, 3 - this.view.el, 84 - this.view.el);
+    this.opts.onOrbit?.();
+    if (!this.playing) {
+      this.cam.az = this.goalAz();
+      this.cam.el = this.view.el + this.orbit.el;
+      this.render();
+    }
+  }
+
+  /* ------------------------------------------------------------ 绘制 */
+
+  resize() {
+    const w = this.canvas.clientWidth || 1;
+    const h = this.canvas.clientHeight || 1;
+    if (w === this.w && h === this.h) return;
+    this.w = w;
+    this.h = h;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.render();
+  }
+
+  private channels(dt: number): Channels | null {
+    if (this.live) return dt > 0 ? this.stepLive(dt * this.speed) : this.liveNow();
+    if (!this.motion) return null;
+    let c = sampleMotion(this.motion, this.u);
+    if (this.blend > 0 && this.wrong) {
+      const b = sampleMotion(this.wrong, this.u);
+      b.x = c.x;
+      b.z = c.z;
+      c = mixChannels(c, b, this.blend);
+    }
+    return tune(c, this.tuningNow);
+  }
+  private liveNow(): Channels {
+    const l = this.live!;
+    const c = turnChannels(l.now, fract(l.phase));
+    c.x = l.x;
+    c.z = l.z;
+    return c;
+  }
+
+  render(dt = 0) {
+    if (this.disposed) return;
+    const c = this.channels(dt);
+    if (!c) return;
+    const p = solvePose(c);
+    this.pose = p;
+    this.rig.apply(p, this.clock);
+    this.overlays.update(p);
+    if (this.live) {
+      this.hill.trackL.update(this.live.L, true);
+      this.hill.trackR.update(this.live.R, true);
+    } else {
+      const t = this.blend > 0.5 && this.wrongTable ? this.wrongTable : this.table!;
+      this.hill.trackL.update(t.collect(this.u, 'L', c), this.motion!.loop === 'cycle');
+      this.hill.trackR.update(t.collect(this.u, 'R', c), this.motion!.loop === 'cycle');
+    }
+    this.hill.follow(p);
+    this.updateCamera(p, dt);
+    this.renderer.render(this.hill.scene, this.camera);
+    this.opts.onTick?.({ phase: this.phase, pose: p, anchor: this.anchor(p) });
+  }
+
+  private updateCamera(p: Pose, dt: number) {
+    const goal = this.goal();
+    const k = dt > 0 ? 1 - Math.exp(-dt * 5.5) : this.focusInit ? 0 : 1;
+    this.cam.az += (this.nearest(goal.az, this.cam.az) - this.cam.az) * k;
+    this.cam.el += (goal.el - this.cam.el) * k;
+    this.cam.r += (goal.r - this.cam.r) * k;
+    this.cam.y += (goal.y - this.cam.y) * k;
+
+    const tx = lerp(p.support[0], p.com[0], 0.5);
+    const tz = lerp(p.support[2], p.com[2], 0.5);
+    if (!this.focusInit) {
+      this.focusPt.set(tx, 0, tz);
+      this.focusInit = true;
+    } else if (dt > 0) {
+      const kf = 1 - Math.exp(-dt * 9);
+      this.focusPt.x += (tx - this.focusPt.x) * kf;
+      this.focusPt.z += (tz - this.focusPt.z) * kf;
+    } else this.focusPt.set(tx, 0, tz);
+
+    const a = this.cam.az * DEG;
+    const e = this.cam.el * DEG;
+    const { x, z } = this.focusPt;
+    const r = this.cam.r;
+    this.hill.toWorld(x + Math.sin(a) * Math.cos(e) * r, this.cam.y + Math.sin(e) * r, z + Math.cos(a) * Math.cos(e) * r, this.camera.position);
+    this.hill.toWorld(x, this.cam.y, z, this.v);
+    this.camera.up.set(0, 1, 0);
+    this.camera.lookAt(this.v);
+    this.camera.updateMatrixWorld();
+  }
+
+  private anchor(p: Pose) {
+    const outer = p.ch.loadR >= 0.5 ? 'R' : 'L';
+    const inner = outer === 'R' ? 'L' : 'R';
+    const at: Record<Part, V3> = {
+      chest: [lerp(p.waist[0], p.neck[0], 0.6), lerp(p.waist[1], p.neck[1], 0.6), lerp(p.waist[2], p.neck[2], 0.6)],
+      hips: p.pelvis,
+      hands: p.arm[outer].hand,
+      knees: p.leg[outer].knee,
+      shins: p.leg[outer].ankle,
+      feet: p.leg[outer].ankle,
+      outside: p.leg[outer].ankle,
+      inside: p.leg[inner].ankle,
+      head: p.head,
+    };
+    if (!this.part) return { x: 0, y: 0, on: false };
+    const q = at[this.part];
+    this.hill.toWorld(q[0], q[1], q[2], this.v).project(this.camera);
+    return { x: ((this.v.x + 1) / 2) * this.w, y: ((1 - this.v.y) / 2) * this.h, on: true };
+  }
+
+  dispose() {
+    this.disposed = true;
+    this.pause();
+    this.cleanup.forEach((f) => f());
+    this.rig.dispose();
+    this.hill.dispose();
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+  }
+}
+
+/** 把“动手调”的量叠加到当前通道上 */
+export function tune(c: Channels, t: Tuning): Channels {
+  if (!t.sep && !t.edge && !t.flex && !t.fore && !t.ang) return c;
+  const yaw = (c.yawL + c.yawR) / 2;
+  const s = clamp((c.edgeL + c.edgeR) / (2 * 25 * DEG), -1, 1);
+  const o = { ...c };
+  o.torsoYaw = c.torsoYaw + (t.sep > 0 ? -c.torsoYaw * t.sep : (yaw * 1.12 - c.torsoYaw) * -t.sep);
+  o.headYaw = c.headYaw + (o.torsoYaw - c.torsoYaw) * 0.6;
+  const e = t.edge * DEG * s;
+  o.edgeL += e;
+  o.edgeR += e;
+  o.lean += e;
+  o.torsoLean = c.torsoLean + e * 0.35 + (t.ang > 0 ? -t.ang * 16 * DEG * s : (c.lean - c.torsoLean) * -t.ang);
+  o.flex = clamp(c.flex + t.flex, 0, 1);
+  o.fore = c.fore + t.fore;
+  return o;
+}
+
+export { TAU };
