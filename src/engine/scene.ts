@@ -6,6 +6,7 @@ import {
 import { Forest, forest, ridges, seeded, sky } from './backdrop';
 import { SKI } from './body';
 import { DEG, headingFwd, headingLeft, mod } from './math';
+import type { Motion, Prop } from './motion';
 import { C } from './palette';
 import type { Pose } from './pose';
 import { SUN, Spray, TrackRibbon } from './snow';
@@ -76,6 +77,10 @@ export class Hill {
   private static readonly TREE_TILE = 88;
   private static readonly STAKE_GAP = 11;
   private static readonly STAKES = 14;
+  private static readonly PROPS = 24;
+  /** 横在雪上的杖、插在雪里的短桩 */
+  private readonly props: Record<Prop['kind'], InstancedMesh>;
+  private laid: Pick<Motion, 'props' | 'drift' | 'loop'> = { drift: [0, 0], loop: 'once' };
 
   constructor() {
     this.scene.fog = new Fog(new Color(C.sky), 26, 78);
@@ -113,6 +118,18 @@ export class Hill {
     this.discs = new InstancedMesh(disc, this.discMat, Hill.STAKES * 2);
     this.stakes.frustumCulled = this.discs.frustumCulled = false;
     this.slope.add(this.stakes, this.discs);
+
+    const prop = (geo: BufferGeometry, color: number) => {
+      const m = new InstancedMesh(geo, new MeshLambertMaterial({ color }), Hill.PROPS);
+      m.castShadow = true;
+      m.frustumCulled = m.visible = false;
+      this.slope.add(m);
+      return m;
+    };
+    this.props = {
+      bar: prop(new CylinderGeometry(0.016, 0.016, 1.24, 8).rotateZ(Math.PI / 2).translate(0, 0.022, 0), C.pine),
+      stub: prop(new CylinderGeometry(0.024, 0.036, 0.42, 12).translate(0, 0.21, 0), 0xff7a3c),
+    };
   }
 
   configure(o: { slope: number; half: number; run: Run }) {
@@ -122,6 +139,13 @@ export class Hill {
     this.slope.updateMatrixWorld(true);
     this.discMat.color.set(RUN_COLOR[o.run]);
     this.lastTile = NaN;
+  }
+
+  /** 摆上这个动作要用的东西 */
+  lay(m: Pick<Motion, 'props' | 'drift' | 'loop'>) {
+    this.laid = m;
+    this.lastTile = NaN;
+    for (const k of ['bar', 'stub'] as const) this.props[k].visible = !!m.props?.some((o) => o.kind === k);
   }
 
   toWorld(x: number, y: number, z: number, out: Vector3): Vector3 {
@@ -177,6 +201,25 @@ export class Hill {
     }
     this.stakes.instanceMatrix.needsUpdate = true;
     this.discs.instanceMatrix.needsUpdate = true;
+    this.place(z);
+  }
+
+  /** 摆的东西跟着循环往山下重复：身后留一点，身前多摆一些 */
+  private place(z: number) {
+    const { props = [], loop, drift } = this.laid;
+    const seat = { bar: 0, stub: 0 };
+    for (const o of props) {
+      const lap = loop === 'cycle' ? Math.max(1, drift[1]) : Infinity;
+      const [from, to] = lap === Infinity ? [0, 0] : [Math.ceil((z - 12 - o.at[1]) / lap), Math.floor((z + 28 - o.at[1]) / lap)];
+      for (let k = from; k <= to && seat[o.kind] < Hill.PROPS; k++) {
+        this.m4.compose(this.pv.set(o.at[0] + drift[0] * k, 0, o.at[1] + drift[1] * k), o.kind === 'bar' ? this.turn.identity() : this.q, this.sv.setScalar(1));
+        this.props[o.kind].setMatrixAt(seat[o.kind]++, this.m4);
+      }
+    }
+    for (const k of ['bar', 'stub'] as const) {
+      this.props[k].count = seat[k];
+      this.props[k].instanceMatrix.needsUpdate = true;
+    }
   }
 
   /** 镜头外的树不画。一圈九十多棵，同时看得见的不到一半 */

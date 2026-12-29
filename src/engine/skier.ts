@@ -105,6 +105,8 @@ export class SkierRig {
   private readonly plain: Material[] = [];
   private readonly bones: Record<string, Object3D> = {};
   private readonly skis: Record<Side, SkiMesh>;
+  /** 固定器：没穿板的脚上不画 */
+  private readonly binds: Record<Side, Mesh[]> = { L: [], R: [] };
   private readonly poles: Record<Side, Group>;
   private readonly legs: Record<Side, Sleeve>;
   private readonly arms: Record<Side, Sleeve>;
@@ -215,8 +217,7 @@ export class SkierRig {
       add(low, b.toe, M.steel, { outline: false });
       add(low, b.low, M.dark, { outline: false });
       add(low, b.sole, M.rubber, { outline: false });
-      add(low, bind.dark, M.rubber);
-      add(low, bind.bright, M.stripe, { outline: false });
+      this.binds[s] = [add(low, bind.dark, M.rubber), add(low, bind.bright, M.stripe, { outline: false })];
 
       const hand = joint(`glove${s}`);
       add(hand, glove[s], M[`glove${s}`]);
@@ -257,7 +258,10 @@ export class SkierRig {
       this.legs[s].update(leg.hip, leg.knee, leg.ankle, ski.frame.lat);
       setFrame(b[`cuff${s}`], leg.ankle, frameFrom(sub(leg.knee, leg.ankle), ski.frame.fwd));
       setFrame(b[`shell${s}`], ski.origin, ski.frame);
-      this.skis[s].update(ski);
+      const worn = p.ch.bare !== s;
+      this.skis[s].mesh.visible = worn;
+      for (const m of this.binds[s]) m.visible = worn;
+      if (worn) this.skis[s].update(ski);
       setFrame(this.skis[s].mesh, ski.origin, ski.frame);
 
       const a = p.arm[s];

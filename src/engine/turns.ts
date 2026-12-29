@@ -1,0 +1,414 @@
+/**
+ * 连续弯：把“弯型 + 技术参数”变成随相位变化的通道。
+ *
+ * 路线用正弦生成曲线：行进方向 ψ(p) = -A·cos(2πp)。
+ *   p = 0    换弯（板头朝右坡），接着向左转
+ *   p = 0.25 左弯弯中，板头正对滚落线
+ *   p = 0.5  换弯（板头朝左坡），接着向右转
+ *   p = 0.75 右弯弯中
+ */
+import { ArmSpec, arm } from './arms';
+import { DEG, TAU, clamp, fract, keys, lerp, mod, plateau } from './math';
+import type { Motion } from './motion';
+import { G, Hop, flight, hopping, integrate, leap, wedgeStance } from './path';
+import type { Channels, Side } from './pose';
+
+/** 抬内脚。时刻按半个循环算：0 = 换弯，1 = 下一次换弯 */
+export interface Inside {
+  /** 靴子离雪多高（米） */
+  lift: number;
+  /** 抬着的时候，脚踝再往小脚趾那一侧倾多少度 */
+  tip?: number;
+  /** 不是一直抬着，而是一下一下点雪，半个循环点几下 */
+  taps?: number;
+  /** 1 = 反过来抬外脚，只用内脚滑 */
+  outer?: number;
+  /** 板尾比板头多抬多少度 */
+  tail?: number;
+  /** 板头往外侧板上方交叉多少度；负数 = 板头往弯里撇开 */
+  cross?: number;
+  /** 抬起时外脚承重 */
+  load?: number;
+  /** 开始抬、完全放下的时刻 */
+  from?: number;
+  to?: number;
+  /** 0..1：这个动作做到几成。首页换级别时用来渐变 */
+  mix?: number;
+}
+const INSIDE = { tail: 0, tip: 0, taps: 0, outer: 0, cross: 0, load: 1, from: 0.02, to: 0.94, mix: 1 };
+
+/** 两种抬脚之间的过渡；没有抬脚的那一边当作抬了 0 */
+export function mixInside(a: Inside | undefined, b: Inside | undefined, t: number): Inside | undefined {
+  if (!a && !b) return undefined;
+  const none = (x: Inside): Inside => ({ ...x, lift: 0, tail: 0, cross: 0, mix: 0 });
+  const p = { ...INSIDE, ...(a ?? none(b!)) };
+  const q = { ...INSIDE, ...(b ?? none(a!)) };
+  const o = { ...q };
+  (Object.keys(q) as (keyof typeof q)[]).forEach((k) => (o[k] = lerp(p[k], q[k], t)));
+  return o;
+}
+
+export interface TurnSpec {
+  T: number;
+  v: number;
+  /** 换弯时板头偏离滚落线的角度 */
+  A: number;
+  slope: number;
+  /** 搓雪角：板子比行进方向多转进弯里多少度。0 = 纯刻滑 */
+  skid: number;
+  skidLag: number;
+  /** 膝踝比腿再往弯里多压的角度 */
+  knee: number;
+  /** 立刃提前量（占整个循环的比例） */
+  lead: number;
+  /** <1 立刃更快到位、保持更久；>1 更柔 */
+  sharp: number;
+  /** 反弓：0 = 整个人一起倒，1 = 上身保持直立 */
+  ang: number;
+  /** 上身再往弯外侧压多少度 */
+  tilt: number;
+  /** 上下分离：0 = 上身跟着板转，1 = 始终正对山下 */
+  sep: number;
+  /** 上身抢着往弯里转多少度（错误动作用） */
+  twist: number;
+  /** 弯中外脚承重比例 */
+  out: number;
+  flexA: number;
+  flexT: number;
+  flexLag: number;
+  /** 犁式半开角（度），可随半弯进度 q 变化 */
+  wedge: number | ((q: number) => number);
+  /** 犁式内刃立刃角 */
+  wedgeEdge: number;
+  stance: number;
+  tipLead: number;
+  fore: number;
+  pitch: number;
+  arms: ArmSpec;
+  plant: boolean;
+  poles: boolean;
+  /** 弯中抬起内侧板 */
+  inside?: Inside;
+  /** 白关弯：新外脚先抬着，过一段再放下承重 */
+  late?: boolean;
+  /** 边转边踏步，每个循环踏多少步 */
+  steps?: number;
+  /** 换弯处放慢，留出平板滑行的时间 0..0.9 */
+  hold: number;
+  /** 内侧板少立多少度（A 字腿，错误动作用） */
+  aFrame: number;
+  /** 弯中两脚再分开多少（米） */
+  spread: number;
+  /** 只穿一只板：写的是没穿板的那只脚 */
+  bare?: Side;
+  /** 边滑边前后搓脚，每个循环搓几个来回 */
+  shuffle?: number;
+  /** 边转边跳：每个循环跳 n 下，每下离雪 h 米。at 是第一下在空中最高点的时刻 */
+  hop?: { n: number; h: number; at?: number };
+}
+
+export const TURN: TurnSpec = {
+  T: 7,
+  v: 4.6,
+  A: 60,
+  slope: 12,
+  skid: 14,
+  skidLag: 0.03,
+  knee: 3,
+  lead: 0.01,
+  sharp: 1,
+  ang: 0.75,
+  tilt: 0,
+  sep: 0.5,
+  twist: 0,
+  out: 0.85,
+  flexA: 0.46,
+  flexT: 0.2,
+  flexLag: 0.05,
+  wedge: 0,
+  wedgeEdge: 11,
+  stance: 0.3,
+  tipLead: 0.09,
+  fore: 0,
+  pitch: 0,
+  arms: 'ready',
+  plant: true,
+  poles: true,
+  hold: 0,
+  aFrame: 0,
+  spread: 0,
+};
+
+/** 换弯处放慢的时间映射及其导数 */
+const warpOf = (hold: number, p: number) => p - (hold / (2 * TAU)) * Math.sin(2 * TAU * p);
+const rateOf = (hold: number, p: number) => 1 - hold * Math.cos(2 * TAU * p);
+
+/** 雪面支撑力的水平分量 / 法向分量。换弯留平板时，板子给不出侧向力，倾斜随之归零 */
+function support(s: TurnSpec, p: number): { gx: number; gz: number; dir: number } {
+  const W = warpOf(s.hold, p);
+  const dir = -s.A * DEG * Math.cos(TAU * W);
+  const rate = (s.A * DEG * Math.sin(TAU * W) * TAU * rateOf(s.hold, p)) / s.T;
+  const n = G * Math.cos(s.slope * DEG);
+  const d = 0.25 - Math.abs(mod(p, 0.5) - 0.25);
+  const flat = 1 - s.hold * Math.exp(-((d / 0.05) ** 2));
+  const side = s.v * rate;
+  return {
+    dir,
+    gx: ((side * Math.cos(dir)) / n) * flat,
+    gz: ((-side * Math.sin(dir) - G * Math.sin(s.slope * DEG)) / n) * flat,
+  };
+}
+
+/** 平衡所需的整体倾斜角（弧度，向左为正） */
+function tiltAt(s: TurnSpec, p: number): number {
+  const f = support(s, p);
+  return Math.atan(f.gx * Math.cos(f.dir) - f.gz * Math.sin(f.dir));
+}
+
+/** 把一个完整循环的相位与参数，变成姿态通道（不含路径位置） */
+export function turnChannels(s: TurnSpec, p: number): Channels {
+  const W = warpOf(s.hold, p);
+  const s0 = Math.sin(TAU * W);
+  const sig = Math.sign(s0) * Math.pow(Math.abs(s0), s.sharp);
+  const { gx, gz, dir } = support(s, p);
+  const skid = s.skid * DEG * Math.sin(TAU * (W - s.skidLag));
+  const q = fract(W * 2);
+  const w = (typeof s.wedge === 'number' ? s.wedge : s.wedge(q)) * DEG;
+  const yaw = dir + skid;
+
+  // 倾斜由力学决定；立刃可以比倾斜早一点到位
+  const lean = tiltAt(s, p);
+  const top = Math.atan((s.v * s.A * DEG * TAU * (1 + s.hold)) / (s.T * G * Math.cos(s.slope * DEG)));
+  const tip = tiltAt(s, p + s.lead);
+  const rel = clamp(tip / top, -1, 1);
+  const E = tip + s.knee * DEG * rel;
+  const we = s.wedgeEdge * DEG * clamp(w / (15 * DEG), 0, 1.5);
+  let yawL = yaw - w;
+  let yawR = yaw + w;
+  const slack = s.aFrame * DEG * Math.abs(rel);
+  let edgeL = E - we - (rel > 0 ? slack : 0);
+  let edgeR = E + we + (rel < 0 ? slack : 0);
+
+  const loadShape = Math.tanh(sig * 1.9) / Math.tanh(1.9);
+  let loadR = 0.5 + (s.out - 0.5) * loadShape;
+  let bias = -1;
+  let liftL = 0;
+  let liftR = 0;
+  let pitchL = 0;
+  let pitchR = 0;
+
+  const P = mod(W, 1);
+  if (s.inside) {
+    const { lift, tail, tip, taps, outer, cross, load, from, to, mix } = { ...INSIDE, ...s.inside };
+    // 左弯抬左脚，右弯抬右脚
+    const up = (start: number) => {
+      const k = (mod(P - start + 0.25, 1) - 0.25) * 2;
+      const on = plateau(k, from, from + 0.16, to - 0.14, to);
+      return taps ? on * Math.sin(Math.PI * taps * clamp((k - from) / (to - from), 0, 1)) ** 2 : on;
+    };
+    const [upL, upR] = outer ? [up(0.5), up(0)] : [up(0), up(0.5)];
+    edgeL += tip * DEG * upL;
+    edgeR -= tip * DEG * upR;
+    liftL = lift * upL;
+    liftR = lift * upR;
+    pitchL = tail * DEG * upL;
+    pitchR = tail * DEG * upR;
+    yawL -= cross * DEG * upL;
+    yawR += cross * DEG * upR;
+    if (cross) {
+      // 抬起的板端平，不跟着立刃
+      edgeL = lerp(edgeL, edgeL * 0.2, upL);
+      edgeR = lerp(edgeR, edgeR * 0.2, upR);
+    }
+    loadR = lerp(loadR, load, upL * mix);
+    loadR = lerp(loadR, 1 - load, upR * mix);
+  }
+  if (s.late) {
+    // 白关弯：先在旧外脚上滚过去，过了滚落线前再把新外脚放下来承重
+    const pr = mod(P + 0.2, 1); // 左弯起点在 0.2
+    const pl = mod(P + 0.7, 1);
+    const upR = plateau(pr, 0.12, 0.17, 0.36, 0.43);
+    const upL = plateau(pl, 0.12, 0.17, 0.36, 0.43);
+    liftR = 0.13 * upR;
+    liftL = 0.13 * upL;
+    loadR = keys([[0.0, 0.04], [0.17, 0.04], [0.29, 0.86], [0.5, 0.96], [0.67, 0.96], [0.79, 0.14]], 1)(P);
+  }
+  if (s.steps) {
+    const k = fract(P * s.steps);
+    const upL = Math.max(0, Math.sin(TAU * k));
+    const upR = Math.max(0, -Math.sin(TAU * k));
+    liftL = 0.13 * upL;
+    liftR = 0.13 * upR;
+    bias = 0.5 + 0.18 * loadShape + 0.1 * Math.sin(TAU * k);
+    loadR = 0.5 + 0.48 * Math.sin(TAU * k);
+    const open = 7 * DEG * Math.sign(sig);
+    yawL += open * upL;
+    yawR += open * upR;
+  }
+
+  let lagL = 0;
+  let lagR = 0;
+  if (s.bare === 'L') {
+    [liftL, pitchL, loadR, lagL] = [0.17, 7 * DEG, 1, -0.1];
+  } else if (s.bare === 'R') {
+    [liftR, pitchR, loadR, lagR] = [0.17, 7 * DEG, 0, -0.1];
+  }
+  if (s.shuffle) lagL = 0.13 * Math.sin(TAU * s.shuffle * P);
+  if (s.shuffle) lagR = -lagL;
+
+  const flex = s.flexA + (s.flexT - s.flexA) * (0.5 + 0.5 * Math.cos(2 * TAU * (W - s.flexLag)));
+  const torsoYaw = yaw * (1 - s.sep) + s.twist * DEG * sig;
+  const torsoLean = lean * (1 - s.ang) - s.tilt * DEG * rel;
+
+  // 眼睛先到：头总是比板子早一点转向要去的地方
+  const ahead = -s.A * DEG * Math.cos(TAU * warpOf(s.hold, p + 0.07));
+
+  // 点杖：左弯快结束时点右杖（p=0.5），右弯快结束时点左杖（p=0）
+  const span = 0.13;
+  const near = (c: number) => {
+    const d = mod(P - c + 0.5, 1) - 0.5;
+    return Math.abs(d) < span ? d / span : null;
+  };
+  const plantR = s.plant ? near(0.5) : null;
+  const plantL = s.plant ? near(0) : null;
+  const flat = 1 - clamp(w / (12 * DEG), 0, 1);
+
+  return {
+    x: 0,
+    z: 0,
+    dir,
+    dirL: dir,
+    dirR: dir,
+    speed: s.v,
+    air: 0,
+    bare: s.bare,
+    printL: -1,
+    printR: -1,
+    yawL,
+    yawR,
+    edgeL,
+    edgeR,
+    stance: wedgeStance(w, s.stance + s.spread * Math.abs(sig)),
+    leadL: s.tipLead * 0.5 * sig * flat + lagL,
+    leadR: -s.tipLead * 0.5 * sig * flat + lagR,
+    liftL,
+    liftR,
+    pitchL,
+    pitchR,
+    loadR,
+    flex,
+    lean,
+    torsoLean,
+    torsoYaw,
+    headYaw: torsoYaw * 0.5 + ahead * 0.32,
+    fore: s.fore,
+    pitch: s.pitch,
+    gx,
+    gz,
+    bias: bias < 0 ? loadR : bias,
+    follow: 1,
+    armL: arm(s.arms, 'L', { turn: sig, plant: plantL, other: plantR }),
+    armR: arm(s.arms, 'R', { turn: sig, plant: plantR, other: plantL }),
+  };
+}
+
+export function turns(spec: Partial<TurnSpec>): Motion {
+  const s: TurnSpec = { ...TURN, ...spec };
+  const path = integrate(
+    s.T,
+    (p) => -s.A * DEG * Math.cos(TAU * warpOf(s.hold, p)),
+    () => s.v,
+  );
+  const hop = jumps(s);
+  return {
+    T: s.T,
+    loop: 'cycle',
+    slope: s.slope,
+    poles: s.poles,
+    drift: path.drift,
+    bends: 2,
+    bend: (p) => ({ i: p < 0.5 ? 0 : 1, q: (p * 2) % 1 }),
+    at(p) {
+      const c = leap(turnChannels(s, p), hop, p);
+      c.x = path.x(p);
+      c.z = path.z(p);
+      return c;
+    },
+  };
+}
+
+/** 弯里的小跳：最高点落在 at，再按次数平分 */
+function jumps(s: TurnSpec) {
+  if (!s.hop) return null;
+  const { n, h, at = 0 } = s.hop;
+  const half = flight(h) / 2 / s.T;
+  return hopping(Array.from({ length: n }, (_, i): Hop => [mod(at + i / n - half, 1), h]), s.T, true);
+}
+
+/** 半个弯。T 还是按左右两个弯算，所以这半个弯滑 T / 2 秒 */
+export interface Leg extends Partial<TurnSpec> {
+  /** 进弯以前，先横着滑几秒 */
+  wait?: number;
+}
+
+/**
+ * 大小、快慢一路在变的弯。seq 里每一项是半个弯，左右左右往下排，个数要成双。
+ * over 盖在每一个弯上，错误动作用：别改 T、v、A，路线才不变
+ */
+export function line(spec: Partial<TurnSpec>, seq: readonly Leg[], over: Partial<TurnSpec> = {}): Motion {
+  const base: TurnSpec = { ...TURN, ...spec, ...over };
+  const legs = seq.map((x) => ({ ...TURN, ...spec, wait: 0, ...x, ...over, hold: 0, lead: 0 }));
+  const spans = legs.map((l) => l.wait + l.T / 2);
+  const T = spans.reduce((a, b) => a + b, 0);
+  let sum = 0;
+  const starts = spans.map((x) => (sum += x) - x);
+
+  /** 此刻在第几个弯、滑到几成。大小和快慢从这个弯慢慢变到下一个弯 */
+  const state = (p: number) => {
+    const t = mod(p, 1) * T;
+    let i = legs.length - 1;
+    while (i > 0 && t < starts[i]) i--;
+    const a = legs[i];
+    const b = legs[(i + 1) % legs.length];
+    const q = clamp((t - starts[i] - a.wait) / (a.T / 2), 0, 1);
+    const k = 0.5 - 0.5 * Math.cos(Math.PI * q);
+    const s: TurnSpec = { ...a };
+    (Object.keys(a) as (keyof TurnSpec)[]).forEach((n) => {
+      const [x, y] = [a[n], b[n]];
+      if (n !== 'T' && typeof x === 'number' && typeof y === 'number') (s as unknown as Record<string, number>)[n] = lerp(x, y, k);
+    });
+    return { s, i, q, P: (i % 2) / 2 + q / 2 };
+  };
+  const dir = (p: number) => {
+    const { s, P } = state(p);
+    return -s.A * DEG * Math.cos(TAU * P);
+  };
+  const speed = (p: number) => state(p).s.v;
+  const path = integrate(T, dir, speed);
+  const n = G * Math.cos(base.slope * DEG);
+  const down = G * Math.sin(base.slope * DEG);
+  return {
+    T,
+    loop: 'cycle',
+    slope: base.slope,
+    poles: base.poles,
+    drift: path.drift,
+    bends: legs.length,
+    bend: (p) => {
+      const { i, q } = state(p);
+      return { i, q };
+    },
+    at(p) {
+      const { s, P } = state(p);
+      const c = turnChannels(s, P);
+      // 弯型一直在变，受的力从实际走的路线上量
+      const h = 0.025 / T;
+      const [a, b, va, vb] = [dir(p - h), dir(p + h), speed(p - h), speed(p + h)];
+      c.gx = (Math.sin(b) * vb - Math.sin(a) * va) / 0.05 / n;
+      c.gz = ((Math.cos(b) * vb - Math.cos(a) * va) / 0.05 - down) / n;
+      c.x = path.x(p);
+      c.z = path.z(p);
+      return c;
+    },
+  };
+}

@@ -110,6 +110,7 @@ export class Stage {
   private shiftNow: Shift = [0, 0];
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   private readonly v = new Vector3();
+  private readonly n = new Vector3();
   /** 镜头位置，斜坡坐标系 */
   private readonly eye = new Vector3(0, 1.5, 5);
   /** 一米外的一米有多少像素 */
@@ -174,6 +175,7 @@ export class Stage {
     let half = 6;
     for (let i = 0; i <= 60; i++) half = Math.max(half, Math.abs(m.at(i / 60).x) + 4.5);
     this.hill.configure({ slope: m.slope, half, run: o.run });
+    this.hill.lay(m);
     this.rig.setPolesVisible(m.poles);
     this.reach = o.reach ?? 1;
     this.u = o.phase ?? 0.1;
@@ -201,6 +203,7 @@ export class Stage {
     if (!this.live) {
       this.motion = null;
       this.live = { from: spec, to: spec, k: 1, now: spec, x: 0, z: 0, phase: 0.12, time: 0, L: [], R: [], half: 11 };
+      this.hill.lay({ drift: [0, 0], loop: 'once' });
       this.hill.configure({ slope: o.slope, half: 11, run: o.run });
       this.warmLive();
     } else {
@@ -392,7 +395,7 @@ export class Stage {
   }
 
   private goalAz(): number {
-    const yaw = this.view.follow && this.pose ? (this.pose.ch.dir / DEG) * 0.9 : 0;
+    const yaw = this.motion?.face ?? (this.view.follow && this.pose ? (this.pose.ch.dir / DEG) * 0.9 : 0);
     return this.view.az + yaw + this.orbit.az;
   }
   private nearest(a: number, b: number) {
@@ -579,7 +582,10 @@ export class Stage {
     this.eye.set(x + Math.sin(a) * Math.cos(e) * r, this.cam.y + Math.sin(e) * r, z + Math.cos(a) * Math.cos(e) * r);
     this.hill.toWorld(this.eye.x, this.eye.y, this.eye.z, this.camera.position);
     this.hill.toWorld(x, this.cam.y, z, this.v);
-    this.camera.up.set(0, 1, 0);
+    // 平看时天在上面；俯视时雪面占满画面，改用垂直雪面的方向，不然从别的方位往下看，画面会歪
+    const flat = smooth((this.cam.el - 40) / 30);
+    this.hill.toWorld(0, flat, 0, this.camera.up).sub(this.hill.toWorld(0, 0, 0, this.n));
+    this.camera.up.y += 1 - flat;
     this.camera.lookAt(this.v);
     this.camera.updateMatrixWorld();
   }

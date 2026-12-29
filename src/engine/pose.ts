@@ -11,7 +11,7 @@
  */
 import { BODY, MASS, SKI } from './body';
 import {
-  DEG, UP, V3, Frame, add, clamp, cross, dot, frameFrom, headingFwd, headingLeft, len, lerp, mad, mix3, mul, norm, sub, toWorld,
+  DEG, UP, V3, Frame, add, clamp, cross, dot, frameFrom, headingFwd, headingLeft, len, lerp, mad, mix3, mul, norm, ramp, sub, toWorld,
 } from './math';
 
 export type Side = 'L' | 'R';
@@ -23,11 +23,17 @@ export type PoleMode =
   /** 杖尖拖在雪面上：side = 离靴子多远，back = 落在身后多少 */
   | { mode: 'drag'; side: number; back: number };
 
+export type V3Like = readonly [number, number, number];
+
 export interface ArmChannels {
   /** 手的目标点，相对两肩中点：[向外, 向上, 向前] */
   hand: V3;
   /** 0..1：把手拉向同侧雪靴外沿（摸外靴练习） */
   toBoot: number;
+  /** 0..1：把手放到同侧膝盖上 */
+  toKnee: number;
+  /** 手贴在膝盖的哪一侧：1 = 外侧，-1 = 内侧，0 = 正上方 */
+  press: number;
   pole: PoleMode;
 }
 
@@ -36,7 +42,17 @@ export interface Channels {
   z: number;
   /** 行进方向 */
   dir: number;
+  /** 两块板各自的行进方向。蹬冰、葫芦步时，它们和人走的方向不一样 */
+  dirL: number;
+  dirR: number;
   speed: number;
+  /** 跳起来时，整个人离雪面多高 */
+  air: number;
+  /** 没穿板的那只脚 */
+  bare?: Side;
+  /** 原地迈步时，这只脚踩住的这一段过了几成；-1 = 在滑，不印脚印 */
+  printL: number;
+  printR: number;
   yawL: number;
   yawR: number;
   edgeL: number;
@@ -113,6 +129,10 @@ export interface Pose {
 }
 
 const LEG_MAX = (BODY.shank + BODY.thigh) * 0.992;
+/** 踩着的腿一定要够得着雪；刚离地时也一样，抬高以后就不用整个人去迁就它了 */
+const reach = (lift: number) => LEG_MAX + 3 * Math.max(0, lift - 0.02);
+/** 板头或板尾翘着的脚，小腿也不能脱开板子 */
+const loose = (ankle: V3, knee: V3, ski: SkiPose) => Math.abs(dot(sub(knee, ankle), ski.frame.lat)) > 1e-3;
 
 function placeSki(ch: Channels, side: Side, mid: V3, f: V3, l: V3, edge: number): SkiPose {
   const isL = side === 'L';
@@ -150,8 +170,8 @@ function placeSki(ch: Channels, side: Side, mid: V3, f: V3, l: V3, edge: number)
 
 const ankleOf = (s: SkiPose): V3 => toWorld(s.origin, s.frame, 0, SKI.ankle, -0.015);
 
-/** 膝盖 = 以踝、髋为球心的两球交圆，与“立刃平面”的交点，取朝前的那个 */
-function solveKnee(ankle: V3, hip: V3, ski: SkiPose): V3 {
+/** 膝盖 = 以踝、髋为球心的两球交圆，与“立刃平面”的交点，取朝前的那个。抬起来的腿，膝盖不会完全朝着侧面 */
+function solveKnee(ankle: V3, hip: V3, ski: SkiPose, lift: number): V3 {
   const { shank, thigh } = BODY;
   const ah = sub(hip, ankle);
   const d = clamp(len(ah), 0.12, shank + thigh - 1e-4);
@@ -164,9 +184,20 @@ function solveKnee(ankle: V3, hip: V3, ski: SkiPose): V3 {
   const e1 = mul(mad(m, n, -mn), 1 / q);
   let e2 = cross(n, e1);
   if (dot(e2, ski.frame.fwd) < 0) e2 = mul(e2, -1);
-  const c = clamp((-a * mn) / (r * q), -1, 1);
+  const cap = Math.cos(10.5 * DEG * ramp(lift, 0.01, 0.05));
+  const c = clamp((-a * mn) / (r * q), -cap, cap);
   const s = Math.sqrt(1 - c * c);
   return add(ankle, add(mul(n, a), add(mul(e1, r * c), mul(e2, r * s))));
+}
+
+/** 抬起来的脚离髋太远，就水平收回来一点：腿不会变长 */
+function drawIn(ski: SkiPose, ankle: V3, hip: V3): V3 {
+  const [dx, dz] = [hip[0] - ankle[0], hip[2] - ankle[2]];
+  const far = Math.hypot(dx, dz);
+  const k = 1 - Math.sqrt(Math.max(0, LEG_MAX ** 2 - (hip[1] - ankle[1]) ** 2)) / Math.max(1e-6, far);
+  if (k <= 0) return ankle;
+  ski.origin = [ski.origin[0] + dx * k, ski.origin[1], ski.origin[2] + dz * k];
+  return [ankle[0] + dx * k, ankle[1], ankle[2] + dz * k];
 }
 
 /** 小腿实际侧倾角，也就是这条腿能给出的立刃角 */
@@ -222,8 +253,8 @@ export function solvePose(ch: Channels): Pose {
     const pelvisFrame = frameFrom(upP, pf);
     const skiL = placeSki(ch, 'L', mid, f, l, edgeL);
     const skiR = placeSki(ch, 'R', mid, f, l, edgeR);
-    const aL = ankleOf(skiL);
-    const aR = ankleOf(skiR);
+    let aL = ankleOf(skiL);
+    let aR = ankleOf(skiR);
     const gL = mad(aL, UP, -ch.liftL);
     const gR = mad(aR, UP, -ch.liftR);
     const base = add(mul(gL, bL), mul(gR, bR));
@@ -238,8 +269,8 @@ export function solvePose(ch: Channels): Pose {
     let hipR = mad(pelvis, pelvisFrame.lat, -BODY.hipHalf);
     // 腿够不着就把髋放低，直到两条承重腿都够得着
     for (let k = 0; k < 24; k++) {
-      const overL = ch.liftL < 0.02 && len(sub(hipL, aL)) > LEG_MAX;
-      const overR = ch.liftR < 0.02 && len(sub(hipR, aR)) > LEG_MAX;
+      const overL = len(sub(hipL, aL)) > reach(ch.liftL);
+      const overR = len(sub(hipR, aR)) > reach(ch.liftR);
       if (!overL && !overR) break;
       h *= 0.985;
       pelvis = place(h);
@@ -247,8 +278,11 @@ export function solvePose(ch: Channels): Pose {
       hipR = mad(pelvis, pelvisFrame.lat, -BODY.hipHalf);
     }
 
-    const kL = solveKnee(aL, hipL, skiL);
-    const kR = solveKnee(aR, hipR, skiR);
+    if (ch.liftL >= 0.02) aL = drawIn(skiL, aL, hipL);
+    if (ch.liftR >= 0.02) aR = drawIn(skiR, aR, hipR);
+
+    const kL = solveKnee(aL, hipL, skiL, ch.liftL);
+    const kR = solveKnee(aR, hipR, skiR, ch.liftR);
 
     const waist = mad(pelvis, upP, BODY.lumbar);
     const neck = mad(waist, upT, BODY.thorax);
@@ -270,6 +304,12 @@ export function solvePose(ch: Channels): Pose {
         const ski = s === 'L' ? skiL : skiR;
         const boot = toWorld(ski.origin, ski.frame, sg * 0.1, 0.3, 0.02);
         target = mix3(target, boot, a.toBoot);
+      }
+      if (a.toKnee > 0) {
+        const ski = s === 'L' ? skiL : skiR;
+        const knee = s === 'L' ? kL : kR;
+        const side = 1 - Math.abs(a.press);
+        target = mix3(target, add(mad(mad(knee, ski.frame.lat, sg * a.press * 0.105), UP, 0.03 + 0.055 * side), mul(ski.frame.fwd, 0.02 + 0.05 * side)), a.toKnee);
       }
       const elbowHint = norm(add(add(mul(UP, -0.6), mul(armFrame.lat, sg * 0.75)), mul(armFrame.fwd, -0.35)));
       const { elbow, hand } = solveArm(sh, target, elbowHint);
@@ -309,9 +349,31 @@ export function solvePose(ch: Channels): Pose {
     const eL = shankEdge(aL, kL, ch.yawL);
     const eR = shankEdge(aR, kR, ch.yawR);
     if (ch.pitchL === 0) edgeL = lerp(edgeL, eL, 0.9) + dl * ch.follow;
+    else if (iter > 3 && loose(aL, kL, skiL)) edgeL = eL;
     if (ch.pitchR === 0) edgeR = lerp(edgeR, eR, 0.9) + dl * ch.follow;
+    else if (iter > 3 && loose(aR, kR, skiR)) edgeR = eR;
   }
-  return pose;
+  return ch.air > 0 ? raise(pose, ch.air) : pose;
+}
+
+/** 跳起来：姿势先按站在雪上算好，再整个往上抬。承重点留在雪面，那是影子和镜头的位置 */
+function raise(p: Pose, h: number): Pose {
+  const up = (v: V3): V3 => [v[0], v[1] + h, v[2]];
+  const both = <T>(make: (s: Side) => T): Record<Side, T> => ({ L: make('L'), R: make('R') });
+  return {
+    ...p,
+    ski: both((s) => ({ ...p.ski[s], origin: up(p.ski[s].origin), lift: p.ski[s].lift + h })),
+    leg: both((s) => ({ ankle: up(p.leg[s].ankle), knee: up(p.leg[s].knee), hip: up(p.leg[s].hip) })),
+    arm: both((s) => {
+      const a = p.arm[s];
+      return { shoulder: up(a.shoulder), elbow: up(a.elbow), hand: up(a.hand), poleGrip: up(a.poleGrip), poleTip: up(a.poleTip) };
+    }),
+    pelvis: up(p.pelvis),
+    waist: up(p.waist),
+    neck: up(p.neck),
+    head: up(p.head),
+    com: up(p.com),
+  };
 }
 
 function placePoles(
@@ -410,5 +472,5 @@ function mixArm(a: ArmChannels, b: ArmChannels, t: number): ArmChannels {
   if (a.pole.mode === 'free' && b.pole.mode === 'free') pole = { mode: 'free', dir: norm(mix3(a.pole.dir, b.pole.dir, t)) };
   else if (a.pole.mode === 'drag' && b.pole.mode === 'drag')
     pole = { mode: 'drag', side: lerp(a.pole.side, b.pole.side, t), back: lerp(a.pole.back, b.pole.back, t) };
-  return { hand: mix3(a.hand, b.hand, t), toBoot: lerp(a.toBoot, b.toBoot, t), pole };
+  return { hand: mix3(a.hand, b.hand, t), toBoot: lerp(a.toBoot, b.toBoot, t), toKnee: lerp(a.toKnee, b.toKnee, t), press: lerp(a.press, b.press, t), pole };
 }

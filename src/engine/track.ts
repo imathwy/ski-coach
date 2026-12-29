@@ -29,6 +29,8 @@ export interface TrackPoint {
 
 /** 板头、板尾的触雪点离靴心多远 */
 const REACH = 0.66;
+/** 站住不滑时，板子印出来多宽 */
+const PRINT = 0.1;
 
 /** 一块板在某一瞬间压出的痕迹：顺着走是细线，横着走是宽带 */
 export function trackPoint(c: Channels, side: 'L' | 'R'): TrackPoint {
@@ -39,19 +41,29 @@ export function trackPoint(c: Channels, side: 'L' | 'R'): TrackPoint {
   const half = (isL ? 1 : -1) * c.stance * 0.5;
   const lead = isL ? c.leadL : c.leadR;
   const yaw = isL ? c.yawL : c.yawR;
+  const dir = isL ? c.dirL : c.dirR;
   const lift = isL ? c.liftL : c.liftR;
   const load = isL ? 1 - c.loadR : c.loadR;
+  const print = isL ? c.printL : c.printR;
   const edge = isL ? c.edgeL : c.edgeR;
   const tipOnly = (isL ? c.pitchL : c.pitchR) > 0.02;
-  const perp = headingLeft(c.dir);
-  const off = Math.sin(yaw - c.dir);
+  const perp = headingLeft(dir);
+  const off = Math.sin(yaw - dir);
   const slip = Math.abs(off);
   const tilt = Math.abs(Math.sin(edge));
   const eOff = Math.sin(edge) * SKI.waistHalf;
-  const on = lift > 0.02 ? 0 : 1;
+  const on = lift > 0.02 || c.air > 0.01 || c.bare === side ? 0 : 1;
+  const x = c.x + l[0] * (half + eOff) + f[0] * lead;
+  const z = c.z + l[2] * (half + eOff) + f[2] * lead;
+  if (print >= 0) {
+    // 踩住不动：印下来的是一整条板子。踩着的这段时间里，从板子这一边描到那一边
+    const [along, over] = [headingFwd(yaw), headingLeft(yaw)];
+    const k = (print - 0.5) * PRINT;
+    return { x: x + over[0] * k, z: z + over[2] * k, px: along[0], pz: along[2], w: 0.76, a: on * 0.9, skew: 0, berm: 0, spray: 0, v: 0, dir, yaw, step: 0 };
+  }
   return {
-    x: c.x + l[0] * (half + eOff) + f[0] * lead,
-    z: c.z + l[2] * (half + eOff) + f[2] * lead,
+    x,
+    z,
     px: perp[0],
     pz: perp[2],
     w: tipOnly ? 0.02 : 0.75 * slip + 0.026 + 0.012 * tilt,
@@ -61,7 +73,7 @@ export function trackPoint(c: Channels, side: 'L' | 'R'): TrackPoint {
     berm: -Math.sign(edge) * (0.012 + 0.075 * slip * load),
     spray: on * clamp(load * (((0.9 * slip * c.speed) / 3) * (0.3 + 2 * tilt) + 0.35 * tilt * (c.speed / 8) ** 2), 0, 1),
     v: c.speed,
-    dir: c.dir,
+    dir,
     yaw,
     step: 0,
   };
