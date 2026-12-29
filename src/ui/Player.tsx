@@ -39,6 +39,7 @@ const LEGEND: Record<Overlay, string> = {
   com: '竖线：重心落点',
   edge: '扇形：立刃角度',
   fall: '虚线：滚落线',
+  load: '橙色条：力踩在哪只脚',
 };
 const SPEEDS = [1, 0.5, 0.25];
 const W = 320;

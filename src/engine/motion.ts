@@ -143,6 +143,35 @@ function arm(spec: ArmSpec, side: 'L' | 'R', st: ArmState): ArmChannels {
 
 /* -------------------------------------------------------------- 连续弯 */
 
+/** 抬内脚。时刻按半个循环算：0 = 换弯，1 = 下一次换弯 */
+export interface Inside {
+  /** 靴子离雪多高（米） */
+  lift: number;
+  /** 板尾比板头多抬多少度 */
+  tail?: number;
+  /** 板头往外侧板上方交叉多少度；负数 = 板头往弯里撇开 */
+  cross?: number;
+  /** 抬起时外脚承重 */
+  load?: number;
+  /** 开始抬、完全放下的时刻 */
+  from?: number;
+  to?: number;
+  /** 0..1：这个动作做到几成。首页换级别时用来渐变 */
+  mix?: number;
+}
+const INSIDE = { tail: 0, cross: 0, load: 1, from: 0.02, to: 0.94, mix: 1 };
+
+/** 两种抬脚之间的过渡；没有抬脚的那一边当作抬了 0 */
+export function mixInside(a: Inside | undefined, b: Inside | undefined, t: number): Inside | undefined {
+  if (!a && !b) return undefined;
+  const none = (x: Inside): Inside => ({ ...x, lift: 0, tail: 0, cross: 0, mix: 0 });
+  const p = { ...INSIDE, ...(a ?? none(b!)) };
+  const q = { ...INSIDE, ...(b ?? none(a!)) };
+  const o = { ...q };
+  (Object.keys(q) as (keyof typeof q)[]).forEach((k) => (o[k] = lerp(p[k], q[k], t)));
+  return o;
+}
+
 export interface TurnSpec {
   T: number;
   v: number;
@@ -183,7 +212,7 @@ export interface TurnSpec {
   plant: boolean;
   poles: boolean;
   /** 弯中抬起内侧板 */
-  inside?: { lift: number; tail?: number; cross?: number; load?: number };
+  inside?: Inside;
   /** 白关弯：新外脚先抬着，过一段再放下承重 */
   late?: boolean;
   /** 边转边踏步，每个循环踏多少步 */
@@ -285,10 +314,11 @@ export function turnChannels(s: TurnSpec, p: number): Channels {
 
   const P = mod(W, 1);
   if (s.inside) {
-    const { lift, tail = 0, cross = 0, load = 1 } = s.inside;
+    const { lift, tail, cross, load, from, to, mix } = { ...INSIDE, ...s.inside };
     // 左弯抬左脚，右弯抬右脚
-    const upL = plateau(mod(P + 0.1, 1), 0.11, 0.19, 0.5, 0.57);
-    const upR = plateau(mod(P + 0.6, 1), 0.11, 0.19, 0.5, 0.57);
+    const up = (start: number) => plateau((mod(P - start + 0.25, 1) - 0.25) * 2, from, from + 0.16, to - 0.14, to);
+    const upL = up(0);
+    const upR = up(0.5);
     liftL = lift * upL;
     liftR = lift * upR;
     pitchL = tail * DEG * upL;
@@ -300,8 +330,8 @@ export function turnChannels(s: TurnSpec, p: number): Channels {
       edgeL = lerp(edgeL, edgeL * 0.2, upL);
       edgeR = lerp(edgeR, edgeR * 0.2, upR);
     }
-    loadR = lerp(loadR, load, upL);
-    loadR = lerp(loadR, 1 - load, upR);
+    loadR = lerp(loadR, load, upL * mix);
+    loadR = lerp(loadR, 1 - load, upR * mix);
   }
   if (s.late) {
     // 白关弯：先在旧外脚上滚过去，过了滚落线前再把新外脚放下来承重
@@ -329,6 +359,9 @@ export function turnChannels(s: TurnSpec, p: number): Channels {
   const flex = s.flexA + (s.flexT - s.flexA) * (0.5 + 0.5 * Math.cos(2 * TAU * (W - s.flexLag)));
   const torsoYaw = yaw * (1 - s.sep) + s.twist * DEG * sig;
   const torsoLean = lean * (1 - s.ang) - s.tilt * DEG * rel;
+
+  // 眼睛先到：头总是比板子早一点转向要去的地方
+  const ahead = -s.A * DEG * Math.cos(TAU * warpOf(s.hold, p + 0.07));
 
   // 点杖：左弯快结束时点右杖（p=0.5），右弯快结束时点左杖（p=0）
   const span = 0.13;
@@ -360,7 +393,7 @@ export function turnChannels(s: TurnSpec, p: number): Channels {
     lean,
     torsoLean,
     torsoYaw,
-    headYaw: torsoYaw * 0.55 + dir * 0.2,
+    headYaw: torsoYaw * 0.5 + ahead * 0.32,
     fore: s.fore,
     pitch: s.pitch,
     gx,
@@ -428,6 +461,11 @@ export interface ClipSpec {
   liftR?: Track;
   tailL?: Track;
   tailR?: Track;
+  /** 抬起的板头往另一块板上方交叉多少度 */
+  crossL?: Track;
+  crossR?: Track;
+  /** 身体跟着哪只脚走，0..1；不填就等于右脚承重。快速换脚时填 0.5，人不跟着晃 */
+  bias?: Track;
   /** 每个循环的点杖时刻（秒占比），右手 / 左手 */
   plantR?: number;
   plantL?: number;
@@ -503,6 +541,9 @@ export function clip(c: ClipSpec): Motion {
   const liftR = track(c.liftR, 0);
   const tailL = track(c.tailL, 0);
   const tailR = track(c.tailR, 0);
+  const crossL = track(c.crossL, 0);
+  const crossR = track(c.crossR, 0);
+  const bias = c.bias === undefined ? loadR : track(c.bias, 0.5);
   const turn = track(c.turn, 0);
   const push = c.push === undefined ? null : track(c.push, 0);
   const arms = c.arms ?? 'ready';
@@ -546,8 +587,8 @@ export function clip(c: ClipSpec): Motion {
         z: path.z(p),
         dir: dir(p) * DEG,
         speed: speed(p),
-        yawL: y - w,
-        yawR: y + w,
+        yawL: y - w - crossL(p) * DEG,
+        yawR: y + w + crossR(p) * DEG,
         edgeL: e - we,
         edgeR: e + we,
         stance: wedgeStance(w, stance(p)),
@@ -567,7 +608,7 @@ export function clip(c: ClipSpec): Motion {
         pitch: pitch(p),
         gx: force.gx(p),
         gz: force.gz(p),
-        bias: loadR(p),
+        bias: bias(p),
         follow: 0,
         armL,
         armR,

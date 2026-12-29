@@ -11,7 +11,7 @@
  */
 import { BODY, MASS, SKI } from './body';
 import {
-  UP, V3, Frame, add, clamp, cross, dot, frameFrom, headingFwd, headingLeft, len, lerp, mad, mix3, mul, norm, sub, toWorld,
+  DEG, UP, V3, Frame, add, clamp, cross, dot, frameFrom, headingFwd, headingLeft, len, lerp, mad, mix3, mul, norm, sub, toWorld,
 } from './math';
 
 export type Side = 'L' | 'R';
@@ -108,6 +108,8 @@ export interface Pose {
   com: V3;
   /** 承重点（按左右脚压力加权，落在雪面上） */
   support: V3;
+  /** 弯外侧的脚，横穿时就是山下脚。看身体往哪边倾，不看力踩在哪边：踩错脚时也要指得对 */
+  outer: Side;
 }
 
 const LEG_MAX = (BODY.shank + BODY.thigh) * 0.992;
@@ -293,6 +295,7 @@ export function solvePose(ch: Channels): Pose {
       headFrame,
       com,
       support,
+      outer: (Math.abs(ch.lean) > 4 * DEG ? ch.lean > 0 : wR >= 0.5) ? 'R' : 'L',
     };
 
     // 前后：把重心推到目标位置（脚弓上方 + fore）

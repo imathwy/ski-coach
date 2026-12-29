@@ -1,7 +1,7 @@
 import { useSignal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
-import type { Stage, StageOptions, Tick } from '../engine/stage';
+import type { Stage, Tick } from '../engine/stage';
 
 interface Props {
   /** 给读屏软件的画面说明 */
@@ -23,19 +23,22 @@ export function Viewer({ label, poster, playing, zoom, onStage, onTick, onOrbit,
   const stage = useRef<Stage | null>(null);
   const state = useSignal<'loading' | 'ready' | 'failed'>('loading');
   const visible = useSignal(false);
-  const cb = useRef<StageOptions>({});
-  cb.current = { onTick, onOrbit };
+  // 画面是后来才装好的，要用那时最新的回调
+  const cb = useRef({ onStage, onTick, onOrbit });
+  cb.current = { onStage, onTick, onOrbit };
 
   useEffect(() => {
     let gone = false;
     const io = new IntersectionObserver(([e]) => (visible.value = e.isIntersecting), { rootMargin: '80px' });
     io.observe(box.current!);
     import('../engine/stage')
-      .then(({ Stage }) => {
+      .then(async ({ Stage }) => {
         if (gone) return;
-        const s = new Stage(canvas.current!, { zoom, onTick: (t) => cb.current.onTick?.(t), onOrbit: () => cb.current.onOrbit?.() });
+        const s = await Stage.open(canvas.current!, { zoom, onTick: (t) => cb.current.onTick?.(t), onOrbit: () => cb.current.onOrbit?.() });
+        if (gone) return s.dispose();
         stage.current = s;
-        onStage(s);
+        cb.current.onStage(s);
+        if (!(await s.warm())) return;
         s.settle(); // 第一帧要和静态图对上，不从默认机位转过来
         state.value = 'ready';
       })

@@ -1,12 +1,9 @@
 /** 画面与界面共用的一套颜色。界面里的同名变量在 styles/tokens.css。 */
 export const C = {
   snow: 0xf4f8fb,
-  snowShade: 0xb4cbdc,
   sky: 0xbcd7e6,
-  ridge: 0xa3c4d6,
   pine: 0x0f3b32,
   pineSoft: 0x1d5447,
-  pineTree: 0x1b5144,
   yellow: 0xffd21f,
   hot: 0xff4b1f,
   cold: 0xa9c8dc,

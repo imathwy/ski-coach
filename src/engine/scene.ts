@@ -1,24 +1,14 @@
 import {
-  AmbientLight, BufferAttribute, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide,
-  DynamicDrawUsage, Fog, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D,
-  PlaneGeometry, Quaternion, RepeatWrapping, Scene, SphereGeometry, SRGBColorSpace, Vector3,
+  AmbientLight, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog,
+  Frustum, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, PerspectiveCamera, PlaneGeometry,
+  Quaternion, RepeatWrapping, Scene, Sphere, SphereGeometry, SRGBColorSpace, Texture, Vector3,
 } from 'three';
+import { Forest, forest, ridges, seeded, sky } from './backdrop';
 import { SKI } from './body';
 import { DEG, headingFwd, headingLeft, mod } from './math';
 import { C } from './palette';
 import type { Pose } from './pose';
-import type { TrackPoint } from './track';
-
-function seeded(seed: number) {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+import { SUN, Spray, TrackRibbon } from './snow';
 
 const PLANE = 130;
 const TILE = 5; // 压雪车一个车道 5 米
@@ -59,61 +49,6 @@ function corduroy(): CanvasTexture {
   return t;
 }
 
-/* ---------------------------------------------------------------- 轨迹 */
-
-const TRACK_MAX = 420;
-
-class TrackRibbon {
-  readonly mesh: Mesh;
-  private readonly pos = new Float32Array(TRACK_MAX * 2 * 3);
-  private readonly col = new Float32Array(TRACK_MAX * 2 * 4);
-  private readonly pa: BufferAttribute;
-  private readonly ca: BufferAttribute;
-  private readonly tint = new Color(0x7ea3bd);
-
-  constructor() {
-    const g = new BufferGeometry();
-    this.pa = new BufferAttribute(this.pos, 3).setUsage(DynamicDrawUsage) as BufferAttribute;
-    this.ca = new BufferAttribute(this.col, 4).setUsage(DynamicDrawUsage) as BufferAttribute;
-    g.setAttribute('position', this.pa);
-    g.setAttribute('color', this.ca);
-    const idx: number[] = [];
-    for (let i = 0; i < TRACK_MAX - 1; i++) {
-      const a = i * 2;
-      idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
-    }
-    g.setIndex(idx);
-    const m = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    this.mesh = new Mesh(g, m);
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 1;
-  }
-
-  update(points: TrackPoint[], fadeTail: boolean) {
-    const n = Math.min(points.length, TRACK_MAX);
-    const { r, g, b } = this.tint;
-    for (let i = 0; i < n; i++) {
-      const p = points[i];
-      const o = i * 6;
-      this.pos[o] = p.x + p.px * p.w;
-      this.pos[o + 1] = 0.006;
-      this.pos[o + 2] = p.z + p.pz * p.w;
-      this.pos[o + 3] = p.x - p.px * p.w;
-      this.pos[o + 4] = 0.006;
-      this.pos[o + 5] = p.z - p.pz * p.w;
-      const a = p.a * (fadeTail ? Math.min(1, i / (n * 0.3)) : 1);
-      const c = i * 8;
-      this.col[c] = this.col[c + 4] = r;
-      this.col[c + 1] = this.col[c + 5] = g;
-      this.col[c + 2] = this.col[c + 6] = b;
-      this.col[c + 3] = this.col[c + 7] = a;
-    }
-    this.pa.needsUpdate = true;
-    this.ca.needsUpdate = true;
-    this.mesh.geometry.setDrawRange(0, Math.max(0, (n - 1) * 6));
-  }
-}
-
 /* ---------------------------------------------------------------- 山坡 */
 
 const RUN_COLOR = { flat: C.runGreen, green: C.runGreen, blue: C.runBlue, black: C.runBlack } as const;
@@ -125,27 +60,27 @@ export class Hill {
   readonly slope = new Group();
   readonly trackL = new TrackRibbon();
   readonly trackR = new TrackRibbon();
+  readonly spray = new Spray();
   readonly sun: DirectionalLight;
   private readonly snow: Mesh;
   private readonly tex: CanvasTexture;
-  private readonly trees: InstancedMesh[] = [];
-  private readonly treeAt: { x: number; z: number; s: number }[] = [];
+  private readonly forest: Forest;
   private readonly stakes: InstancedMesh;
   private readonly discs: InstancedMesh;
   private readonly discMat: MeshLambertMaterial;
-  private readonly ridges = new Group();
+  /** 天空和远山：一直在远处，跟着人平移 */
+  readonly far = new Group();
   private half = 9;
   private tilt = 0;
-  private static readonly TREE_TILE = 84;
+  private static readonly TREES = 96;
+  private static readonly TREE_TILE = 88;
   private static readonly STAKE_GAP = 11;
   private static readonly STAKES = 14;
 
   constructor() {
-    const sky = new Color(C.sky);
-    this.scene.background = sky;
-    this.scene.fog = new Fog(sky, 26, 74);
-    this.scene.add(new HemisphereLight(0xf2f9ff, 0xaec9dc, 1.55), new AmbientLight(0xffffff, 0.16));
-    const sun = new DirectionalLight(0xfff8ec, 2.05);
+    this.scene.fog = new Fog(new Color(C.sky), 26, 78);
+    this.scene.add(new HemisphereLight(0xf2f9ff, 0xd9e2e8, 1.55), new AmbientLight(0xffffff, 0.16));
+    const sun = new DirectionalLight(0xfff8ec, 2.2);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
     const sc = sun.shadow.camera;
@@ -153,75 +88,31 @@ export class Hill {
     sc.right = sc.top = 2.6;
     sc.near = 1;
     sc.far = 16;
-    sun.shadow.bias = -0.0006;
-    sun.shadow.normalBias = 0.012;
+    sun.shadow.bias = -0.0012;
+    sun.shadow.normalBias = 0.022;
     sun.shadow.radius = 3;
     this.sun = sun;
-    this.scene.add(sun, sun.target, this.slope);
+    this.scene.add(sun, sun.target, this.slope, this.far);
+    this.far.add(sky(), ridges());
 
     this.tex = corduroy();
     const g = new PlaneGeometry(PLANE, PLANE);
     g.rotateX(-Math.PI / 2);
     this.snow = new Mesh(g, new MeshLambertMaterial({ map: this.tex, color: C.snow }));
     this.snow.receiveShadow = true;
-    this.slope.add(this.snow, this.trackL.mesh, this.trackR.mesh);
+    this.slope.add(this.snow, this.trackL.mesh, this.trackR.mesh, this.spray.root);
 
-    // 松树
-    const mats = [new MeshLambertMaterial({ color: C.pineTree }), new MeshLambertMaterial({ color: 0x2b6657 })];
-    const count = 84;
-    const cones = [
-      new ConeGeometry(1.05, 1.9, 7).translate(0, 1.35, 0),
-      new ConeGeometry(0.82, 1.6, 7).translate(0, 2.35, 0),
-      new ConeGeometry(0.55, 1.3, 7).translate(0, 3.25, 0),
-    ];
-    cones.forEach((c, i) => {
-      const im = new InstancedMesh(c, mats[i % 2], count);
-      im.frustumCulled = false;
-      this.trees.push(im);
-      this.slope.add(im);
-    });
-    const r = seeded(21);
-    for (let i = 0; i < count; i++) {
-      const s = i % 2 ? 1 : -1;
-      this.treeAt.push({ x: s * (3 + Math.pow(r(), 1.4) * 22), z: r() * Hill.TREE_TILE, s: 0.7 + r() * 0.75 });
-    }
+    this.forest = forest(Hill.TREES, Hill.TREE_TILE);
+    this.slope.add(this.forest.shadows, ...this.forest.trees);
 
     // 雪道边的标志杆：圆牌颜色就是雪道难度
-    this.stakes = new InstancedMesh(new CylinderGeometry(0.035, 0.035, 1.7, 8).translate(0, 0.85, 0), new MeshLambertMaterial({ color: 0xff7a3c }), Hill.STAKES * 2);
+    this.stakes = new InstancedMesh(new CylinderGeometry(0.028, 0.028, 1.7, 10).translate(0, 0.85, 0), new MeshLambertMaterial({ color: 0xff7a3c }), Hill.STAKES * 2);
     this.discMat = new MeshLambertMaterial({ color: C.runBlue });
-    const disc = new CylinderGeometry(0.27, 0.27, 0.05, 24);
+    const disc = new CylinderGeometry(0.25, 0.25, 0.045, 24);
     disc.rotateX(Math.PI / 2).translate(0, 1.72, 0);
     this.discs = new InstancedMesh(disc, this.discMat, Hill.STAKES * 2);
     this.stakes.frustumCulled = this.discs.frustumCulled = false;
     this.slope.add(this.stakes, this.discs);
-
-    // 远山剪影
-    this.scene.add(this.ridges);
-    [
-      { rad: 92, h: 17, base: -26, color: 0xcfe2ed, seed: 3 },
-      { rad: 84, h: 10, base: -26, color: C.ridge, seed: 11 },
-    ].forEach((d) => this.ridges.add(this.ridge(d)));
-  }
-
-  private ridge({ rad, h, base, color, seed }: { rad: number; h: number; base: number; color: number; seed: number }) {
-    const r = seeded(seed);
-    const n = 72;
-    const hs = Array.from({ length: n }, (_, i) => h * (0.45 + 0.55 * Math.abs(Math.sin(i * 0.37 + seed)) * (0.6 + 0.4 * r())));
-    const pos: number[] = [];
-    const idx: number[] = [];
-    for (let i = 0; i <= n; i++) {
-      const a = (i / n) * Math.PI * 2;
-      const y = hs[i % n];
-      pos.push(Math.sin(a) * rad, base, Math.cos(a) * rad, Math.sin(a) * rad, y, Math.cos(a) * rad);
-      if (i < n) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3);
-    }
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-    g.setIndex(idx);
-    const m = new Mesh(g, new MeshBasicMaterial({ color, fog: false, side: DoubleSide, depthWrite: false }));
-    m.renderOrder = -2;
-    m.frustumCulled = false;
-    return m;
   }
 
   configure(o: { slope: number; half: number; run: Run }) {
@@ -240,8 +131,12 @@ export class Hill {
   }
 
   private lastTile = NaN;
+  /** 每棵树此刻的位置和大小，以及连同树影在内的包围球 */
+  private readonly stand = Array.from({ length: Hill.TREES }, () => ({ tree: new Matrix4(), shadow: new Matrix4(), ball: new Sphere() }));
+  private readonly frustum = new Frustum();
   private readonly m4 = new Matrix4();
   private readonly q = new Quaternion();
+  private readonly turn = new Quaternion();
   private readonly sv = new Vector3();
   private readonly pv = new Vector3();
 
@@ -251,22 +146,26 @@ export class Hill {
     this.snow.position.set(x, 0, z);
     this.tex.offset.set(mod(x / TILE, 1), mod(-z / TILE, 1));
     this.toWorld(p.support[0], 0.6, p.support[2], this.sun.target.position);
-    this.sun.position.copy(this.sun.target.position).add(this.pv.set(-3.4, 7.2, 2.6));
+    this.sun.position.copy(this.sun.target.position).add(this.pv.set(SUN.x, SUN.y, SUN.z));
     this.sun.target.updateMatrixWorld();
-    this.toWorld(x, 0, z, this.ridges.position);
+    this.toWorld(x, 0, z, this.far.position);
 
     const tile = Math.floor(z / 4);
     if (tile === this.lastTile) return;
     this.lastTile = tile;
+    // 树和标志杆竖直往上长，不垂直于坡面
     this.q.setFromAxisAngle(this.pv.set(1, 0, 0), -this.tilt);
     const T = Hill.TREE_TILE;
-    this.treeAt.forEach((t, i) => {
+    this.forest.at.forEach((t, i) => {
+      const one = this.stand[i];
       const zz = z - 0.62 * T + mod(t.z - (z - 0.62 * T), T);
       const xx = t.x + Math.sign(t.x) * this.half;
-      this.m4.compose(this.pv.set(xx, -0.25, zz), this.q, this.sv.setScalar(t.s));
-      this.trees.forEach((im) => im.setMatrixAt(i, this.m4));
+      this.turn.setFromAxisAngle(this.sv.set(0, 1, 0), t.turn).premultiply(this.q);
+      one.tree.compose(this.pv.set(xx, -0.12, zz), this.turn, this.sv.setScalar(t.s));
+      one.shadow.makeScale(t.s, 1, t.s).setPosition(xx, 0.012, zz);
+      this.toWorld(xx, 1.7 * t.s, zz, one.ball.center);
+      one.ball.radius = 3.4 * t.s;
     });
-    this.trees.forEach((im) => (im.instanceMatrix.needsUpdate = true));
     const G = Hill.STAKE_GAP;
     const z0 = Math.floor(z / G) - Math.floor(Hill.STAKES * 0.6);
     for (let i = 0; i < Hill.STAKES; i++) {
@@ -280,15 +179,34 @@ export class Hill {
     this.discs.instanceMatrix.needsUpdate = true;
   }
 
+  /** 镜头外的树不画。一圈九十多棵，同时看得见的不到一半 */
+  cull(camera: PerspectiveCamera) {
+    this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const { trees, shadows, at } = this.forest;
+    const seat = [0, 0];
+    let n = 0;
+    at.forEach((t, i) => {
+      const one = this.stand[i];
+      if (!this.frustum.intersectsSphere(one.ball)) return;
+      trees[t.kind].setMatrixAt(seat[t.kind]++, one.tree);
+      shadows.setMatrixAt(n++, one.shadow);
+    });
+    trees.forEach((im, k) => (im.count = seat[k]));
+    shadows.count = n;
+    [...trees, shadows].forEach((im) => (im.instanceMatrix.needsUpdate = true));
+  }
+
   dispose() {
     this.scene.traverse((o: Object3D) => {
       const m = o as Mesh;
-      if (m.isMesh) {
-        m.geometry.dispose();
-        (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x.dispose());
+      if (!m.geometry) return;
+      m.geometry.dispose();
+      for (const x of Array.isArray(m.material) ? m.material : [m.material]) {
+        (x as { map?: Texture | null }).map?.dispose();
+        x.dispose();
       }
     });
-    this.tex.dispose();
+    this.sun.dispose();
   }
 }
 
@@ -312,7 +230,8 @@ function arrowGeo(r0: number, r1: number, half: number): BufferGeometry {
   return g;
 }
 
-export type Overlay = 'facing' | 'com' | 'edge' | 'fall';
+/** load 由界面画成仪表，不在三维场景里 */
+export type Overlay = 'facing' | 'com' | 'edge' | 'fall' | 'load';
 
 export class Overlays {
   readonly root = new Group();
@@ -381,8 +300,7 @@ export class Overlays {
       this.rod.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), d.divideScalar(L));
     }
     if (this.wedge.visible) {
-      const side = p.ch.loadR >= 0.5 ? 'R' : 'L';
-      const ski = p.ski[side];
+      const ski = p.ski[p.outer];
       const f = headingFwd(ski.yaw);
       const l = headingLeft(ski.yaw);
       const e = ski.edge;

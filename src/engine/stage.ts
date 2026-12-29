@@ -1,10 +1,10 @@
 import { PCFShadowMap, PerspectiveCamera, Vector3, WebGLRenderer } from 'three';
 import { DEG, V3, clamp, fract, lerp, mod, smooth } from './math';
-import { Motion, TurnSpec, sampleMotion, turnChannels } from './motion';
+import { Motion, TurnSpec, mixInside, sampleMotion, turnChannels } from './motion';
 import { Channels, Pose, mixChannels, solvePose } from './pose';
 import { Hill, Overlay, Overlays, Run } from './scene';
 import { Part, SkierRig } from './skier';
-import { TrackPoint, TrackTable, trackPoint } from './track';
+import { TrackPoint, TrackTable, follow, trackPoint } from './track';
 import { NO_TUNING, Tuning, tune } from './tuning';
 
 export type ViewName = 'quarter' | 'front' | 'back' | 'side' | 'top';
@@ -57,14 +57,18 @@ export interface StageOptions {
   zoom?: number;
 }
 
+/** 首页实时滑出来的痕迹，t 是压下去的时刻 */
+type Trail = (TrackPoint & { t: number; j: number })[];
+
 /** 把人从画面正中挪开：往右占宽度的比例、往上占高度的比例，空出来的地方放文字 */
 export type Shift = [right: number, up: number];
+
+/** 让页面喘口气：先去处理点按和滚动，再接着干 */
+const breathe = () => new Promise((done) => setTimeout(done));
 
 export class Stage {
   private readonly renderer: WebGLRenderer;
   private readonly camera = new PerspectiveCamera(30, 1, 0.1, 220);
-  private readonly hill = new Hill();
-  private readonly rig = new SkierRig();
   private readonly overlays = new Overlays();
 
   private motion: Motion | null = null;
@@ -77,7 +81,7 @@ export class Stage {
   private tuningNow: Tuning = { ...NO_TUNING };
 
   /** 首页用：参数可以连续渐变的实时弯 */
-  private live: { from: TurnSpec; to: TurnSpec; k: number; now: TurnSpec; x: number; z: number; phase: number; L: TrackPoint[]; R: TrackPoint[]; half: number } | null = null;
+  private live: { from: TurnSpec; to: TurnSpec; k: number; now: TurnSpec; x: number; z: number; phase: number; time: number; L: Trail; R: Trail; half: number } | null = null;
 
   private u = 0.2;
   private hold = 0;
@@ -87,6 +91,8 @@ export class Stage {
   private last = 0;
   private clock = 0;
   private disposed = false;
+  /** 着色器还没编译好：只记状态，先不画 */
+  private asleep = false;
 
   private view: View = { ...VIEWS.quarter };
   private cam = { az: VIEWS.quarter.az, el: VIEWS.quarter.el, r: VIEWS.quarter.r, y: 0.82 };
@@ -104,10 +110,30 @@ export class Stage {
   private shiftNow: Shift = [0, 0];
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   private readonly v = new Vector3();
+  /** 镜头位置，斜坡坐标系 */
+  private readonly eye = new Vector3(0, 1.5, 5);
+  /** 一米外的一米有多少像素 */
+  private pxScale = 600;
   private readonly cleanup: (() => void)[] = [];
   pose: Pose | null = null;
 
-  constructor(private readonly canvas: HTMLCanvasElement, private readonly opts: StageOptions = {}) {
+  /** 分几口气搭好场景，着色器还没编译，先不画。动作、视角可以照常设，等 warm 完了再一起画出来 */
+  static async open(canvas: HTMLCanvasElement, opts?: StageOptions): Promise<Stage> {
+    const hill = new Hill();
+    await breathe();
+    const rig = new SkierRig();
+    await breathe();
+    const s = new Stage(canvas, opts, hill, rig);
+    s.asleep = true;
+    return s;
+  }
+
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly opts: StageOptions = {},
+    private readonly hill = new Hill(),
+    private readonly rig = new SkierRig(),
+  ) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
@@ -117,6 +143,23 @@ export class Stage {
     ro.observe(canvas);
     this.cleanup.push(() => ro.disconnect());
     this.resize();
+  }
+
+  /** 编译着色器，这段时间页面照常能点能滚。编译完返回 true；中途被销毁返回 false */
+  async warm(): Promise<boolean> {
+    const { renderer, camera } = this;
+    const { scene, slope, far } = this.hill;
+    // 查错要停下来等显卡，只在开发时做
+    renderer.debug.checkShaderErrors = import.meta.env.DEV;
+    // 有的设备不能在后台编译，就一组一组来，中间让页面喘口气
+    for (const part of [far, ...slope.children]) {
+      renderer.compile(part, camera, scene);
+      await breathe();
+      if (this.disposed) return false;
+    }
+    if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(scene, camera);
+    this.asleep = false;
+    return !this.disposed;
   }
 
   /* ------------------------------------------------------------ 动作 */
@@ -157,7 +200,7 @@ export class Stage {
   setLive(spec: TurnSpec, o: { run: Run; slope: number }) {
     if (!this.live) {
       this.motion = null;
-      this.live = { from: spec, to: spec, k: 1, now: spec, x: 0, z: 0, phase: 0.12, L: [], R: [], half: 11 };
+      this.live = { from: spec, to: spec, k: 1, now: spec, x: 0, z: 0, phase: 0.12, time: 0, L: [], R: [], half: 11 };
       this.hill.configure({ slope: o.slope, half: 11, run: o.run });
       this.warmLive();
     } else {
@@ -196,6 +239,7 @@ export class Stage {
       const wb = l.to.wedge;
       const at = (w: TurnSpec['wedge'], q: number) => (typeof w === 'number' ? w : w(q));
       now.wedge = (q) => lerp(at(wa, q), at(wb, q), t);
+      now.inside = mixInside(l.from.inside, l.to.inside, t);
       l.now = l.k >= 1 ? l.to : now;
     }
     l.phase += dt / l.now.T;
@@ -206,8 +250,10 @@ export class Stage {
     l.x *= 1 - 0.05 * dt;
     c.x = l.x;
     c.z = l.z;
+    l.time += dt;
     for (const s of ['L', 'R'] as const) {
-      l[s].push(trackPoint(c, s));
+      const last = l[s].at(-1);
+      l[s].push({ ...follow(trackPoint(c, s), last), t: l.time, j: (last?.j ?? 0) + 1 });
       if (l[s].length > 400) l[s].shift();
     }
     return c;
@@ -241,7 +287,7 @@ export class Stage {
   }
 
   private wake() {
-    if (this.raf || this.disposed) return;
+    if (this.raf || this.disposed || this.asleep) return;
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.loop);
   }
@@ -407,6 +453,8 @@ export class Stage {
     this.h = h;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(w, h, false);
+    this.pxScale = (h * this.renderer.getPixelRatio()) / (2 * Math.tan((this.camera.fov * DEG) / 2));
+    this.hill.spray.setScale(this.pxScale);
     this.frame();
   }
 
@@ -428,8 +476,15 @@ export class Stage {
     this.render();
   }
 
+  /** 雪面不是玻璃：速度越快，膝盖越要跟着细小的起伏一收一放 */
+  private absorb(c: Channels, t: number): Channels {
+    const wave = Math.sin(t * 10.7) + 0.6 * Math.sin(t * 17.3 + 1) + 0.4 * Math.sin(t * 26.9 + 2);
+    c.flex += 0.011 * clamp((c.speed - 2) / 5, 0, 1.2) * wave;
+    return c;
+  }
+
   private channels(dt: number): Channels | null {
-    if (this.live) return dt > 0 ? this.stepLive(dt * this.speed) : this.liveNow();
+    if (this.live) return this.absorb(dt > 0 ? this.stepLive(dt * this.speed) : this.liveNow(), this.live.time);
     if (!this.motion) return null;
     let c = sampleMotion(this.motion, this.u);
     if (this.blend > 0 && this.wrong) {
@@ -438,7 +493,7 @@ export class Stage {
       b.z = c.z;
       c = mixChannels(c, b, this.blend);
     }
-    return tune(c, this.tuningNow);
+    return this.absorb(tune(c, this.tuningNow), this.u * this.motion.T);
   }
   private liveNow(): Channels {
     const l = this.live!;
@@ -454,20 +509,44 @@ export class Stage {
     if (!c) return;
     const p = solvePose(c);
     this.pose = p;
+    if (this.asleep) return;
     this.rig.apply(p, this.clock);
     this.overlays.update(p);
-    if (this.live) {
-      this.hill.trackL.update(this.live.L, true);
-      this.hill.trackR.update(this.live.R, true);
-    } else {
-      const t = this.blend > 0.5 && this.wrongTable ? this.wrongTable : this.table!;
-      this.hill.trackL.update(t.collect(this.u, 'L', c), this.motion!.loop === 'cycle');
-      this.hill.trackR.update(t.collect(this.u, 'R', c), this.motion!.loop === 'cycle');
-    }
     this.hill.follow(p);
     this.updateCamera(p, dt);
+    this.hill.cull(this.camera);
+    this.marks(c);
     this.renderer.render(this.hill.scene, this.camera);
     this.opts.onTick?.({ phase: this.phase, pose: p, anchor: this.anchor(p) });
+  }
+
+  /** 雪痕和扬雪 */
+  private marks(c: Channels) {
+    const { trackL, trackR, spray } = this.hill;
+    const l = this.live;
+    const t = this.blend > 0.5 && this.wrongTable ? this.wrongTable : this.table;
+    for (const [side, ribbon] of [['L', trackL], ['R', trackR]] as const) {
+      ribbon.begin(this.eye, this.pxScale);
+      if (l) l[side].forEach((p, i, all) => ribbon.add(p, 0, 0, i < all.length - 1 ? p.j : undefined));
+      else t!.walk(this.u, side, c, ribbon.add);
+      // 身后最远的三成慢慢淡掉；单段动作从站着开始，不用淡
+      const [from, to] = l ? [l[side][0].j, l[side].at(-1)!.j] : t!.span(this.u);
+      ribbon.end(l || this.motion!.loop === 'cycle' ? [from, from + (to - from) * 0.3] : undefined);
+    }
+    if (l)
+      spray.update(l.time, (age, side, visit) => {
+        // 最近的一段是按时间顺序存的，往回数就行
+        const list = l[side];
+        for (let i = list.length - 1; i >= 0; i--)
+          if (l.time - list[i].t >= age) {
+            visit(list[i], 0, 0);
+            return;
+          }
+      });
+    else {
+      const T = this.motion!.T;
+      spray.update(this.u * T, (age, side, visit) => t!.past(this.u - age / T, this.u, side, visit));
+    }
   }
 
   private updateCamera(p: Pose, dt: number) {
@@ -497,7 +576,8 @@ export class Stage {
     const e = this.cam.el * DEG;
     const { x, z } = this.focusPt;
     const r = this.cam.r;
-    this.hill.toWorld(x + Math.sin(a) * Math.cos(e) * r, this.cam.y + Math.sin(e) * r, z + Math.cos(a) * Math.cos(e) * r, this.camera.position);
+    this.eye.set(x + Math.sin(a) * Math.cos(e) * r, this.cam.y + Math.sin(e) * r, z + Math.cos(a) * Math.cos(e) * r);
+    this.hill.toWorld(this.eye.x, this.eye.y, this.eye.z, this.camera.position);
     this.hill.toWorld(x, this.cam.y, z, this.v);
     this.camera.up.set(0, 1, 0);
     this.camera.lookAt(this.v);
@@ -505,7 +585,7 @@ export class Stage {
   }
 
   private anchor(p: Pose) {
-    const outer = p.ch.loadR >= 0.5 ? 'R' : 'L';
+    const { outer } = p;
     const inner = outer === 'R' ? 'L' : 'R';
     const at: Record<Part, V3> = {
       chest: [lerp(p.waist[0], p.neck[0], 0.6), lerp(p.waist[1], p.neck[1], 0.6), lerp(p.waist[2], p.neck[2], 0.6)],
