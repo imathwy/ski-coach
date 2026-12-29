@@ -23,12 +23,13 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await ctx.close();
   });
 
-  it('发了新版本：提示一句，点“更新”就换过去，旧缓存清干净', async () => {
+  it('发了新版本：提示一句，点“更新”就换过去，旧缓存清干净', async (t) => {
     const dir = '.work/e2e-release';
     rmSync(dir, { recursive: true, force: true });
     cpSync('dist', dir, { recursive: true });
     const edit = (f, a, b) => writeFileSync(`${dir}/${f}`, readFileSync(`${dir}/${f}`, 'utf8').replace(a, b));
     const site = await serve({ dir });
+    t.after(() => site.close()); // 中途失败也要关，不然整个测试进程不会退出
     const { page, ctx } = await open(site.url + 'about/');
     await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 15_000 });
     const old = await page.evaluate(() => caches.keys());
@@ -40,11 +41,21 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await page.reload();
     await page.locator('.update', { hasText: '有新版本' }).waitFor();
     assert.equal(await page.locator('meta[name="release"]').count(), 0, '点更新之前还是旧版本');
+
+    // 窄屏上提示只占一行；上雪时不出来挡“开始”按钮，离开以后再出现
+    await page.setViewportSize({ width: 320, height: 568 });
+    const { height } = await page.locator('.update').boundingBox();
+    assert.ok(height <= 61, `提示条折行了，高 ${height}`);
+    await page.goto(site.url + 'go/cradle/');
+    await page.locator('.update').waitFor({ state: 'attached' });
+    assert.equal(await page.locator('.update').isVisible(), false, '上雪时不该有提示');
+    await page.goto(site.url + 'about/');
+    await page.locator('.update').waitFor();
+
     await page.click('.update button');
     await page.waitForSelector('meta[name="release"]', { state: 'attached' });
     assert.deepEqual(await page.evaluate(() => caches.keys()), ['yitang-next']);
     await ctx.close();
-    site.close();
   });
 
   it('系统要求减弱动态效果：小人先停着', async () => {
