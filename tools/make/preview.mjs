@@ -23,19 +23,24 @@ const pause = (at) => async (p) => {
   await p.waitForTimeout(900);
 };
 const shots = await Promise.all([
-  shot('', (p) => p.waitForTimeout(1400)),
-  shot('d/cradle/', async (p) => {
-    await p.click('#tab-cues');
-    await pause(230)(p);
+  shot('', async (p) => {
+    await p.click('.levels-names button:nth-child(4)');
+    await p.waitForTimeout(1600);
   }),
-  shot('d/straight/', async (p) => {
+  shot('s/stork/', async (p) => {
+    await p.click('#stork-3 .run-name');
+    await pause(260)(p);
+  }),
+  shot('d/stork/', async (p) => {
     await p.click('#tab-wrong');
-    await pause(400)(p);
+    await pause(240)(p);
   }),
-  shot('go/cradle/', (p) => p.click('.go-main')),
-  shot('go/cradle/', async (p) => {
+  shot('go/stork/', (p) => p.click('.go-main')),
+  shot('go/stork/', async (p) => {
     await p.click('.go-main');
     await p.click('.go-main');
+    await p.locator('.hold').evaluate((el) => el.click()); // 不是手指点的，不用按满一秒
+    await p.click('.go-no');
   }),
 ]);
 const page = await (await b.newContext({ viewport: { width: 1720, height: 772 }, deviceScaleFactor: 1 })).newPage();
