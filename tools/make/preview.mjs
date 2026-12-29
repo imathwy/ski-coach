@@ -31,17 +31,16 @@ const shots = await Promise.all([
     await p.click('#stork-3 .run-name');
     await pause(260)(p);
   }),
+  shot('s/stork/', async (p) => {
+    await p.click('#tab-more');
+    await p.click('#stork-bar .extra-name');
+    await pause(260)(p);
+  }),
   shot('d/stork/', async (p) => {
     await p.click('#tab-wrong');
     await pause(240)(p);
   }),
   shot('go/stork/', (p) => p.click('.go-main')),
-  shot('go/stork/', async (p) => {
-    await p.click('.go-main');
-    await p.click('.go-main');
-    await p.locator('.hold').evaluate((el) => el.click()); // 不是手指点的，不用按满一秒
-    await p.click('.go-no');
-  }),
 ]);
 const page = await (await b.newContext({ viewport: { width: 1720, height: 772 }, deviceScaleFactor: 1 })).newPage();
 await page.setContent(
