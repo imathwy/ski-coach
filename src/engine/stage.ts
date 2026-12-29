@@ -247,7 +247,8 @@ export class Stage {
   }
   private loop = (now: number) => {
     this.raf = 0;
-    const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
+    // 上限 0.1 秒：慢到每秒 10 帧也按真实速度放；从后台切回来时不会猛跳一大段
+    const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     this.advance(dt, this.playing);
     if (this.playing || !this.settled) this.raf = requestAnimationFrame(this.loop);

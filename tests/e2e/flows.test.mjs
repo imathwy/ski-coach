@@ -69,14 +69,22 @@ describe('功能', { concurrency: 4 }, () => {
         el.value = x;
         el.dispatchEvent(new Event('input', { bubbles: true }));
       }, v);
-    /** 引线末端指着身体，能反映镜头的位置 */
+    /** 引线末端指着身体，能反映镜头的位置。等它不再动了才算，机器快慢都一样 */
     const end = () => page.locator('.leader circle').evaluate((c) => [Number(c.getAttribute('cx')), Number(c.getAttribute('cy'))]);
+    const rest = async () => {
+      for (let last = await end(), i = 0; i < 25; i++) {
+        await page.waitForTimeout(600);
+        const now = await end();
+        if (Math.hypot(now[0] - last[0], now[1] - last[1]) < 0.05) return now;
+        last = now;
+      }
+      throw new Error('镜头一直没有停下来');
+    };
     // 先等镜头转好，再拖到同一个时刻：这是标准答案
     await page.click('#tab-cues');
-    await page.waitForTimeout(2000);
     await scrub(230);
-    await page.waitForTimeout(300);
-    const want = await end();
+    await page.locator('.leader circle[cx]').waitFor({ state: 'attached' });
+    const want = await rest();
     // 回到别的视角接着播放，再点一次要领，镜头转到一半时拖
     await page.click('#tab-how');
     await page.click('.play');
@@ -85,8 +93,7 @@ describe('功能', { concurrency: 4 }, () => {
     await page.click('#tab-cues');
     await page.waitForTimeout(150);
     await scrub(230);
-    await page.waitForTimeout(2000);
-    const got = await end();
+    const got = await rest();
     assert.ok(Math.hypot(got[0] - want[0], got[1] - want[1]) < 3, `应该指着 ${want}，实际在 ${got}`);
     await ctx.close();
   });
