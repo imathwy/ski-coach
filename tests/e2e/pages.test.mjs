@@ -35,13 +35,14 @@ describe('每一页', { concurrency: LANES }, () => {
         // 动起来没报错，就先停住：后面量宽度、查无障碍跟动画无关，软件渲染又很费时间
         const play = page.locator('.play');
         if ((await play.count()) && (await play.getAttribute('aria-label')) === '停住') await play.click();
-        for (const width of [320, 390, 768, 1024, 1440]) {
-          await page.setViewportSize({ width, height: 844 });
-          const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-          assert.ok(over <= 0, `${path || '首页'} 在 ${width}px 溢出 ${over}px`);
-        }
-        await page.setViewportSize({ width: 390, height: 844 });
+        // 打开时就是 390 宽，先在这个宽度查，再换别的。少换几次：Safari 的内核换一次要等半秒
+        const over = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        assert.ok((await over()) <= 0, `${path || '首页'} 在 390px 溢出 ${await over()}px`);
         assert.deepEqual(await audit(page), [], `${path || '首页'} 的无障碍问题`);
+        for (const width of [320, 768, 1024, 1440]) {
+          await page.setViewportSize({ width, height: 844 });
+          assert.ok((await over()) <= 0, `${path || '首页'} 在 ${width}px 溢出 ${await over()}px`);
+        }
         const bad = errors.filter((e) => !(path === '不存在/' && /404/.test(e)));
         assert.deepEqual(bad, [], path);
         await ctx.close();

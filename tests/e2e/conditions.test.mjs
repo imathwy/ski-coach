@@ -1,9 +1,9 @@
 /** 条件不好的时候：断网、没有 WebGL、没有脚本、减弱动态效果 */
 import assert from 'node:assert/strict';
-import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { serve } from '../../scripts/serve.mjs';
-import { env, launch, open, ready, setup, text } from './browser.mjs';
+import { env, open, ready, setup, text } from './browser.mjs';
 
 setup();
 
@@ -23,21 +23,28 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await ctx.close();
   });
 
-  it('发了新版本：提示一句，点“更新”就换过去，旧缓存清干净', async (t) => {
-    const dir = '.work/e2e-release';
-    rmSync(dir, { recursive: true, force: true });
+  /** 打开过一次以后又发了新版本：外壳和离线脚本都变了 */
+  async function released(t) {
+    mkdirSync('.work', { recursive: true });
+    const dir = mkdtempSync('.work/e2e-');
     cpSync('dist', dir, { recursive: true });
     const edit = (f, a, b) => writeFileSync(`${dir}/${f}`, readFileSync(`${dir}/${f}`, 'utf8').replace(a, b));
     const site = await serve({ dir });
-    t.after(() => site.close()); // 中途失败也要关，不然整个测试进程不会退出
+    // 中途失败也要关，不然整个测试进程不会退出
+    t.after(() => {
+      site.close();
+      rmSync(dir, { recursive: true, force: true });
+    });
     const { page, ctx } = await open(site.url + 'about/');
     await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 15_000 });
-    const old = await page.evaluate(() => caches.keys());
-    assert.equal(old.length, 1);
-
-    // 模拟发布：外壳和离线脚本都变了
+    assert.equal((await page.evaluate(() => caches.keys())).length, 1);
     edit('shell.html', '<title>', '<meta name="release" content="next" /><title>');
     edit('sw.js', /yitang-[0-9a-f]+/, 'yitang-next');
+    return { page, ctx, site };
+  }
+
+  it('发了新版本：提示一句，点“更新”就换过去，旧缓存清干净', async (t) => {
+    const { page, ctx } = await released(t);
     await page.reload();
     await page.locator('.update', { hasText: '有新版本' }).waitFor();
     assert.equal(await page.locator('meta[name="release"]').count(), 0, '点更新之前还是旧版本');
@@ -46,15 +53,25 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await page.setViewportSize({ width: 320, height: 568 });
     const { height } = await page.locator('.update').boundingBox();
     assert.ok(height <= 61, `提示条折行了，高 ${height}`);
-    await page.goto(site.url + 'go/cradle/');
-    await page.locator('.update').waitFor({ state: 'attached' });
+    await page.click('.brand');
+    await page.click('.next-act .btn-snow');
+    await page.waitForSelector('.go');
+    assert.equal(await page.locator('.update').count(), 1);
     assert.equal(await page.locator('.update').isVisible(), false, '上雪时不该有提示');
-    await page.goto(site.url + 'about/');
+    await page.click('.go-close');
     await page.locator('.update').waitFor();
 
     await page.click('.update button');
     await page.waitForSelector('meta[name="release"]', { state: 'attached' });
     assert.deepEqual(await page.evaluate(() => caches.keys()), ['yitang-next']);
+    await ctx.close();
+  });
+
+  it('打开新版本才有的页面：不停在“没开放”，直接换到新版本', async (t) => {
+    const { page, ctx, site } = await released(t);
+    await page.goto(`${site.url}s/moguls/`);
+    await page.waitForSelector('meta[name="release"]', { state: 'attached' });
+    assert.equal(await page.locator('.update').count(), 0);
     await ctx.close();
   });
 
@@ -75,15 +92,13 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
   });
 
   it('打不开 WebGL：改用静态图，要领照样能看', async () => {
-    const b = await launch(['--disable-3d-apis']);
-    try {
-      const { page } = await open('d/cradle/', {}, b);
-      await page.waitForSelector('.viewer.is-failed');
-      assert.ok(await page.locator('.viewer img').isVisible());
-      await page.click('#tab-cues');
-      assert.equal(await page.locator('.rows li').count(), 4);
-    } finally {
-      await b.close();
-    }
+    const { page, ctx } = await open('about/');
+    await ctx.addInitScript(() => (HTMLCanvasElement.prototype.getContext = () => null));
+    await page.goto(`${env.site.url}d/cradle/`);
+    await page.waitForSelector('.viewer.is-failed');
+    assert.ok(await page.locator('.viewer img').isVisible());
+    await page.click('#tab-cues');
+    assert.equal(await page.locator('.rows li').count(), 4);
+    await ctx.close();
   });
 });

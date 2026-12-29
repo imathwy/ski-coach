@@ -55,7 +55,7 @@ npm run check       # 类型检查、单元测试、构建、浏览器测试，�
 npm run proof       # 打印全部文字，通读校对用；后面可以加级别，例如 -- stork
 ```
 
-浏览器测试默认用系统里的 Chrome，也可以用 `CHROME_BIN` 指定。
+浏览器测试默认用系统里的 Chrome，也可以用 `CHROME_BIN` 指定。想在 Safari 的内核里测，先运行一次 `npx playwright-core install --with-deps webkit`，再运行 `E2E_BROWSER=webkit npm run test:e2e`。每次推送，流水线会把两种都测一遍。
 
 | 目录 | 内容 |
 |---|---|

@@ -1,13 +1,16 @@
 /** 端到端测试共用：本地服务器、浏览器、报错收集 */
 import { after, before } from 'node:test';
-import { chromium } from 'playwright-core';
+import { chromium, webkit } from 'playwright-core';
 import { serve } from '../../scripts/serve.mjs';
 
 const GL = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'zh-CN' };
 
+/** E2E_BROWSER=webkit 换成 Safari 的内核，先装好：npx playwright-core install --with-deps webkit */
+export const SAFARI = process.env.E2E_BROWSER === 'webkit';
 /** 默认用系统里的 Chrome；也可以用 CHROME_BIN 指定 */
-export const launch = (args = GL) => chromium.launch({ ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : { channel: 'chrome' }), args });
+export const launch = () =>
+  SAFARI ? webkit.launch() : chromium.launch({ ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : { channel: 'chrome' }), args: GL });
 
 export const env = { site: null, browser: null };
 

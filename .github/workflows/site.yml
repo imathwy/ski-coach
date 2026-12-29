@@ -68,6 +68,8 @@ jobs:
       fail-fast: false
       matrix:
         suite: ${{ fromJSON(needs.build.outputs.suites) }}
+        # webkit 是 Safari 的内核，iPhone 上所有浏览器都用它
+        engine: [chrome, webkit]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,11 +83,14 @@ jobs:
         with:
           name: github-pages
       - run: mkdir dist && tar -xf artifact.tar -C dist
-      # 运行器自带 Chrome，不用另外下载浏览器
-      - name: Test in Chrome
+      # 运行器自带 Chrome，只有 WebKit 要另外下载
+      - if: matrix.engine == 'webkit'
+        run: npx playwright-core install --with-deps webkit
+      - name: Test in ${{ matrix.engine }}
         env:
           BASE: ${{ needs.build.outputs.base }}
           SUITE: ${{ matrix.suite }}
+          E2E_BROWSER: ${{ matrix.engine }}
         run: |
           if [ -n "$BASE" ]; then export BASE_PATH="$BASE"; fi
           node --test "tests/e2e/$SUITE.test.mjs"

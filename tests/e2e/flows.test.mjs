@@ -1,7 +1,7 @@
 /** 主要流程：选级别、看动作、上雪练、前进后退 */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { hold, open, ready, setup, text } from './browser.mjs';
+import { SAFARI, hold, open, ready, setup, text } from './browser.mjs';
 
 setup();
 
@@ -303,7 +303,14 @@ describe('功能', { concurrency: 4 }, () => {
 
   it('进度：复制成链接，在另一台手机上打开就并进去；清除要确认', async () => {
     const saved = { v: 1, stage: 'transition', drills: { cradle: { last: '2027-01-09', times: 2, runs: ['y', 'y', 'y', 'y'], passed: '2027-01-09' } }, exams: { stork: [true, false, true, false] } };
-    const { page, ctx, errors } = await open('about/', { permissions: ['clipboard-read', 'clipboard-write'] });
+    const { page, ctx, errors } = await open('about/', SAFARI ? {} : { permissions: ['clipboard-read', 'clipboard-write'] });
+    // Safari 的内核不让测试读剪贴板：照样真的写进去，另外记一份来核对
+    if (SAFARI)
+      await ctx.addInitScript(() => {
+        const write = navigator.clipboard.writeText.bind(navigator.clipboard);
+        navigator.clipboard.writeText = (s) => write((window.copied = s));
+        navigator.clipboard.readText = async () => window.copied;
+      });
     await page.evaluate((p) => localStorage.setItem('yitang.progress', JSON.stringify(p)), saved);
     await page.reload();
     await page.click('button:text-is("复制进度")');
