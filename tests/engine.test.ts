@@ -127,7 +127,7 @@ describe.each([...right, ...wrong])('$name', ({ motion }) => {
     it('循环首尾相接', () => {
       const a = motion.at(0);
       const b = motion.at(1);
-      // 平地 360 转完一整圈，板子、上身和头都多了 360 度，差的必须正好是同一圈
+      // 平板 360 转完一整圈，板子、上身和头都多了 360 度，差的必须正好是同一圈
       const lap = Math.round((b.yawL - a.yawL) / TAU) * TAU;
       if (lap) expect(motion.bends).toBeUndefined();
       for (const k of ['yawL', 'yawR', 'torsoYaw', 'headYaw'] as const) expect(b[k] - lap).toBeCloseTo(a[k], 3);

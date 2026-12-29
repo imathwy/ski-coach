@@ -18,8 +18,8 @@ export const MORE_TRANSITION: Drill[] = [
     id: 'spin',
     stage: 'transition',
     extra: true,
-    title: '平地 360',
-    alias: ['平板转圈', 'Flat 360'],
+    title: '平板 360',
+    alias: ['放平转一圈', 'Flat 360'],
     aim: 'agile',
     goal: '板子放得平，转一圈也不绊。',
     act: '缓坡上把两块板完全放平，一边往下溜，一边慢慢转一整圈。',
@@ -194,7 +194,7 @@ export const MORE_TRANSITION: Drill[] = [
     ],
     runs: [
       {
-        focus: '只往一边刹', how: '往顺手的一边刹一下，放开直滑，再往同一边刹。',
+        focus: '只往一边刹', how: '这一趟只往一边刹。刹一下，放开直滑，再往同一边刹。',
         dose: '左右各 3 趟，每趟 4 下', check: '每一下都没有停死？',
         stuck: { why: '刃一立就舍不得松，站住了。', fix: '心里喊“刹、放”，两个字连着喊。' },
         demo: { clip: HOCKEY_SAME, beats: [[0, '站高，放平'], [0.05, '两条腿一起转'], [0.15, '立刃，刹一下'], [0.28, '放开，直着走'], [0.55, '再转到同一边'], [0.65, '立刃，刹一下'], [0.78, '放开，直着走']] },
@@ -246,7 +246,7 @@ export const MORE_TRANSITION: Drill[] = [
         name: '上身先甩过去',
         looks: '一想换道，肩膀就先转向那边。',
         why: '用上身去带，板子才跟着走。',
-        fix: '胸口还是朝山下，只是这个弯少换一次刃。',
+        fix: '胸口还是朝山下，只是晚一点换刃，先斜着滑到旁边那条道。',
         view: 'top', part: 'chest',
         turn: { sep: 0, twist: 14 },
       },
@@ -292,7 +292,7 @@ export const MORE_TRANSITION: Drill[] = [
     goal: '大弯小弯之间，随时能换。',
     act: '从大弯开始，一个比一个小，滑到最小，再一个比一个大。',
     back: 'short-turn',
-    why: '只会一种大小的弯，人一多、路一窄就乱了。这里弯的大小一路在变，快慢却要一样，靠的是自己打拍子。',
+    why: '只会一种大小的弯，人一多、路一窄就乱了。这里弯的大小一路在变，滑的速度却要一样，靠的是自己打拍子。',
     terrain: { run: 'blue', note: '长一点、宽一点的蓝道' },
     motion: { kind: 'line', spec: { ...mid, plant: true }, seq: HOURGLASS },
     view: 'back',
@@ -402,7 +402,7 @@ export const MORE_TRANSITION: Drill[] = [
       {
         focus: '换弯时跳', how: '滑中弯，每次换弯跳一下。',
         dose: '4 趟', check: '落地的时候，已经在新的刃上？',
-        stuck: { why: '只往上跳，没有往山下跳。', fix: '起跳时手往山下伸，肚脐跟着手走。', see: 0 },
+        stuck: { why: '只往上跳，没有往山下跳。', fix: '起跳时手往山下伸，肚脐跟着手走。', see: 1 },
       },
       {
         focus: '不离地，留下感觉', how: '还是同样的蹬，但板子不离开雪面。',
@@ -413,6 +413,7 @@ export const MORE_TRANSITION: Drill[] = [
     ],
     pass: ['连续 6 个弯，每次换弯都两脚一起离地', '不跳的时候，换弯也一样轻'],
     trace: '弯和弯之间断开一截，断口两边接得上。',
+    caution: '膝盖或者腰不舒服，就别跳。第 1 步要横穿雪道，出发前先看山上。',
     sources: ['psia', 'psianw'],
   },
   {

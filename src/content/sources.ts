@@ -82,7 +82,7 @@ export const SOURCES: Source[] = [
     short: 'SkiTalk 论坛',
     title: 'SkiTalk 论坛的五条讨论',
     org: '滑手和教练聊天的论坛，说的是个人经验，不是标准',
-    used: '看大家平时真的在练什么，用来挑动作。斜滑降踏步只有这里讲到，落叶飘和平地 360 也参考了它。',
+    used: '看大家平时真的在练什么，用来挑动作。斜滑降踏步只有这里讲到，落叶飘和平板 360 也参考了它。',
     urls: [
       { label: '每天出发先练什么', href: 'https://www.skitalk.com/threads/ski-drills-to-start-the-day.12223/' },
       { label: '雪季刚开始练什么', href: 'https://www.skitalk.com/threads/favorite-drills-for-early-season.21545/' },

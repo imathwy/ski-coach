@@ -116,7 +116,7 @@ export const PARALLEL: Drill[] = [
     mistakes: [
       {
         name: '杖跟着板头转',
-        looks: '弯滑到一半，杖已经指向雪道边了。',
+        looks: '弯滑到一半，杖不再正对山下，跟着板头转过去了。',
         why: '上身和腿锁在一起转，腰没有拧开。',
         fix: '放慢，弯变小。眼睛盯住山下的目标，别看板头。',
         view: 'top', part: 'chest',

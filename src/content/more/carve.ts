@@ -364,7 +364,7 @@ export const MORE_CARVE: Drill[] = [
       {
         name: '只推了外膝',
         looks: '外侧膝盖压进来，顶到了内侧膝盖。',
-        why: '内侧那只手没有往外拨。',
+        why: '内侧那只手没有把内膝往弯里带。',
         fix: '内侧的手先动，把内膝往弯里带，外侧的手再跟上。',
         view: 'front', part: 'knees',
         turn: A_FRAME,
@@ -399,7 +399,7 @@ export const MORE_CARVE: Drill[] = [
     ],
     pass: ['连续 8 个弯，都是膝盖先进弯，肩膀不倒', '手拿开以后，膝盖还送得进去'],
     trace: '两条细线，弯中间最深。',
-    caution: '弯着腰看不远，速度要慢，每个弯都抬头看一眼前面。膝盖不舒服就别做。',
+    caution: '弯着腰看不远，速度要慢，头一直抬着看前面。膝盖不舒服就别做。',
     sources: ['canada'],
   },
   {
@@ -447,7 +447,7 @@ export const MORE_CARVE: Drill[] = [
     ],
     runs: [
       {
-        focus: '团着直滑', how: '缓坡直滑，团住，数到十，再站起来。',
+        focus: '团着直滑', how: '找一段很缓、坡底有平地的绿道直滑，团住，数到十，再站起来。',
         dose: '4 趟', check: '数到十，还团得住？',
         stuck: { why: '腿酸了，屁股就越抬越高。', fix: '先数到五，歇一下再来，慢慢加长。', see: 0 },
         demo: { clip: { T: 4, loop: 'cycle', slope: 7, dir: 0, speed: 6, arms: 'tuck', flex: [[0, 0.9], [0.5, 0.86]], pitch: 0.34, torso: 0 }, beats: [[0, '背放平，手并在身前'], [0.5, '抬头看前面']] },
@@ -459,9 +459,9 @@ export const MORE_CARVE: Drill[] = [
         demo: { turn: { T: 5.4, v: 7, A: 13, slope: 8 }, beats: [[0, '团住，放平'], [0.08, '脚踝倾一点'], [0.3, '慢慢放平']] },
       },
       {
-        focus: '弯再大一点', how: '同样团着，倾得多一点，弯拐得更远。',
+        focus: '拐得再多一点', how: '同样团着，倾得多一点，板头拐得更横。',
         dose: '3 趟', check: '弯中也没有站起来？',
-        stuck: { why: '一有力压过来，腿就往后坐。', fix: '弯浅一点，先让小腿一直顶着鞋舌。', see: 1 },
+        stuck: { why: '一有力压过来，腿就顶直，人站起来了。', fix: '先拐得浅一点，腿一直弯着，头别往上起。', see: 0 },
       },
     ],
     pass: ['团着连续刻 6 个浅弯，没有站起来', '两条雪痕都是细线'],

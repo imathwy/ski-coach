@@ -62,6 +62,8 @@ export interface ClipSpec {
   crossR?: Track;
   /** 身体跟着哪只脚走，0..1；不填就等于右脚承重。快速换脚时填 0.5，人不跟着晃 */
   bias?: Track;
+  /** 平地上，人留在原处，只有脚在下面左右跑：按脚离开正中多远来倾，不按脚的快慢 */
+  still?: boolean;
   /** 坐倒在哪一边：0 = 站着，正数往左倒，2 左右就坐到雪上了 */
   sit?: Track;
   /** 每个循环的点杖时刻（秒占比），右手 / 左手 */
@@ -284,7 +286,7 @@ export function clip(c: ClipSpec): Motion {
   const arms = c.arms ?? 'ready';
 
   const path = feet ? null : integrate(c.T, (p) => dir(p) * DEG, speed);
-  const force = clipForce(c, dir, speed);
+  const force = c.still && path ? { gx: (p: number) => -path.x(p) / 0.85, gz: () => 0 } : clipForce(c, dir, speed);
   const hop = hopping(c.hops, c.T, c.loop === 'cycle');
   /** 站着不滑，板子才会在雪上印出一格一格 */
   const prints = !!feet && c.speed === 0;
