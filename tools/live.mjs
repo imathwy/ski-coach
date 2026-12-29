@@ -9,7 +9,7 @@ const ok = (name, pass, more = '') => out.push([pass, name, more]);
 
 /* 地址、状态码、分享信息 */
 const get = (path) => fetch(url + path, { redirect: 'follow' });
-for (const [path, want] of [['', 200], ['s/stork/', 200], ['d/cradle/', 200], ['d/cradle', 200], ['go/cradle/', 200], ['fix/tails-wash/', 200], ['about/', 200], ['sw.js', 200], ['manifest.webmanifest', 200], ['share.jpg', 200], ['sitemap.xml', 200], ['没有这一页/', 404]]) {
+for (const [path, want] of [['', 200], ['s/stork/', 200], ['d/cradle/', 200], ['d/cradle', 200], ['moves/', 200], ['d/hop-turn/', 200], ['posters/hop-turn.webp', 200], ['go/cradle/', 200], ['fix/tails-wash/', 200], ['about/', 200], ['sw.js', 200], ['manifest.webmanifest', 200], ['share.jpg', 200], ['sitemap.xml', 200], ['没有这一页/', 404]]) {
   const r = await get(path);
   ok(`/${path}`, r.status === want, `${r.status} ${r.headers.get('content-type')}`);
 }
@@ -34,6 +34,10 @@ for (const [name, viewport, mobile] of [['手机', { width: 390, height: 844 }, 
   await p.goto(`${url}d/gs-carve/`);
   await p.waitForSelector('.viewer.is-ready', { timeout: 30_000 });
   ok(`${name}：断网打开没看过的练习`, (await p.locator('h1').innerText()) === '大弯刻滑');
+  await p.goto(`${url}s/stork/#tap`);
+  await p.waitForSelector('#tap.on');
+  await p.waitForSelector('.viewer.is-ready', { timeout: 30_000 });
+  ok(`${name}：断网打开更多动作`, /内脚点雪/.test((await p.locator('.viewer canvas').getAttribute('aria-label')) ?? ''));
   await ctx.setOffline(false);
   const version = await p.locator('.foot span').innerText();
   ok(`${name}：没有报错`, errors.length === 0, `${version}${errors.length ? ` ${errors.join(' | ').slice(0, 300)}` : ''}`);

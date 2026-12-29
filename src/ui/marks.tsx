@@ -26,12 +26,16 @@ export function RunLabel({ run, note }: { run: Run; note?: string }) {
 }
 
 const cache = new Map<string, string[]>();
+/** 预渲染的网页里已经画好的图标直接拿来用。几十个一起重算，手机要卡半秒 */
+export function reuseTraces(root: ParentNode) {
+  for (const svg of root.querySelectorAll<SVGElement>('svg[data-drill]')) cache.set(svg.dataset.drill!, Array.from(svg.children, (p) => p.getAttribute('d')!));
+}
 /** 练习的图标：它在雪上真正留下的痕迹 */
 export function TraceMark({ drill, size = 96, class: cls = '' }: { drill: Drill; size?: number; class?: string }) {
   let d = cache.get(drill.id);
   if (!d) cache.set(drill.id, (d = traceGlyph(drillMotion(drill), { w: 96, h: 96 }).paths));
   return (
-    <svg class={`trace ${cls}`} width={size} height={size} viewBox="0 0 96 96" aria-hidden="true">
+    <svg class={`trace ${cls}`} data-drill={drill.id} width={size} height={size} viewBox="0 0 96 96" aria-hidden="true">
       {d.map((p) => (
         <path d={p} />
       ))}

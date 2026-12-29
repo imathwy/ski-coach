@@ -14,6 +14,58 @@
   margin-top: 1rem;
 }
 
+/* 全部动作 */
+.moves > * {
+  max-width: var(--wide);
+  margin-inline: auto;
+}
+.moves .route-list {
+  padding: 0 var(--gutter);
+}
+.aims {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+.aims button {
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  border-radius: var(--radius);
+  background: var(--shade);
+}
+.aims button:hover {
+  background: #d6e4ec;
+}
+.aims button[aria-pressed='true'] {
+  background: var(--pine);
+  color: var(--snow);
+}
+.aims-count {
+  color: var(--pine-soft);
+}
+.bunch + .bunch {
+  margin-top: 2.5rem;
+}
+.bunch h2 {
+  font-size: var(--h2);
+}
+.bunch h2 a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3rem;
+  text-decoration: none;
+}
+.bunch h2 a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+.bunch ul {
+  max-width: 46rem;
+}
+
 /* 查毛病 */
 .fix-list {
   max-width: var(--wide);

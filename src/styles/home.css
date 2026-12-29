@@ -278,6 +278,11 @@
   display: block;
   font: 400 var(--h3) / 1.25 var(--display);
 }
+.row-text small {
+  margin-left: 0.625rem;
+  color: var(--pine-soft);
+  font: 400 var(--small) / 1 var(--text);
+}
 .row-text span {
   color: var(--pine-soft);
 }
@@ -295,6 +300,28 @@
 }
 .row a:hover .row-go {
   color: var(--pine);
+}
+
+/* 主线下面：这一级另外能练的动作，一眼看到有哪些 */
+.level-more {
+  display: block;
+  max-width: 46rem;
+  padding: 0.75rem 0;
+  line-height: 1.6;
+  text-decoration: none;
+}
+.level-more strong {
+  display: block;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--trace);
+  text-underline-offset: 0.24em;
+}
+.level-more:hover strong {
+  text-decoration-color: currentColor;
+}
+.level-more span {
+  color: var(--pine-soft);
 }
 
 .peek {
@@ -391,6 +418,10 @@
   .level ol {
     max-width: 46rem;
     margin-top: 0;
+  }
+  .level-more {
+    grid-column: 2;
+    margin-top: -1.25rem;
   }
   .level:first-child {
     padding-top: 2rem;

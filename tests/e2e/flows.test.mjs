@@ -55,7 +55,7 @@ describe('功能', { concurrency: 4 }, () => {
     await page.click('#stork-1 .run-act .btn');
     assert.equal(await on(), 'stork-2');
     assert.match(await text(page, '#stork-1 .run-mark'), /做到了/);
-    assert.match(await text(page, '.ladder > p'), /做到了 1 步/);
+    assert.match(await text(page, '.ladder .panel > p'), /做到了 1 步/);
     // 还是不行：退回上一步
     await page.click('#stork-2 .step-back');
     assert.equal(await on(), 'stork-1');
@@ -85,6 +85,72 @@ describe('功能', { concurrency: 4 }, () => {
     assert.equal(await text(page, '.hero-info h2'), '换弯与小弯');
     assert.match(await text(page, '#stork .level-name'), /鹤弯\s*过关/);
     assert.equal(await page.locator('.level-name .tag').count(), 1);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  it('级别页的更多动作：点一个演一个，看完退回来还在原处，做不到能回到一步一步练', async () => {
+    const { page, ctx, errors } = await open('s/wedge/');
+    await ready(page);
+    const label = () => page.locator('.viewer canvas').getAttribute('aria-label');
+    const on = () => page.locator('.extras > .on').getAttribute('id');
+    assert.equal(await page.locator('.extras').count(), 0, '先看一步一步练');
+    await page.click('#tab-more');
+    assert.equal(await on(), 'side-step');
+    assert.match(await label(), /侧踏步/);
+    assert.equal(await page.locator('.runs').count(), 0);
+
+    await page.click('#herringbone .extra-name');
+    assert.equal(await on(), 'herringbone');
+    assert.match(await label(), /八字爬坡/);
+    assert.equal(await text(page, '.now'), '八字爬坡');
+    assert.equal(await page.locator('#side-step .extra').isVisible(), false, '一次只展开一个');
+
+    // 看细节，用页面里的返回和浏览器的后退都回到这一个
+    await page.click('#herringbone .btn-line');
+    await page.waitForFunction(() => location.pathname.endsWith('/d/herringbone/'));
+    await page.click('.crumb');
+    await page.locator('#herringbone.on').waitFor();
+    await page.click('#herringbone .btn-line');
+    await page.waitForFunction(() => location.pathname.endsWith('/d/herringbone/'));
+    await page.goBack();
+    await page.locator('#herringbone.on').waitFor();
+
+    // 键盘换标签；从“做不到”退回某一步，也回到一步一步练
+    await page.locator('#tab-more').focus();
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await page.locator('#tab-steps').getAttribute('aria-selected'), 'true');
+    assert.equal(await page.evaluate(() => location.hash), '');
+    await page.click('.ladder-more');
+    assert.equal(await on(), 'herringbone');
+    await page.locator('.stuck .step-back').first().click();
+    assert.equal(await page.locator('.runs > .on').count(), 1);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  it('全部动作：按想练的东西筛，看完一个退回来还是筛好的', async () => {
+    const { page, ctx, errors } = await open('');
+    await page.click('.top nav a:nth-child(2)');
+    await page.waitForFunction(() => location.pathname.endsWith('/moves/'));
+    const rows = () => page.locator('.row').count();
+    const all = await rows();
+    assert.ok(all >= 75, `只有 ${all} 个动作`);
+    await page.click('.aims button:text-is("踩住外脚")');
+    const some = await rows();
+    assert.ok(some > 5 && some < all / 2, `筛完有 ${some} 个`);
+    assert.equal(await text(page, '.aims-count'), `${some} 个动作`);
+    // 主线和更多动作都在里面
+    assert.ok((await page.locator('.row small').count()) > 0);
+    assert.ok((await page.locator('.row small').count()) < some);
+    await page.locator('a[href$="/d/tap/"]').click();
+    await page.waitForFunction(() => location.pathname.endsWith('/d/tap/'));
+    await page.goBack();
+    await page.waitForFunction(() => location.pathname.endsWith('/moves/'));
+    assert.equal(await rows(), some);
+    assert.equal(await page.locator('.aims [aria-pressed="true"]').innerText(), '踩住外脚');
+    await page.click('.aims button:text-is("全部")');
+    assert.equal(await rows(), all);
     assert.deepEqual(errors, []);
     await ctx.close();
   });
@@ -231,6 +297,33 @@ describe('功能', { concurrency: 4 }, () => {
     await page.waitForFunction(() => location.pathname.endsWith('/s/parallel/'));
     assert.match(await text(page, '.rung:has(#cradle-1) header'), /双手抱杖弯[\s\S]*过关/);
     assert.equal(await page.locator('#cradle-1.is-done, #cradle-2.is-done, #cradle-3.is-done, #cradle-4.is-done').count(), 4);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  it('上雪练更多动作：过了关记在这个动作上，不算进主线，回去还在更多动作里', async () => {
+    const { page, ctx, errors } = await open('go/tap/');
+    const steps = await page.locator('.go-list li').count();
+    await page.click('.go-main');
+    // 每一步加最后一趟；没有练过主线，所以没有热身
+    for (let i = 0; i < steps; i++) {
+      await page.click('.go-main');
+      await hold(page);
+      await page.click('.go-main');
+    }
+    assert.match(await text(page, '.go-at'), /最后一趟/);
+    await page.click('.go-main');
+    await hold(page);
+    for (const box of await page.locator('.go-ticks input').all()) await box.check();
+    await page.click('.go-main');
+    assert.equal(await text(page, '.go h1'), '过关了');
+    await page.click('.go-side');
+    await page.locator('#tap.on').waitFor();
+    assert.match(await text(page, '#tap .extra-name'), /过关/);
+    await page.click('.brand');
+    await page.waitForSelector('.hero-info');
+    assert.equal(await text(page, '.hero-info h2'), '鹤弯');
+    assert.equal(await text(page, '.next-how'), '先练这个', '更多动作不算进主线的进度');
     assert.deepEqual(errors, []);
     await ctx.close();
   });

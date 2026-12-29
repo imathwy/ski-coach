@@ -1,6 +1,6 @@
 import { useSignal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
-import { DRILLS, STAGES, drillsOf, rungsOf, stageById } from '../content';
+import { ALL, DRILLS, STAGES, drillsOf, extrasOf, rungsOf, stageById } from '../content';
 import type { Stage as Level, StageId } from '../content';
 import { FAULTS } from '../content/faults';
 import { TURN, turns } from '../engine/motion';
@@ -8,7 +8,8 @@ import type { Stage } from '../engine/stage';
 import { BASE, link } from '../router';
 import { inIosBrowser } from '../session/device';
 import { countPassed, nextDrill, openRun, passedStage, progress, saveProgress, statusOf } from '../store/progress';
-import { Close, Forward, Pause, Play } from '../ui/icons';
+import { DrillRow, Peek } from '../ui/DrillRow';
+import { Close, Pause, Play } from '../ui/icons';
 import { RunLabel, RunSign, StatusTag, TraceMark } from '../ui/marks';
 import { traceGlyph } from '../ui/trace';
 import { Viewer } from '../ui/Viewer';
@@ -185,8 +186,11 @@ function Route() {
           <Zh>从八字，一路滑到两条细线</Zh>
         </h2>
         <p>
-          {STAGES.length} 级，{DRILLS.length} 个练习，从上往下越来越难。左边画的是每个练习在雪上留下的痕迹，滑完回头对照一下。
+          {STAGES.length} 级，主线 {DRILLS.length} 个练习，从上往下越来越难。左边画的是每个练习在雪上留下的痕迹，滑完回头对照一下。
         </p>
+        <a class="more" href={link.moves()}>
+          按想练的东西挑：全部 {ALL.length} 个动作
+        </a>
       </div>
       <div class="route-list">
         <div>
@@ -209,30 +213,18 @@ function Route() {
                 </div>
               </header>
               <ol>
-                {drillsOf(s.id).map((d) => {
-                  const st = statusOf(p, d.id);
-                  const show = () => (peek.value = d.id);
-                  return (
-                    <li key={d.id} class={`row is-${st}`} onMouseEnter={show} onFocusCapture={show}>
-                      <a href={link.drill(d.id)}>
-                        <TraceMark drill={d} />
-                        <span class="row-text">
-                          <strong>{d.title}</strong>
-                          <span>{d.goal}</span>
-                        </span>
-                        <StatusTag s={st} />
-                        <Forward class="row-go" size={20} />
-                      </a>
-                    </li>
-                  );
-                })}
+                {drillsOf(s.id).map((d) => (
+                  <DrillRow key={d.id} d={d} onPeek={() => (peek.value = d.id)} />
+                ))}
               </ol>
+              <a class="level-more" href={link.more(s.id)}>
+                <strong>另有 {extrasOf(s.id).length} 个动作，挑着练</strong>
+                <span>{extrasOf(s.id).map((d) => d.title).join('、')}</span>
+              </a>
             </section>
           ))}
         </div>
-        <div class="peek" aria-hidden="true">
-          <img src={`${BASE}posters/${peek.value ?? nextDrill(p, p.stage ?? DEFAULT).id}.webp`} alt="" width="1200" height="750" loading="lazy" decoding="async" />
-        </div>
+        <Peek id={peek.value ?? nextDrill(p, p.stage ?? DEFAULT).id} />
       </div>
     </section>
   );

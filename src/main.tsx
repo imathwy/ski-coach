@@ -3,12 +3,15 @@ import { App } from './app';
 import { startRouter } from './router';
 import { keepData } from './session/device';
 import { loadProgress, watchProgress } from './store/progress';
+import { reuseTraces } from './ui/marks';
 import './styles/index.css';
 
 const root = document.getElementById('app')!;
 startRouter();
-if (root.firstElementChild) hydrate(<App />, root);
-else render(<App />, root);
+if (root.firstElementChild) {
+  reuseTraces(root);
+  hydrate(<App />, root);
+} else render(<App />, root);
 
 // 先和预渲染的内容对上，再读本地进度
 loadProgress();

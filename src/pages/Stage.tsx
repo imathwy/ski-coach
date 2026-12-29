@@ -1,13 +1,63 @@
 import { useSignal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
-import { STAGES, drillById, drillsOf, rungsOf } from '../content';
-import type { Stage as Level } from '../content';
+import { STAGES, aimName, drillById, drillsOf, extrasOf, rungsOf } from '../content';
+import type { Drill, Stage as Level } from '../content';
 import { link } from '../router';
 import { markRun, passedStage, progress, saveProgress, statusOf, tickExam, today } from '../store/progress';
+import { useHeld } from '../ui/held';
 import { Back, Check, Forward } from '../ui/icons';
-import { RunSign, StatusTag } from '../ui/marks';
+import { RunSign, StatusTag, TraceMark } from '../ui/marks';
 import { Player, runLook } from '../ui/Player';
 import { Runs, didRun, stepId } from '../ui/Runs';
+import { Tabs } from '../ui/Tabs';
+
+type Tab = 'steps' | 'more';
+
+/** 更多动作：点开一个，小人就演一个 */
+function More({ list, at, onPick }: { list: Drill[]; at: Drill; onPick: (d: Drill) => void }) {
+  const hold = useHeld(at);
+  return (
+    <ul class="extras">
+      {list.map((d) => {
+        const on = d === at;
+        return (
+          <li key={d.id} id={d.id} class={on ? 'on' : ''}>
+            <button
+              type="button"
+              class="extra-name"
+              aria-expanded={on}
+              onClick={(e) => {
+                hold(e.currentTarget);
+                onPick(d);
+              }}
+            >
+              <TraceMark drill={d} size={64} />
+              <span>
+                <strong>{d.title}</strong>
+                <span>{d.goal}</span>
+              </span>
+              <StatusTag s={statusOf(progress.value, d.id)} />
+            </button>
+            <div class="extra" hidden={!on}>
+              <p>{d.act}</p>
+              <p>
+                练的是<a href={link.moves(d.aim)}>{aimName(d)}</a>。
+              </p>
+              <p class="run-act">
+                <a class="btn-snow" href={link.go(d.id)}>
+                  上雪练
+                </a>
+                <a class="btn-line" href={link.drill(d.id)}>
+                  分 {d.runs.length} 步练会它
+                </a>
+              </p>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 /** 一级一页：一步一步练什么，怎样算过关，做不到是什么问题、退回哪一步 */
 export function StagePage({ s }: { s: Level }) {
@@ -15,40 +65,67 @@ export function StagePage({ s }: { s: Level }) {
   const drills = drillsOf(s.id);
   /** 这一级的每一步，按顺序排成一条 */
   const rungs = useMemo(() => rungsOf(s.id), [s]);
+  const extras = extrasOf(s.id);
+  const tab = useSignal<Tab>('steps');
   /** 正在看哪一步 */
   const at = useSignal(0);
+  /** 更多动作里，正在看哪一个 */
+  const extra = useSignal(extras[0]);
   const wrong = useSignal(false);
   const playing = useSignal(false);
-  /** 换好以后，把那一步滚到眼前 */
-  const jump = useRef(false);
+  /** 换好以后，把哪一块滚到眼前 */
+  const jump = useRef('');
 
   const now = rungs[at.value];
   const did = (i: number) => didRun(p.drills[rungs[i].drill.id], rungs[i].run);
   const count = rungs.filter((_, i) => did(i)).length;
   const find = (id: string, run: number) => rungs.findIndex((r) => r.drill.id === id && r.run === run);
 
+  /** 记在地址里：看完一个动作退回来，还在原来那一个 */
+  const note = (hash: string) => history.replaceState(null, '', location.pathname + hash);
+  const showExtra = (d: Drill) => {
+    tab.value = 'more';
+    extra.value = d;
+    note(`#${d.id}`);
+  };
+  const turnTo = (t: Tab) => {
+    if (t === 'more') showExtra(extra.value);
+    else {
+      tab.value = t;
+      note('');
+    }
+  };
   const show = (i: number, scroll = false) => {
-    jump.current = scroll;
+    if (scroll) jump.current = stepId(rungs[i].drill, rungs[i].run);
+    if (tab.value === 'more') turnTo('steps');
     at.value = i;
     wrong.value = false;
   };
-  // 链接里写了哪一步就看哪一步，不然从还没做到的第一步接着看
+  // 链接里写了哪一步、哪个动作就看哪个，不然从还没做到的第一步接着看
   useEffect(() => {
     const read = () => {
-      const i = rungs.findIndex((r) => `#${stepId(r.drill, r.run)}` === location.hash);
+      const id = location.hash.slice(1);
+      const i = rungs.findIndex((r) => stepId(r.drill, r.run) === id);
       if (i >= 0) show(i, true);
-      return i >= 0;
+      const d = id === 'more' ? extras[0] : extras.find((x) => x.id === id);
+      if (d) {
+        jump.current = id === 'more' ? 'panel' : id;
+        tab.value = 'more';
+        extra.value = d;
+      }
+      return i >= 0 || !!d;
     };
     if (!read()) at.value = Math.max(0, rungs.findIndex((_, i) => !did(i)));
     window.addEventListener('hashchange', read);
     return () => window.removeEventListener('hashchange', read);
   }, []);
   useLayoutEffect(() => {
-    if (!jump.current) return;
-    jump.current = false;
-    const li = document.getElementById(stepId(now.drill, now.run));
-    li?.scrollIntoView();
-    li?.querySelector('button')?.focus({ preventScroll: true });
+    const el = jump.current && document.getElementById(jump.current);
+    if (!el) return;
+    jump.current = '';
+    // 更多动作一行就看得全，已经在眼前就别动；步子展开很长，放到最上面
+    el.scrollIntoView({ block: tab.value === 'more' ? 'nearest' : 'start' });
+    el.querySelector('button')?.focus({ preventScroll: true });
   });
 
   const done = (i: number) => {
@@ -105,55 +182,92 @@ export function StagePage({ s }: { s: Level }) {
         </header>
 
         <div class="learn-stage">
-          <Player drill={now.drill} look={runLook(now.drill, now.run, wrong.value)} playing={playing} slim>
-            {!wrong.value && (
+          {tab.value === 'more' ? (
+            <Player drill={extra.value} look={{ view: extra.value.view, overlays: extra.value.overlays }} playing={playing} slim>
               <p class="now" aria-hidden="true">
-                <b>{now.run + 1}</b>
-                {now.drill.runs[now.run].focus}
+                {extra.value.title}
               </p>
-            )}
-          </Player>
+            </Player>
+          ) : (
+            <Player drill={now.drill} look={runLook(now.drill, now.run, wrong.value)} playing={playing} slim>
+              {!wrong.value && (
+                <p class="now" aria-hidden="true">
+                  <b>{now.run + 1}</b>
+                  {now.drill.runs[now.run].focus}
+                </p>
+              )}
+            </Player>
+          )}
         </div>
 
         <div class="learn-panel ladder">
-          <h2>一步一步练</h2>
-          <p>
-            {rungs.length} 步，{count > 0 ? `做到了 ${count} 步。` : '点哪一步，小人就演哪一步。'}
-          </p>
-          {drills.map((d) => {
-            const mine = now.drill === d;
-            const i0 = find(d.id, 0);
-            return (
-              <section class="rung" key={d.id} aria-labelledby={`rung-${d.id}`}>
-                <header>
-                  <h3 id={`rung-${d.id}`}>
-                    <a href={link.drill(d.id)}>
-                      {d.title}
-                      <Forward size={20} />
-                    </a>
-                  </h3>
-                  <StatusTag s={statusOf(p, d.id)} />
-                </header>
-                <p>{d.act}</p>
-                <Runs
-                  d={d}
-                  at={mine ? now.run : null}
-                  wrong={wrong.value}
-                  log={p.drills[d.id]}
-                  onPick={(i) => show(i0 + i)}
-                  onWrong={(on) => (wrong.value = on)}
-                  onward={at.value + 1 < rungs.length ? '看下一步' : '对一遍过关标准'}
-                  onDone={(i) => done(i0 + i)}
-                  back={(i) => back(i0 + i)}
-                />
-                {mine && (
-                  <a class="btn-snow" href={link.go(d.id)}>
-                    上雪练
-                  </a>
-                )}
-              </section>
-            );
-          })}
+          <Tabs
+            label="这一级练什么"
+            tabs={[
+              ['steps', '一步一步练'],
+              ['more', `更多动作 ${extras.length}`],
+            ]}
+            at={tab.value}
+            onPick={turnTo}
+          />
+          <div class="panel" role="tabpanel" id="panel" aria-labelledby={`tab-${tab.value}`}>
+            {tab.value === 'more' ? (
+              <>
+                <p>不用全会。觉得哪里弱，就挑一两个，一天只练这一两个。</p>
+                <More list={extras} at={extra.value} onPick={showExtra} />
+              </>
+            ) : (
+              <>
+                <p>
+                  {rungs.length} 步，{count > 0 ? `做到了 ${count} 步。` : '点哪一步，小人就演哪一步。'}
+                </p>
+                {drills.map((d) => {
+                  const mine = now.drill === d;
+                  const i0 = find(d.id, 0);
+                  return (
+                    <section class="rung" key={d.id} aria-labelledby={`rung-${d.id}`}>
+                      <header>
+                        <h2 id={`rung-${d.id}`}>
+                          <a href={link.drill(d.id)}>
+                            {d.title}
+                            <Forward size={20} />
+                          </a>
+                        </h2>
+                        <StatusTag s={statusOf(p, d.id)} />
+                      </header>
+                      <p>{d.act}</p>
+                      <Runs
+                        d={d}
+                        at={mine ? now.run : null}
+                        wrong={wrong.value}
+                        log={p.drills[d.id]}
+                        onPick={(i) => show(i0 + i)}
+                        onWrong={(on) => (wrong.value = on)}
+                        onward={at.value + 1 < rungs.length ? '看下一步' : '对一遍过关标准'}
+                        onDone={(i) => done(i0 + i)}
+                        back={(i) => back(i0 + i)}
+                      />
+                      {mine && (
+                        <a class="btn-snow" href={link.go(d.id)}>
+                          上雪练
+                        </a>
+                      )}
+                    </section>
+                  );
+                })}
+                <button
+                  type="button"
+                  class="step-back ladder-more"
+                  onClick={() => {
+                    jump.current = 'panel';
+                    showExtra(extra.value);
+                  }}
+                >
+                  练腻了？这一级还有 {extras.length} 个动作，挑着练
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
@@ -201,6 +315,18 @@ export function StagePage({ s }: { s: Level }) {
                 <button type="button" class="step-back" onClick={() => show(find(k.go, k.run), true)}>
                   退回“{drillById(k.go)!.title}”第 {k.run + 1} 步
                 </button>
+                {k.more && (
+                  <button
+                    type="button"
+                    class="step-back"
+                    onClick={() => {
+                      jump.current = k.more!;
+                      showExtra(drillById(k.more!)!);
+                    }}
+                  >
+                    换个练法：{drillById(k.more)!.title}
+                  </button>
+                )}
               </li>
             ))}
           </ul>

@@ -1,7 +1,7 @@
 import { useSignal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef } from 'preact/hooks';
-import { DRILLS, drillById, nextOf, stageOf } from '../content';
+import { ALL, drillById, nextOf, stageOf } from '../content';
 import type { Drill } from '../content';
 import { link } from '../router';
 import { buzz, hasVoice, hush, keepAwake, speak } from '../session/device';
@@ -32,9 +32,9 @@ const store = {
   },
 };
 
-/** 热身：最近过关的、排在它前面的那个练习 */
+/** 热身：主线上排在它前面、已经过关的最后一个练习 */
 function warmFor(d: Drill): Drill | null {
-  const before = DRILLS.slice(0, DRILLS.indexOf(d)).filter((x) => statusOf(progress.peek(), x.id) === 'passed');
+  const before = ALL.slice(0, ALL.indexOf(d)).filter((x) => !x.extra && statusOf(progress.peek(), x.id) === 'passed');
   return before[before.length - 1] ?? null;
 }
 
@@ -374,8 +374,8 @@ export function GoPage({ d }: { d: Drill }) {
     const from = openRun(progress.value, d);
     const level = stageOf(d);
     const [got, all] = countPassed(progress.value, d.stage);
-    /** 这一级的练习全过了：该去对一遍这一级的过关标准 */
-    const whole = s.value.passed && got === all;
+    /** 主线上这一级的练习全过了：该去对一遍这一级的过关标准 */
+    const whole = !d.extra && s.value.passed && got === all;
     body = s.value.passed ? (
       <>
         <Check class="go-done" size={96} />
@@ -403,7 +403,7 @@ export function GoPage({ d }: { d: Drill }) {
             再看看动作
           </a>
         )}
-        <a class="go-side" href={link.stage(d.stage)}>
+        <a class="go-side" href={d.extra ? link.more(d.stage, d) : link.stage(d.stage)}>
           回到这一级
         </a>
         {!canSave.value && <p class="go-note">浏览器不让这个网站保存数据，这次的进度关掉页面就没了。</p>}

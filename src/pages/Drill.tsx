@@ -1,6 +1,6 @@
 import { Signal, useSignal } from '@preact/signals';
-import { useMemo, useRef } from 'preact/hooks';
-import { drillById, drillMotion, drillsOf, nextOf, prevOf, stageOf } from '../content';
+import { useMemo } from 'preact/hooks';
+import { ALL, aimName, drillById, drillMotion, drillsOf, nextOf, prevOf, stageOf, videosOf } from '../content';
 import type { Drill } from '../content';
 import { faultsFor } from '../content/faults';
 import { sourceById } from '../content/sources';
@@ -11,6 +11,7 @@ import { Back, Check, Forward, Warn } from '../ui/icons';
 import { RunLabel, StatusTag, TraceMark } from '../ui/marks';
 import { Look, Player, runLook } from '../ui/Player';
 import { Runs, didRun, stepId } from '../ui/Runs';
+import { Tabs } from '../ui/Tabs';
 
 type Tab = 'how' | 'cues' | 'wrong' | 'tune';
 const TABS: [Tab, string][] = [
@@ -49,6 +50,7 @@ function Learn({ d }: { d: Drill }) {
   const log = progress.value.drills[d.id];
   const from = openRun(progress.value, d);
   const easier = d.back ? drillById(d.back) : undefined;
+  const videos = videosOf(d);
   const tab = useSignal<Tab>('how');
   /** 正在看第几步；null = 看完整动作 */
   const run = useSignal<number | null>(null);
@@ -59,7 +61,6 @@ function Learn({ d }: { d: Drill }) {
   const dial = useSignal<Dial>(NO_DIAL);
   const knob = useSignal<keyof Dial | null>(null);
   const playing = useSignal(false);
-  const tabs = useRef<HTMLDivElement>(null);
   const knobs = useMemo(() => knobsFor(drillMotion(d)), [d]);
   const tuning = useMemo(() => toTuning(dial.value), [dial.value]);
 
@@ -89,15 +90,6 @@ function Learn({ d }: { d: Drill }) {
     knob.value = null;
     tab.value = t;
   };
-  const keys = (e: KeyboardEvent) => {
-    const i = TABS.findIndex(([t]) => t === tab.value);
-    const to = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : -99;
-    if (to === -99) return;
-    e.preventDefault();
-    const n = (to + TABS.length) % TABS.length;
-    go(TABS[n][0]);
-    (tabs.current?.children[n] as HTMLElement).focus();
-  };
 
   const pick = (i: number | null) => {
     run.value = i;
@@ -115,9 +107,9 @@ function Learn({ d }: { d: Drill }) {
   return (
     <div class="learn">
       <header class="drill-head">
-        <a class="crumb" href={link.stage(s.id)}>
+        <a class="crumb" href={d.extra ? link.more(s.id, d) : link.stage(s.id)}>
           <Back size={18} />
-          {s.name}，第 {drillsOf(s.id).indexOf(d) + 1} 个练习
+          {s.name}，{d.extra ? '更多动作' : `第 ${drillsOf(s.id).indexOf(d) + 1} 个练习`}
         </a>
         <div class="drill-title">
           <h1>{d.title}</h1>
@@ -152,13 +144,7 @@ function Learn({ d }: { d: Drill }) {
       </div>
 
       <div class="learn-panel">
-        <div class="tabs" role="tablist" aria-label="看动作" ref={tabs} onKeyDown={keys}>
-          {TABS.map(([t, name]) => (
-            <button type="button" role="tab" key={t} id={`tab-${t}`} aria-controls="panel" aria-selected={tab.value === t} tabIndex={tab.value === t ? 0 : -1} onClick={() => go(t)}>
-              {name}
-            </button>
-          ))}
-        </div>
+        <Tabs label="看动作" tabs={TABS} at={tab.value} onPick={go} />
         <div class="panel" role="tabpanel" id="panel" aria-labelledby={`tab-${tab.value}`}>
           {tab.value === 'how' && (
             <>
@@ -167,6 +153,16 @@ function Learn({ d }: { d: Drill }) {
                   <li key={s}>{s}</li>
                 ))}
               </ol>
+              {videos.length > 0 && (
+                <p class="watch">
+                  <span>真人示范</span>
+                  {videos.map((v) => (
+                    <a key={v.id} href={`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noopener">
+                      {v.by}（{v.lang ?? '英文'}）
+                    </a>
+                  ))}
+                </p>
+              )}
               <h2 class="runs-h">分 {d.runs.length} 步练会它</h2>
               <p class="where">
                 <RunLabel run={d.terrain.run} note={d.terrain.note} />
@@ -303,6 +299,11 @@ export function DrillPage({ d }: { d: Drill }) {
               </ul>
             </>
           )}
+          <p>
+            <a href={link.moves(d.aim)}>
+              练“{aimName(d)}”的一共有 {ALL.filter((x) => x.aim === d.aim).length} 个动作
+            </a>
+          </p>
           <p class="cite">
             {d.sources[0] === 'common' ? '出处：教练常用练习，公开资料里没有单独条目。' : `出处：${d.sources.map((x) => sourceById(x).short).join('、')}。`}
             <a href={`${BASE}about/#sources`}>看资料</a>

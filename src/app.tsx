@@ -6,6 +6,7 @@ import { DrillPage } from './pages/Drill';
 import { FaultPage, FaultsPage } from './pages/Fix';
 import { GoPage } from './pages/Go';
 import { Home } from './pages/Home';
+import { MovesPage } from './pages/Moves';
 import { StagePage } from './pages/Stage';
 import { link, route } from './router';
 
@@ -20,6 +21,9 @@ function Header({ at }: { at: string }) {
       </a>
       <nav aria-label="主要页面">
         <a href={`${link.home()}#route`}>路线</a>
+        <a href={link.moves()} aria-current={here('moves')}>
+          动作
+        </a>
         <a href={link.faults()} aria-current={here('fault')}>
           查毛病
         </a>
@@ -57,6 +61,7 @@ export function App() {
       <main id="main" tabIndex={-1}>
         {r.name === 'home' && <Home />}
         {r.name === 'stage' && <StagePage key={r.id} s={stageById(r.id)!} />}
+        {r.name === 'moves' && <MovesPage />}
         {r.name === 'drill' && <DrillPage key={r.id} d={drillById(r.id)!} />}
         {r.name === 'go' && <GoPage key={r.id} d={drillById(r.id)!} />}
         {r.name === 'faults' && <FaultsPage />}

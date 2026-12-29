@@ -1,6 +1,6 @@
 import { drillById } from '../content';
 import { RULES, RULES_SOURCE, TERMS } from '../content/guide';
-import { CREDITS, SOURCES } from '../content/sources';
+import { CREDITS, FILMS, SOURCES } from '../content/sources';
 import { BASE, link } from '../router';
 import { Keep } from './Keep';
 
@@ -54,6 +54,9 @@ export function About() {
       <section aria-labelledby="sources">
         <h2 id="sources">教学资料</h2>
         <p>练习的做法和要点参考了下面这些公开资料，用自己的话重新整理。每个练习的页面底部都写了出处。</p>
+        <p>
+          {FILMS.note}还想多看几个，可以翻<a href={FILMS.list.href}>{FILMS.list.label}</a>。
+        </p>
         <ul class="sources">
           {SOURCES.map((s) => (
             <li key={s.id}>

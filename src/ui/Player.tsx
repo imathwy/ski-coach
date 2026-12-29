@@ -3,7 +3,6 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { beatAt, beatsOf, drillMotion, kindOf, mistakeMotion, runMotion } from '../content';
 import type { Drill } from '../content';
-import { DEG } from '../engine/math';
 import type { Motion } from '../engine/motion';
 import type { Pose, Side } from '../engine/pose';
 import type { Overlay } from '../engine/scene';
@@ -63,18 +62,19 @@ const H = 56;
 export const startPhase = (d: Drill, run?: number | null) => (run == null ? d.start : undefined) ?? (kindOf(d, run) === 'turns' ? 0.22 : 0.04);
 
 /** 相位 → 弯的哪一段 */
-function partOfTurn(turning: boolean, p: number): string {
-  if (!turning) return `${Math.round(p * 100)}%`;
-  const q = (p * 2) % 1;
+function partOfTurn(m: Motion, p: number): string {
+  if (!m.bend) return `${Math.round(p * 100)}%`;
+  const { i, q } = m.bend(p);
   const seg = q < 0.09 || q > 0.92 ? '换弯' : q < 0.38 ? '入弯' : q < 0.62 ? '弯中' : '出弯';
-  return `${p < 0.5 ? '左弯' : '右弯'}，${seg}`;
+  return `${m.bends! > 2 ? `第 ${i + 1} 个弯，` : ''}${i % 2 ? '右弯' : '左弯'}，${seg}`;
 }
 
 /** 力在哪只脚：[第一行叫什么, 第二行叫什么, 第一行是哪只脚] */
-function feet(turning: boolean, p: Pose, phase: number): [string, string, Side] {
-  if (turning) return ['外脚', '内脚', phase < 0.5 ? 'R' : 'L'];
-  // 板子横过来时分山上、山下，朝着山下时分左右
-  return Math.abs(p.yaw) > 45 * DEG ? ['山下脚', '山上脚', p.yaw > 0 ? 'R' : 'L'] : ['左脚', '右脚', 'L'];
+function feet(m: Motion, p: Pose, phase: number): [string, string, Side] {
+  if (m.bend) return ['外脚', '内脚', m.bend(phase).i % 2 ? 'L' : 'R'];
+  // 板子横过来时分山上、山下，顺着坡时分左右
+  const across = Math.sin(p.yaw);
+  return Math.abs(across) > Math.SQRT1_2 ? ['山下脚', '山上脚', across > 0 ? 'R' : 'L'] : ['左脚', '右脚', 'L'];
 }
 
 interface Props {
@@ -98,7 +98,6 @@ export function Player({ drill, look, playing, freeze = null, slim = false, chil
   const gauge = useRef<HTMLDivElement>(null);
 
   const motion = look.run == null ? drillMotion(drill) : runMotion(drill, look.run);
-  const turning = kindOf(drill, look.run) === 'turns';
   const start = startPhase(drill, look.run);
   const line = useMemo(() => traceTimeline(motion, { w: W, h: H }), [motion]);
   const beats = useMemo(() => beatsOf(drill, look.run), [drill, look.run]);
@@ -147,7 +146,7 @@ export function Player({ drill, look, playing, freeze = null, slim = false, chil
     const b = beatAt(beats, phase);
     if (b !== beat.peek()) beat.value = b;
     if (gauge.current) {
-      const [first, second, side] = feet(turning, pose, phase);
+      const [first, second, side] = feet(motion, pose, phase);
       const { loadR, liftL, liftR } = pose.ch;
       const rows = [
         [first, side],
@@ -251,7 +250,7 @@ export function Player({ drill, look, playing, freeze = null, slim = false, chil
             step="5"
             defaultValue={String(start * 1000)}
             aria-label="动作进度"
-            aria-valuetext={`${partOfTurn(turning, Number(range.current?.value ?? start * 1000) / 1000)}：${beat.value}`}
+            aria-valuetext={`${partOfTurn(motion, Number(range.current?.value ?? start * 1000) / 1000)}：${beat.value}`}
             onInput={(e) => {
               const to = Number(e.currentTarget.value) / 1000;
               playing.value = false;

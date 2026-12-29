@@ -193,6 +193,20 @@
 }
 
 /* 一步一步练：两条细线把步子连起来，点开一步就演一步 */
+/* 真人示范：外面的视频，一行排开 */
+.watch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.125rem;
+  margin-top: 0.5rem;
+}
+.watch span {
+  padding: 0.5rem 0;
+  color: var(--pine-soft);
+}
+.watch a {
+  padding: 0.5rem 0;
+}
 .runs-h {
   margin-top: 1.75rem;
   font-size: clamp(1.7rem, 1.5rem + 0.9vw, 2.1rem);
@@ -321,14 +335,11 @@ li:not(.on) > .run-name:hover {
 .stage-meta span {
   display: none;
 }
-.ladder {
-  padding: 1.25rem var(--gutter) 0;
+.ladder .panel {
+  padding-bottom: 0;
+  scroll-margin-top: calc(var(--view) + var(--ctl) + 3.375rem);
 }
-.ladder > h2 {
-  font-size: clamp(1.8rem, 1.6rem + 0.9vw, 2.25rem);
-}
-.ladder > p {
-  margin-top: 0.25rem;
+.ladder .panel > p {
   color: var(--pine-soft);
 }
 .rung {
@@ -340,19 +351,22 @@ li:not(.on) > .run-name:hover {
   justify-content: space-between;
   gap: 0.75rem;
 }
-.rung h3 a {
+.rung h2 {
+  font-size: var(--h3);
+}
+.rung h2 a {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
   min-height: 2.75rem;
   text-decoration: none;
 }
-.rung h3 a:hover {
+.rung h2 a:hover {
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 0.2em;
 }
-.rung h3 svg {
+.rung h2 svg {
   color: var(--pine-soft);
 }
 .rung .runs {
@@ -360,6 +374,60 @@ li:not(.on) > .run-name:hover {
 }
 .rung > .btn-snow {
   margin-top: 0.875rem;
+}
+.ladder-more {
+  margin-top: 1.5rem;
+}
+/* 更多动作：点开一个，小人就演一个 */
+.extras {
+  margin: 0.5rem -0.75rem 0;
+  overflow-anchor: none;
+}
+.extras > li {
+  border-radius: var(--radius);
+  scroll-margin-top: calc(var(--view) + var(--ctl) + 0.5rem);
+}
+.extras > .on {
+  background: var(--shade);
+}
+.extra-name {
+  display: grid;
+  grid-template-columns: 3.5rem 1fr auto;
+  align-items: center;
+  gap: 0 0.75rem;
+  width: 100%;
+  min-height: 4.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  line-height: 1.5;
+  text-align: left;
+}
+.extra-name .trace {
+  margin-left: -0.375rem;
+}
+.extra-name strong {
+  display: block;
+  font: 400 var(--h3) / 1.25 var(--display);
+}
+.extra-name span span {
+  color: var(--pine-soft);
+}
+li:not(.on) > .extra-name:hover {
+  background: #ecf3f7;
+}
+.on > .extra-name .trace path {
+  fill: var(--pine);
+}
+.extra {
+  padding: 0 0.75rem 1rem 5rem;
+}
+.extra p + p:not(.run-act) {
+  margin-top: 0.25rem;
+}
+@media (max-width: 23rem) {
+  .extra {
+    padding-left: 0.75rem;
+  }
 }
 .ticks {
   margin-top: 0.75rem;
@@ -515,11 +583,12 @@ li:not(.on) > .run-name:hover {
   .learn-panel {
     grid-area: panel;
   }
-  .runs > li {
+  .runs > li,
+  .extras > li {
     scroll-margin-top: 4rem;
   }
-  .ladder {
-    padding: 0.5rem var(--gutter) 0 1.5rem;
+  .ladder .panel {
+    scroll-margin-top: 4.5rem;
   }
   .drill-head {
     grid-area: head;

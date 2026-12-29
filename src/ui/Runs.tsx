@@ -1,8 +1,8 @@
 import type { ComponentChildren } from 'preact';
-import { useLayoutEffect, useRef } from 'preact/hooks';
 import { doneWhen } from '../content';
 import type { Drill } from '../content';
 import type { DrillLog } from '../store/progress';
+import { useHeld } from './held';
 import { Check } from './icons';
 
 /** 这一步做到了没有。整个练习过了关，里面每一步都算 */
@@ -29,21 +29,7 @@ interface Props {
 
 /** 一步一步练。点开一步，小人就演这一步；怎样算做到、没做到问题在哪，写在一起 */
 export function Runs({ d, at, wrong, log, onPick, onWrong, onward, onDone, back }: Props) {
-  /** 点的那一行先留在手指底下：上面收起来多少，页面就跟着挪多少。展开的内容在屏幕外，再滑上来 */
-  const held = useRef<{ el: HTMLElement; y: number } | null>(null);
-  useLayoutEffect(() => {
-    const h = held.current;
-    held.current = null;
-    if (!h) return;
-    window.scrollBy(0, h.el.getBoundingClientRect().top - h.y);
-    const li = h.el.parentElement!;
-    const { top, bottom } = li.getBoundingClientRect();
-    /** 标题最高能放到哪：上面是吸在顶上的画面 */
-    const limit = parseFloat(getComputedStyle(li).scrollMarginTop) || 0;
-    const by = Math.min(top - limit, Math.max(0, bottom + 12 - innerHeight));
-    if (Math.abs(by) > 1) window.scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  }, [at]);
-
+  const hold = useHeld(at);
   return (
     <ol class="runs">
       {d.runs.map((r, i) => {
@@ -56,8 +42,7 @@ export function Runs({ d, at, wrong, log, onPick, onWrong, onward, onDone, back 
               class="run-name"
               aria-expanded={on}
               onClick={(e) => {
-                held.current = { el: e.currentTarget, y: e.currentTarget.getBoundingClientRect().top };
-                requestAnimationFrame(() => (held.current = null)); // 点了没变化，就当没点过
+                hold(e.currentTarget);
                 onPick(i);
               }}
             >

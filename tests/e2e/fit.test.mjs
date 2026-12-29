@@ -1,6 +1,7 @@
 /** 上雪页面在矮屏上：每个练习的每一步都走一遍，要紧的内容不用滚动就能看全 */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { describe, it } from 'node:test';
 import { env, open, setup } from './browser.mjs';
 
@@ -19,15 +20,17 @@ async function fits(page, seen, where) {
   assert.ok(hidden <= (page.viewportSize().width === 320 ? 32 : 1), `${where}：被按钮挡住 ${Math.round(hidden)}px`);
 }
 
-// 每种屏幕开一页，从头走到尾。来回改窗口大小在 Safari 的内核里很慢
-describe('矮屏', { concurrency: SIZES.length }, () => {
-  for (const [width, height] of SIZES) {
-    it(`${width}×${height}：上雪时要紧的话一眼看全，${ids.length} 个练习`, async () => {
+/** 每种屏幕开一页，从头走到尾：来回改窗口大小在 Safari 的内核里很慢。核多的机器再把练习分成几份 */
+const PARTS = availableParallelism() >= 16 ? 3 : 1;
+const JOBS = SIZES.flatMap((size) => Array.from({ length: PARTS }, (_, i) => [...size, ids.filter((_, j) => j % PARTS === i)]));
+describe('矮屏', { concurrency: JOBS.length }, () => {
+  for (const [width, height, list] of JOBS) {
+    it(`${width}×${height}：上雪时要紧的话一眼看全，${list.length} 个练习`, async () => {
       const { page, ctx } = await open('about/', { viewport: { width, height } });
       const on = (screen) => page.waitForSelector(`.go-${screen}`);
       // 这里只看排版，直接触发点击，不等按钮停稳；真手指怎么点由 flows 测
       const tap = (sel, hasText) => page.locator(sel, { hasText }).first().dispatchEvent('click');
-      for (const id of ids) {
+      for (const id of list) {
         await page.goto(`${env.site.url}go/${id}/`);
         await on('start');
         await fits(page, '.go-warn', `${id} 开始`);
