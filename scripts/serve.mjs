@@ -1,0 +1,36 @@
+// 本地静态服务器，行为和 GitHub Pages 一样：子目录、目录首页、补斜杠、404.html
+import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join, normalize } from 'node:path';
+import { createGzip } from 'node:zlib';
+
+const TYPE = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json',
+  '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml',
+};
+
+export function serve({ dir = 'dist', base = '/ski-coach/', port = 0 } = {}) {
+  const server = createServer((req, res) => {
+    const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    const send = (file, status = 200) => {
+      const type = TYPE[extname(file)] ?? 'application/octet-stream';
+      const zip = /text|javascript|json|svg|xml/.test(type) && /gzip/.test(req.headers['accept-encoding'] ?? '');
+      res.writeHead(status, { 'content-type': type, 'cache-control': 'max-age=600', ...(zip ? { 'content-encoding': 'gzip' } : {}) });
+      const body = createReadStream(file);
+      (zip ? body.pipe(createGzip()) : body).pipe(res);
+    };
+    if (!path.startsWith(base)) return path + '/' === base ? res.writeHead(301, { location: base }).end() : res.writeHead(404).end();
+    const file = join(dir, normalize(path.slice(base.length)));
+    if (!file.startsWith(normalize(dir))) return res.writeHead(403).end();
+    if (existsSync(file)) {
+      if (statSync(file).isFile()) return send(file);
+      if (!path.endsWith('/')) return res.writeHead(301, { location: `${path}/` }).end();
+      if (existsSync(join(file, 'index.html'))) return send(join(file, 'index.html'));
+    }
+    return send(join(dir, '404.html'), 404);
+  });
+  return new Promise((done) => server.listen(port, '127.0.0.1', () => done({ url: `http://127.0.0.1:${server.address().port}${base}`, close: () => server.close() })));
+}
+
+if (process.argv[1]?.endsWith('serve.mjs')) console.log((await serve({ port: Number(process.env.PORT ?? 4173) })).url);

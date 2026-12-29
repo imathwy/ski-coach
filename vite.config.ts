@@ -1,8 +1,17 @@
-import { defineConfig } from 'vite';
-import preact from '@preact/preset-vite';
+import { readFileSync } from 'node:fs';
+import { defineConfig } from 'vitest/config';
+
+const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
+// 雪场上不少人用旧手机：Safari 15 是 three.js 需要的 WebGL2 的下限
+const target = ['es2021', 'chrome90', 'safari15', 'firefox90'];
 
 export default defineConfig({
   base: process.env.BASE_PATH ?? '/ski-coach/',
-  plugins: [preact()],
+  // JSX 由 Vite 按 tsconfig.json 里的 jsxImportSource 编译，不需要插件
   cacheDir: '.work/vite',
+  define: { __VERSION__: JSON.stringify(version) },
+  // 3D 引擎单独成块，进到有小人的页面才下载
+  build: { target, cssTarget: target, assetsInlineLimit: 0, chunkSizeWarningLimit: 700 },
+  // tests/e2e 由 node --test 在真实浏览器里跑
+  test: { include: ['tests/*.test.ts'] },
 });

@@ -3,10 +3,24 @@
   "version": "0.1.0",
   "private": true,
   "description": "一趟：双板滑雪分级练习网站，3D 小人演示 + 一趟一个要点的电子教练",
+  "homepage": "https://imathwy.github.io/ski-coach/",
   "type": "module",
   "license": "MIT",
   "engines": {
     "node": ">=22"
+  },
+  "scripts": {
+    "predev": "node scripts/font.mjs",
+    "dev": "vite",
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/serve.mjs",
+    "typecheck": "tsc --noEmit",
+    "pretest": "node scripts/font.mjs",
+    "test": "vitest run",
+    "test:e2e": "node --test tests/e2e/*.test.mjs",
+    "check": "npm run typecheck && npm test && npm run build && npm run test:e2e",
+    "make:posters": "node tools/make/posters.mjs",
+    "make:art": "node tools/make/art.mjs"
   },
   "dependencies": {
     "@preact/signals": "^2.12.0",
@@ -14,9 +28,9 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
-    "@preact/preset-vite": "^2.10.6",
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
+    "axe-core": "^4.14.1",
     "playwright-core": "^1.66.1",
     "preact-render-to-string": "^6.8.4",
     "subset-font": "^2.10.0",
