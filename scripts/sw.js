@@ -3,6 +3,7 @@ const CACHE = 'yitang-__VERSION__';
 const BASE = '__BASE__';
 const SHELL = BASE + 'shell.html';
 const FILES = __FILES__;
+const BLANK = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="750"/>';
 
 self.addEventListener('install', (e) => {
   // 绕过 HTTP 缓存，避免拿到旧文件
@@ -36,13 +37,19 @@ self.addEventListener('fetch', (e) => {
     caches.match(request, { ignoreSearch: true }).then(
       (hit) =>
         hit ??
-        fetch(request).then((res) => {
-          if (res.ok && res.type === 'basic') {
-            const copy = res.clone();
-            e.waitUntil(caches.open(CACHE).then((c) => c.put(request, copy)));
-          }
-          return res;
-        }),
+        fetch(request)
+          .then((res) => {
+            if (res.ok && res.type === 'basic') {
+              const copy = res.clone();
+              e.waitUntil(caches.open(CACHE).then((c) => c.put(request, copy)));
+            }
+            return res;
+          })
+          .catch((err) => {
+            // 断网时打开没看过的练习：静态图取不到，先给空白图，3D 画面马上会盖上来
+            if (url.pathname.startsWith(BASE + 'posters/')) return new Response(BLANK, { headers: { 'content-type': 'image/svg+xml' } });
+            throw err;
+          }),
     ),
   );
 });

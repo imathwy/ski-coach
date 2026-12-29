@@ -9,7 +9,7 @@ setup();
 
 describe('条件不好的设备', { concurrency: 4 }, () => {
   it('断网：打开过一次以后，没信号也能用', async () => {
-    const { page, ctx } = await open('');
+    const { page, ctx, errors } = await open('');
     await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 15_000 });
     await ctx.setOffline(true);
     // 直接打开一个从没看过的练习
@@ -19,6 +19,7 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await page.goto(`${env.site.url}go/gs-carve/`);
     await page.click('.go-main');
     assert.equal(await page.locator('.go-ready').count(), 1);
+    assert.deepEqual(errors, []);
     await ctx.close();
   });
 

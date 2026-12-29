@@ -36,7 +36,7 @@ for (const [name, viewport, mobile] of [['手机', { width: 390, height: 844 }, 
   ok(`${name}：断网打开没看过的练习`, (await p.locator('h1').innerText()) === '大弯刻滑');
   await ctx.setOffline(false);
   const version = await p.locator('.foot span').innerText();
-  ok(`${name}：没有报错`, errors.filter((e) => !/ERR_INTERNET_DISCONNECTED/.test(e)).length === 0, `${version}${errors.length ? ` ${errors.join(' | ').slice(0, 300)}` : ''}`);
+  ok(`${name}：没有报错`, errors.length === 0, `${version}${errors.length ? ` ${errors.join(' | ').slice(0, 300)}` : ''}`);
   await ctx.close();
 }
 await b.close();
