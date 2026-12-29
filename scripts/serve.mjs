@@ -10,7 +10,7 @@ const TYPE = {
   '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml',
 };
 
-export function serve({ dir = 'dist', base = '/ski-coach/', port = 0 } = {}) {
+export function serve({ dir = 'dist', base = process.env.BASE_PATH ?? '/ski-coach/', port = 0 } = {}) {
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     const send = (file, status = 200) => {

@@ -13,7 +13,8 @@ async function audit(page) {
   const { violations } = await page.evaluate(() => axe.run({ runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'] }));
   return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 4).join(' | ')}`);
 }
-const paths = [...readFileSync('dist/sitemap.xml', 'utf8').matchAll(/<loc>[^<]*?\/ski-coach\/([^<]*)<\/loc>/g)].map((m) => m[1]);
+const base = process.env.BASE_PATH ?? '/ski-coach/';
+const paths = [...readFileSync('dist/sitemap.xml', 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname.slice(base.length));
 const drills = paths.filter((p) => p.startsWith('d/'));
 
 /** 页面分成几份同时检查 */
