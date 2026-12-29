@@ -327,8 +327,8 @@ export class Overlays {
   private active = new Set<Overlay>();
 
   constructor() {
-    this.chest = new Mesh(arrowGeo(0.5, 1.75, 0.055), flat(C.pine));
-    this.ski = new Mesh(arrowGeo(1.0, 1.6, 0.05), flat(C.hot));
+    this.chest = new Mesh(arrowGeo(0.45, 1.2, 0.05), flat(C.pine));
+    this.ski = new Mesh(arrowGeo(1.0, 1.4, 0.05), flat(C.hot));
     const dash = new PlaneGeometry(0.07, 0.5).rotateX(-Math.PI / 2);
     const dm = flat(C.pine);
     dm.opacity = 0.42;

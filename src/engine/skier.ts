@@ -189,8 +189,10 @@ export class SkierRig {
     add(
       'chest',
       loft([
-        { y: -0.05, w: 0.135, d: 0.1 },
-        { y: 0.04, w: 0.15, d: 0.112 },
+        // 下摆外扩一圈盖住腰，弯腰时裤子不会从里面穿出来
+        { y: -0.075, w: 0.15, d: 0.112 },
+        { y: -0.07, w: 0.166, d: 0.128 },
+        { y: 0.04, w: 0.158, d: 0.12 },
         { y: T * 0.45, w: 0.172, d: 0.128, z: 0.008 },
         { y: T * 0.78, w: 0.19, d: 0.122, z: 0.004 },
         { y: T * 0.95, w: 0.168, d: 0.098 },
@@ -206,7 +208,7 @@ export class SkierRig {
       { y: T * 0.74, w: 0.06, d: 0.014, z: 0.122, n: 4 },
     ], 12), 'stripe', false, this.bones.chest);
     badge.castShadow = false;
-    add('waist', new SphereGeometry(0.135, 18, 14).scale(1, 0.8, 0.8), 'jacket');
+    add('waist', new SphereGeometry(0.135, 18, 14).scale(1, 0.8, 0.8), 'hips');
     add(
       'pelvis',
       loft([

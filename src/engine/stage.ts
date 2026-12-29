@@ -1,10 +1,11 @@
-import { PCFSoftShadowMap, PerspectiveCamera, Vector3, WebGLRenderer } from 'three';
-import { DEG, TAU, V3, clamp, fract, lerp, mod, smooth } from './math';
+import { PCFShadowMap, PerspectiveCamera, Vector3, WebGLRenderer } from 'three';
+import { DEG, V3, clamp, fract, lerp, mod, smooth } from './math';
 import { Motion, TurnSpec, sampleMotion, turnChannels } from './motion';
 import { Channels, Pose, mixChannels, solvePose } from './pose';
 import { Hill, Overlay, Overlays, Run } from './scene';
 import { Part, SkierRig } from './skier';
 import { TrackPoint, TrackTable, trackPoint } from './track';
+import { NO_TUNING, Tuning, tune } from './tuning';
 
 export type ViewName = 'quarter' | 'front' | 'back' | 'side' | 'top';
 
@@ -40,20 +41,6 @@ const CLOSE_UP: Record<Part, [number, number]> = {
   inside: [0.4, 0.7],
 };
 
-/** 实时微调：叠加在当前动作上，用于“动手调” */
-export interface Tuning {
-  /** 上下分离的增减，-1..1 */
-  sep: number;
-  /** 立刃增减（度） */
-  edge: number;
-  flex: number;
-  /** 重心前后（米） */
-  fore: number;
-  /** 反弓增减 -1..1 */
-  ang: number;
-}
-export const NO_TUNING: Tuning = { sep: 0, edge: 0, flex: 0, fore: 0, ang: 0 };
-
 export interface Tick {
   /** 0..1 */
   phase: number;
@@ -69,6 +56,9 @@ export interface StageOptions {
   onOrbit?: () => void;
   zoom?: number;
 }
+
+/** 把人从画面正中挪开：往右占宽度的比例、往上占高度的比例，空出来的地方放文字 */
+export type Shift = [right: number, up: number];
 
 export class Stage {
   private readonly renderer: WebGLRenderer;
@@ -104,10 +94,13 @@ export class Stage {
   private focusPt = new Vector3();
   private focusInit = false;
   private part: Part | null = null;
+  /** 推近的程度：0 看全身，1 看局部 */
+  private near = 1;
   /** 需要更大画幅的动作（比如举着杖） */
   private reach = 1;
   private w = 1;
   private h = 1;
+  private shift: Shift = [0, 0];
   private readonly v = new Vector3();
   private readonly cleanup: (() => void)[] = [];
   pose: Pose | null = null;
@@ -115,7 +108,7 @@ export class Stage {
   constructor(private readonly canvas: HTMLCanvasElement, private readonly opts: StageOptions = {}) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = PCFSoftShadowMap;
+    this.renderer.shadowMap.type = PCFShadowMap;
     this.hill.slope.add(this.rig.root, this.overlays.root);
     if (opts.orbit !== false) this.bindOrbit();
     const ro = new ResizeObserver(() => this.resize());
@@ -295,8 +288,9 @@ export class Stage {
     this.cam.az = this.nearest(this.cam.az, this.goalAz());
     if (!this.playing) this.snap();
   }
-  setFocus(p: Part | null) {
+  setFocus(p: Part | null, near = 1) {
     this.part = p;
+    this.near = near;
     this.rig.setFocus(p);
     if (!this.playing) this.snap();
   }
@@ -308,7 +302,9 @@ export class Stage {
   }
   private goal() {
     const narrow = this.w / this.h < 0.95 ? 1.08 : 1;
-    const [y, k] = this.part ? CLOSE_UP[this.part] : [this.view.y ?? 0.8, 1];
+    const wide = this.view.y ?? 0.8;
+    const [cy, ck] = this.part ? CLOSE_UP[this.part] : [wide, 1];
+    const [y, k] = [lerp(wide, cy, this.near), lerp(1, ck, this.near)];
     const top = this.view.el > 60;
     return {
       az: this.goalAz(),
@@ -384,7 +380,21 @@ export class Stage {
     this.h = h;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(w, h, false);
+    this.frame();
+  }
+
+  setShift(right: number, up: number) {
+    if (right === this.shift[0] && up === this.shift[1]) return;
+    this.shift = [right, up];
+    this.frame();
+  }
+
+  private frame() {
+    const { w, h } = this;
+    const [right, up] = this.shift;
     this.camera.aspect = w / h;
+    if (right || up) this.camera.setViewOffset(w, h, -w * right, h * up, w, h);
+    else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
     this.render();
   }
@@ -491,23 +501,3 @@ export class Stage {
     this.renderer.forceContextLoss();
   }
 }
-
-/** 把“动手调”的量叠加到当前通道上 */
-export function tune(c: Channels, t: Tuning): Channels {
-  if (!t.sep && !t.edge && !t.flex && !t.fore && !t.ang) return c;
-  const yaw = (c.yawL + c.yawR) / 2;
-  const s = clamp((c.edgeL + c.edgeR) / (2 * 25 * DEG), -1, 1);
-  const o = { ...c };
-  o.torsoYaw = c.torsoYaw + (t.sep > 0 ? -c.torsoYaw * t.sep : (yaw * 1.12 - c.torsoYaw) * -t.sep);
-  o.headYaw = c.headYaw + (o.torsoYaw - c.torsoYaw) * 0.6;
-  const e = t.edge * DEG * s;
-  o.edgeL += e;
-  o.edgeR += e;
-  o.lean += e;
-  o.torsoLean = c.torsoLean + e * 0.35 + (t.ang > 0 ? -t.ang * 16 * DEG * s : (c.lean - c.torsoLean) * -t.ang);
-  o.flex = clamp(c.flex + t.flex, 0, 1);
-  o.fore = c.fore + t.fore;
-  return o;
-}
-
-export { TAU };
