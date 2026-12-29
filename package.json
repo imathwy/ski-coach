@@ -18,7 +18,7 @@
     "typecheck": "tsc --noEmit",
     "pretest": "node scripts/font.mjs",
     "test": "vitest run",
-    "test:e2e": "node --test tests/e2e/*.test.mjs",
+    "test:e2e": "node --test --test-concurrency=1 tests/e2e/*.test.mjs",
     "check": "npm run typecheck && npm test && npm run build && npm run test:e2e",
     "make:posters": "node tools/make/posters.mjs",
     "make:art": "node tools/make/art.mjs"
