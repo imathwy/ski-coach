@@ -69,30 +69,48 @@ describe('功能', { concurrency: 4 }, () => {
         el.value = x;
         el.dispatchEvent(new Event('input', { bubbles: true }));
       }, v);
-    /** 引线末端指着身体，能反映镜头的位置。等它不再动了才算，机器快慢都一样 */
-    const end = () => page.locator('.leader circle').evaluate((c) => [Number(c.getAttribute('cx')), Number(c.getAttribute('cy'))]);
+    const state = () => page.locator('.play').getAttribute('aria-label');
+    /** 引线末端指着身体，能反映镜头的位置。连续 15 帧不动才算停下，按帧数而不是按时间，机器再慢也不会误判 */
     const rest = async () => {
-      for (let last = await end(), i = 0; i < 25; i++) {
-        await page.waitForTimeout(600);
-        const now = await end();
-        if (Math.hypot(now[0] - last[0], now[1] - last[1]) < 0.05) return now;
-        last = now;
-      }
-      throw new Error('镜头一直没有停下来');
+      await page.locator('.leader circle[cx]').waitFor({ state: 'attached' });
+      return page.locator('.leader circle').evaluate(
+        (c) =>
+          new Promise((done) => {
+            let last = '';
+            let same = 0;
+            const tick = () => {
+              const now = `${c.getAttribute('cx')},${c.getAttribute('cy')}`;
+              same = now === last ? same + 1 : 0;
+              last = now;
+              if (same < 15) requestAnimationFrame(tick);
+              else done(now.split(',').map(Number));
+            };
+            tick();
+          }),
+      );
     };
-    // 先等镜头转好，再拖到同一个时刻：这是标准答案
+    // 标准答案：先停住，等镜头转好，再拖到那个时刻
+    await page.click('.play');
     await page.click('#tab-cues');
+    await rest();
     await scrub(230);
-    await page.locator('.leader circle[cx]').waitFor({ state: 'attached' });
     const want = await rest();
+    assert.equal(await state(), '播放', '这一段应该一直是停着的');
     // 回到别的视角接着播放，再点一次要领，镜头转到一半时拖
     await page.click('#tab-how');
     await page.click('.play');
     await page.waitForTimeout(1500);
-    assert.equal(await page.locator('.play').getAttribute('aria-label'), '停住');
-    await page.click('#tab-cues');
-    await page.waitForTimeout(150);
-    await scrub(230);
+    assert.equal(await state(), '停住');
+    // 镜头一开始转（引线出现）就只等一帧，保证每次都卡在半路
+    await page.evaluate(async (x) => {
+      const frame = () => new Promise(requestAnimationFrame);
+      document.querySelector('#tab-cues').click();
+      while (!document.querySelector('.leader circle[cx]')) await frame();
+      await frame();
+      const el = document.querySelector('.rail input');
+      el.value = x;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }, 230);
     const got = await rest();
     assert.ok(Math.hypot(got[0] - want[0], got[1] - want[1]) < 3, `应该指着 ${want}，实际在 ${got}`);
     await ctx.close();

@@ -251,7 +251,8 @@ export class Stage {
     const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     this.advance(dt, this.playing);
-    if (this.playing || !this.settled) this.raf = requestAnimationFrame(this.loop);
+    // 回调里可能已经重新开了循环，或者销毁了画面
+    if (!this.raf && !this.disposed && (this.playing || !this.settled)) this.raf = requestAnimationFrame(this.loop);
   };
 
   /** 播放时由循环慢慢过渡；停着时补放一段过渡。系统要求减弱动态效果时直接到位 */
