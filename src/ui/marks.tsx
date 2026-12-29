@@ -1,11 +1,11 @@
-import { STAGES, drillMotion } from '../content';
-import type { Drill, Stage } from '../content';
+import { drillMotion } from '../content';
+import type { Drill } from '../content';
 import type { Run } from '../engine/scene';
 import type { Status } from '../store/progress';
 import { Check } from './icons';
 import { traceGlyph } from './trace';
 
-export const RUN_NAME: Record<Run, string> = { flat: '平地', green: '绿道', blue: '蓝道', black: '黑道' };
+const RUN_NAME: Record<Run, string> = { flat: '平地', green: '绿道', blue: '蓝道', black: '黑道' };
 
 /** 雪道牌：绿圆、蓝方、黑菱，形状和颜色都能认 */
 export function RunSign({ run, no, size = 28 }: { run: Run; no?: number; size?: number }) {
@@ -51,4 +51,3 @@ export function StatusTag({ s }: { s: Status }) {
   );
 }
 
-export const stageNo = (s: Stage) => STAGES.indexOf(s) + 1;

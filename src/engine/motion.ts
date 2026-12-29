@@ -78,7 +78,7 @@ function integrate(T: number, dir: (p: number) => number, speed: (p: number) => 
 const smax = (a: number, b: number) => 0.5 * (a + b + Math.sqrt((a - b) * (a - b) + 0.003));
 
 /** 犁式时，为了让板头靠拢、板尾分开，靴子需要的横向间距 */
-export const wedgeStance = (halfAngle: number, stance: number) =>
+const wedgeStance = (halfAngle: number, stance: number) =>
   halfAngle <= 0.001 ? stance : smax(stance, 0.1 + 2 * 0.9 * Math.sin(halfAngle));
 
 /* ---------------------------------------------------------------- 手臂 */

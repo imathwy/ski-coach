@@ -44,7 +44,7 @@ function enter() {
   document.title = metaOf(route.value).title;
 }
 
-export function navigate(href: string) {
+function navigate(href: string) {
   history.pushState(null, '', href);
   enter();
   // 等新页面渲染出来，再定位

@@ -63,7 +63,7 @@ function corduroy(): CanvasTexture {
 
 const TRACK_MAX = 420;
 
-export class TrackRibbon {
+class TrackRibbon {
   readonly mesh: Mesh;
   private readonly pos = new Float32Array(TRACK_MAX * 2 * 3);
   private readonly col = new Float32Array(TRACK_MAX * 2 * 4);
