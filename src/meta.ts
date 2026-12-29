@@ -1,0 +1,49 @@
+import { DRILLS, STAGES, drillById, stageOf } from './content';
+import { FAULTS, faultById } from './content/faults';
+import type { Route } from './router';
+
+export const SITE = '一趟';
+
+export interface Meta {
+  title: string;
+  description: string;
+}
+
+/** 每一页的标题和摘要：预渲染和前端跳转共用 */
+export function metaOf(r: Route): Meta {
+  switch (r.name) {
+    case 'home':
+      return {
+        title: `${SITE}：双板滑雪分级练习`,
+        description: `双板滑雪的线上教练。${STAGES.length} 级路线，${DRILLS.length} 个雪上练习，每个都有能转、能慢放的 3D 小人。上雪以后，一趟只练一件事。`,
+      };
+    case 'drill': {
+      const d = drillById(r.id)!;
+      return { title: `${d.title}怎么练｜${SITE}`, description: `${stageOf(d).name}阶段的练习。${d.goal}${d.why}` };
+    }
+    case 'go': {
+      const d = drillById(r.id)!;
+      return { title: `上雪：${d.title}｜${SITE}`, description: `${d.title}，分 ${d.runs.length} 组练。每组只想一件事，停下来再自查。` };
+    }
+    case 'faults':
+      return { title: `查毛病｜${SITE}`, description: `从症状倒着找练习：${FAULTS.slice(0, 3).map((f) => f.symptom).join('、')}……` };
+    case 'fault': {
+      const f = faultById(r.id)!;
+      return { title: `${f.symptom}，怎么改｜${SITE}`, description: `${f.cause}${f.fix}` };
+    }
+    case 'about':
+      return { title: `说明｜${SITE}`, description: '雪道安全、常用名词、教学资料出处和开源项目。' };
+    case 'missing':
+      return { title: `没有这一页｜${SITE}`, description: '这个地址下没有内容。' };
+  }
+}
+
+/** 需要预渲染的全部地址（相对站点根路径） */
+export const ALL_PATHS: string[] = [
+  '',
+  ...DRILLS.map((d) => `d/${d.id}/`),
+  ...DRILLS.map((d) => `go/${d.id}/`),
+  'fix/',
+  ...FAULTS.map((f) => `fix/${f.id}/`),
+  'about/',
+];

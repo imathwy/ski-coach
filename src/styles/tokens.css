@@ -1,0 +1,36 @@
+/* 颜色与 src/engine/palette.ts 保持一致；用法见 DESIGN.md */
+@font-face {
+  font-family: 'Yitang Display';
+  src: url('../generated/yitang-display.woff2') format('woff2');
+  font-display: swap;
+}
+
+:root {
+  --snow: #f4f8fb;
+  --shade: #e3edf3;
+  --line: #c5d6e1;
+  --trace: #a9c3d4;
+  --pine: #0f3b32;
+  --pine-soft: #45635b;
+  --night: #06201a;
+  --yellow: #ffd21f;
+  --yellow-dim: #f3c200;
+  --hot: #ff4b1f;
+  --hot-ink: #b3300a;
+  --run-green: #1c9a4b;
+  --run-blue: #1f6fd1;
+  --run-black: #16211e;
+
+  --display: 'Yitang Display', 'PingFang SC', 'HarmonyOS Sans SC', 'MiSans', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  --text: 'PingFang SC', 'HarmonyOS Sans SC', 'MiSans', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif;
+
+  --h1: clamp(2.5rem, 1.9rem + 2.9vw, 4.25rem);
+  --h2: clamp(1.9rem, 1.6rem + 1.4vw, 2.75rem);
+  --h3: clamp(1.45rem, 1.35rem + 0.5vw, 1.75rem);
+  --small: 0.9375rem;
+
+  --gutter: clamp(1.125rem, 5vw, 3rem);
+  --wide: 90rem;
+  --radius: 0.625rem;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}

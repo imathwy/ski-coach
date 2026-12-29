@@ -1,0 +1,73 @@
+import { signal } from '@preact/signals';
+import { drillById } from './content';
+import { faultById } from './content/faults';
+import { metaOf } from './meta';
+
+/** 站点根路径，结尾带斜杠 */
+export const BASE: string = import.meta.env.BASE_URL;
+
+export type Route =
+  | { name: 'home' }
+  | { name: 'drill'; id: string }
+  | { name: 'go'; id: string }
+  | { name: 'faults' }
+  | { name: 'fault'; id: string }
+  | { name: 'about' }
+  | { name: 'missing' };
+
+export const link = {
+  home: () => BASE,
+  drill: (id: string) => `${BASE}d/${id}/`,
+  go: (id: string) => `${BASE}go/${id}/`,
+  faults: () => `${BASE}fix/`,
+  fault: (id: string) => `${BASE}fix/${id}/`,
+  about: () => `${BASE}about/`,
+};
+
+export function parse(pathname: string, base = BASE): Route {
+  const rel = pathname.startsWith(base) ? pathname.slice(base.length) : `${pathname}/` === base ? '' : pathname;
+  const [a, b, c] = rel.replace(/index\.html$/, '').split('/').filter(Boolean);
+  if (!a) return { name: 'home' };
+  if (c) return { name: 'missing' };
+  if (a === 'd' && b && drillById(b)) return { name: 'drill', id: b };
+  if (a === 'go' && b && drillById(b)) return { name: 'go', id: b };
+  if (a === 'fix' && !b) return { name: 'faults' };
+  if (a === 'fix' && b && faultById(b)) return { name: 'fault', id: b };
+  if (a === 'about' && !b) return { name: 'about' };
+  return { name: 'missing' };
+}
+
+export const route = signal<Route>({ name: 'home' });
+
+function enter() {
+  route.value = parse(location.pathname);
+  document.title = metaOf(route.value).title;
+}
+
+export function navigate(href: string) {
+  history.pushState(null, '', href);
+  enter();
+  // 等新页面渲染出来，再定位
+  setTimeout(() => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    const at = id ? document.getElementById(id) : null;
+    if (at) at.scrollIntoView();
+    else window.scrollTo(0, 0);
+    // 让读屏软件从新页面的开头读起
+    document.getElementById('main')?.focus({ preventScroll: true });
+  });
+}
+
+export function startRouter() {
+  enter();
+  window.addEventListener('popstate', enter);
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = (e.target as Element | null)?.closest?.('a');
+    if (!a || a.target || a.hasAttribute('download') || a.origin !== location.origin) return;
+    if (!a.pathname.startsWith(BASE) || /\.[a-z0-9]+$/i.test(a.pathname)) return;
+    if (a.pathname === location.pathname && a.hash) return;
+    e.preventDefault();
+    navigate(a.pathname + a.hash);
+  });
+}

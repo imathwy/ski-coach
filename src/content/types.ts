@@ -75,6 +75,8 @@ export interface Stage {
   id: StageId;
   no: number;
   name: string;
+  /** 滑杆下面用的短名 */
+  short: string;
   /** 用户习惯的叫法 */
   tier: string;
   /** 国标对应 */

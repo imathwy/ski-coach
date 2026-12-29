@@ -1,0 +1,238 @@
+/* 3D 画面和播放控制 */
+.viewer {
+  position: relative;
+  overflow: hidden;
+  height: 100%;
+}
+.viewer > img,
+.viewer > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.viewer > img,
+.viewer > canvas {
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 2rem), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 2rem), transparent);
+}
+.viewer > img {
+  object-fit: cover;
+}
+.viewer > canvas {
+  opacity: 0;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.viewer > canvas:active {
+  cursor: grabbing;
+}
+.viewer.is-ready > canvas {
+  opacity: 1;
+}
+.viewer.is-ready > img {
+  visibility: hidden;
+}
+.viewer-note {
+  position: absolute;
+  inset: auto 1rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--snow);
+  font-size: var(--small);
+  line-height: 1.5;
+}
+
+.caption {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 0 1rem 0.375rem;
+  text-align: center;
+  pointer-events: none;
+  font: 400 clamp(1.65rem, 1.3rem + 1.6vw, 2.4rem) / 1.15 var(--display);
+  text-shadow:
+    0 0 0.35em var(--snow),
+    0 0 0.35em var(--snow),
+    0 0 0.6em var(--snow);
+}
+/* 图例放右上角：左上是标签，下面是箭头。特写时会压到人，所以要有底色 */
+.legend {
+  position: absolute;
+  top: 0.75rem;
+  right: 1rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 0.375rem;
+  background: var(--snow);
+  color: var(--pine-soft);
+  font-size: var(--small);
+  line-height: 1.4;
+  white-space: pre-line;
+  pointer-events: none;
+}
+.leader {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.leader line {
+  stroke: var(--pine);
+  stroke-width: 2.5;
+}
+.leader circle {
+  fill: var(--yellow);
+  stroke: var(--pine);
+  stroke-width: 2.5;
+}
+.pin {
+  position: absolute;
+  top: 0.75rem;
+  left: 1rem;
+  padding: 0.35rem 0.75rem 0.4rem;
+  background: var(--yellow);
+  font: 400 clamp(1.35rem, 1.2rem + 0.7vw, 1.7rem) / 1.1 var(--display);
+  pointer-events: none;
+}
+.compare ~ .pin {
+  top: 4.25rem;
+}
+.pin-wrong {
+  background: var(--hot-ink);
+  color: #fff;
+}
+.compare {
+  position: absolute;
+  z-index: 1;
+  top: 0.75rem;
+  left: 1rem;
+  display: flex;
+  border-radius: var(--radius);
+  background: var(--snow);
+  overflow: hidden;
+}
+.compare button {
+  min-width: 4rem;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  font: 400 1.15rem/1 var(--display);
+}
+.compare button[aria-pressed='true'] {
+  background: var(--pine);
+  color: var(--snow);
+}
+.compare button:focus-visible {
+  outline-offset: -4px;
+}
+
+.controls {
+  display: grid;
+  grid-template: 'play rail rail' auto 'views views speed' auto / auto 1fr auto;
+  gap: 0.25rem 0.75rem;
+  align-items: center;
+  padding: 0.25rem 1rem 0.5rem;
+}
+.play {
+  grid-area: play;
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 50%;
+  background: var(--pine);
+  color: var(--snow);
+}
+.play:hover {
+  background: #17493e;
+}
+.rail {
+  grid-area: rail;
+  position: relative;
+  height: 3.5rem;
+  margin-right: 0.875rem;
+}
+.rail svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.rail path {
+  fill: var(--trace);
+}
+.rail .dot {
+  position: absolute;
+  width: 1.625rem;
+  height: 1.625rem;
+  margin: -0.8125rem;
+  border: 4px solid var(--pine);
+  border-radius: 50%;
+  background: var(--yellow);
+  pointer-events: none;
+}
+.rail input {
+  position: absolute;
+  inset: 0 -0.875rem;
+  width: calc(100% + 1.75rem);
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.rail input::-webkit-slider-thumb {
+  width: 1.75rem;
+  height: 3.5rem;
+}
+.rail input::-moz-range-thumb {
+  width: 1.75rem;
+  height: 3.5rem;
+}
+.rail:has(input:focus-visible) {
+  outline: 3px solid var(--pine);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.views {
+  grid-area: views;
+  display: flex;
+  gap: 0.125rem;
+  margin-left: -0.375rem;
+}
+.views button {
+  flex: 1 1 auto;
+  max-width: 4.5rem;
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  border-radius: 0.5rem;
+  font-size: var(--small);
+  white-space: nowrap;
+}
+.views button:hover {
+  background: var(--shade);
+}
+.views button[aria-pressed='true'] {
+  background: var(--shade);
+  box-shadow: inset 0 -3px var(--pine);
+}
+.speed {
+  grid-area: speed;
+  min-width: 4rem;
+  min-height: 2.75rem;
+  padding: 0 0.6rem;
+  border-radius: 0.5rem;
+  background: var(--shade);
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 23rem) {
+  .controls {
+    gap: 0.25rem 0.5rem;
+  }
+  .views button {
+    padding: 0 0.3125rem;
+  }
+  .speed {
+    min-width: 3.25rem;
+    padding: 0 0.375rem;
+  }
+}

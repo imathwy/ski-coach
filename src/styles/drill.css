@@ -1,0 +1,386 @@
+.drill,
+.fault {
+  max-width: 90rem;
+  margin-inline: auto;
+}
+.drill-head {
+  padding: 0 var(--gutter) 0.75rem;
+}
+.drill-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+.drill-head h1 {
+  font-size: clamp(2.35rem, 1.9rem + 2vw, 3.5rem);
+}
+.drill-head > p {
+  margin-top: 0.375rem;
+}
+
+/* 看动作：小人贴在屏幕上方，要领在下面换 */
+.learn-stage {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--snow);
+}
+.learn-stage .viewer,
+.fault-stage .viewer {
+  height: min(41svh, 100vw);
+  min-height: 15rem;
+}
+.tabs {
+  display: flex;
+  border-bottom: 2px solid var(--line);
+  padding: 0 calc(var(--gutter) - 0.5rem);
+}
+.tabs button {
+  flex: 1 1 0;
+  min-height: 3.25rem;
+  margin-bottom: -2px;
+  border-bottom: 4px solid transparent;
+  color: var(--pine-soft);
+  font: 400 1.25rem/1 var(--display);
+  white-space: nowrap;
+}
+.tabs button:hover {
+  color: var(--pine);
+}
+.tabs button[aria-selected='true'] {
+  color: var(--pine);
+  border-color: var(--pine);
+}
+.panel {
+  padding: 1rem var(--gutter) 2rem;
+}
+.steps {
+  counter-reset: n;
+}
+.steps li {
+  counter-increment: n;
+  display: grid;
+  grid-template-columns: 2.25rem 1fr;
+  padding: 0.5rem 0;
+}
+.steps li::before {
+  content: counter(n);
+  font: 400 1.75rem/1.05 var(--display);
+}
+.rows {
+  margin: 0 -0.75rem;
+}
+.rows button {
+  display: block;
+  width: 100%;
+  padding: 0.75rem;
+  text-align: left;
+  line-height: 1.55;
+}
+.rows strong {
+  display: block;
+  font: 400 var(--h3) / 1.3 var(--display);
+}
+.rows li {
+  border-radius: var(--radius);
+}
+.rows li + li {
+  margin-top: 0.125rem;
+}
+.rows .on {
+  background: var(--shade);
+}
+.rows li:not(.on):hover {
+  background: #ecf3f7;
+}
+.remedy {
+  padding: 0 0.75rem 0.875rem;
+}
+.remedy b {
+  display: block;
+  color: var(--pine-soft);
+  font-weight: 400;
+}
+
+.verdict {
+  min-height: 5.5rem;
+  line-height: 1.5;
+}
+.verdict strong {
+  display: block;
+  font: 400 var(--h3) / 1.3 var(--display);
+}
+.verdict.bad strong {
+  color: var(--hot-ink);
+}
+.knob {
+  display: grid;
+  grid-template: 'name name name' auto 'low bar high' auto / 4.25rem 1fr 4.25rem;
+  align-items: center;
+  gap: 0 0.625rem;
+  padding-top: 0.375rem;
+}
+.knob-name {
+  grid-area: name;
+  font-weight: 600;
+}
+.knob-low {
+  grid-area: low;
+}
+.knob-high {
+  grid-area: high;
+  text-align: right;
+}
+.knob-low,
+.knob-high {
+  color: var(--pine-soft);
+  font-size: var(--small);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.knob input {
+  grid-area: bar;
+  appearance: none;
+  width: 100%;
+  height: 2.75rem;
+  margin: 0;
+  background:
+    linear-gradient(var(--pine), var(--pine)) center / 3px 0.875rem no-repeat,
+    linear-gradient(var(--trace), var(--trace)) center / 100% 4px no-repeat;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.knob input::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 4px solid var(--pine);
+  border-radius: 50%;
+  background: var(--yellow);
+}
+.knob input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 4px solid var(--pine);
+  border-radius: 50%;
+  background: var(--yellow);
+}
+.knob.bad input::-webkit-slider-thumb {
+  background: var(--hot);
+}
+.knob.bad input::-moz-range-thumb {
+  background: var(--hot);
+}
+.tune .btn-line {
+  margin-top: 0.75rem;
+}
+
+/* 上雪怎么练 */
+.drill-body {
+  display: grid;
+  gap: 3.5rem;
+  padding: 2rem var(--gutter) 0;
+}
+.where {
+  margin-top: 0.5rem;
+}
+.caution {
+  display: flex;
+  gap: 0.625rem;
+  margin-top: 0.75rem;
+  color: var(--hot-ink);
+}
+.caution svg {
+  margin-top: 0.2em;
+}
+.runs {
+  counter-reset: r;
+  margin: 1.25rem 0 1.75rem;
+}
+.runs li {
+  counter-increment: r;
+  position: relative;
+  padding: 0 0 1.75rem 3.25rem;
+}
+.runs li::before {
+  content: counter(r);
+  position: absolute;
+  left: 0;
+  top: -0.125rem;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  background: var(--yellow);
+  font: 400 1.4rem/1 var(--display);
+}
+.runs li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 1rem;
+  top: 2.5rem;
+  bottom: 0.375rem;
+  width: 0.375rem;
+  border: solid var(--trace);
+  border-width: 0 2px;
+}
+.runs h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+.runs h3 + p {
+  margin-top: 0.375rem;
+}
+.runs dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 0.875rem;
+  margin-top: 0.375rem;
+}
+.runs dt {
+  color: var(--pine-soft);
+}
+.pass ul {
+  margin-top: 1rem;
+}
+.pass li {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.375rem 0;
+}
+.pass li svg {
+  margin-top: 0.22em;
+}
+.track {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.track .trace {
+  margin: 0 -1.25rem 0 -2rem;
+}
+.track .trace path {
+  fill: #6f978f;
+}
+.track p,
+.why p {
+  margin-top: 0.625rem;
+}
+.links {
+  margin-top: 0.25rem;
+}
+.links a {
+  display: inline-block;
+  padding: 0.375rem 0;
+}
+.cite {
+  color: var(--pine-soft);
+  font-size: var(--small);
+}
+.around {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 3.5rem;
+  padding: 0 calc(var(--gutter) - 0.25rem);
+}
+.around a {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 4rem;
+  color: var(--pine-soft);
+  line-height: 1.35;
+  text-decoration: none;
+}
+.around strong {
+  display: block;
+  color: var(--pine);
+  font: 400 1.35rem/1.25 var(--display);
+}
+.around a:hover strong {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+.around-next {
+  text-align: right;
+}
+
+/* 宽屏、手机横过来：左边小人，右边文字 */
+@media (min-width: 60rem), (orientation: landscape) and (min-width: 40rem) and (max-height: 32rem) {
+  .learn {
+    display: grid;
+    grid-template: 'stage head' auto 'stage panel' 1fr / minmax(0, 1.55fr) minmax(20rem, 1fr);
+    align-items: start;
+  }
+  .learn-stage {
+    grid-area: stage;
+  }
+  .learn-panel {
+    grid-area: panel;
+  }
+  .drill-head {
+    grid-area: head;
+    padding: 0.5rem var(--gutter) 1rem 1.5rem;
+  }
+  .learn-stage .player,
+  .fault-stage .player {
+    display: flex;
+    flex-direction: column;
+    height: min(100svh - 7rem, 52rem);
+  }
+  .learn-stage .viewer,
+  .fault-stage .viewer {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+  }
+  .controls {
+    grid-template: 'play rail views speed' auto / auto minmax(6rem, 1fr) auto auto;
+    padding: 0.5rem var(--gutter) 1rem;
+  }
+  .tabs {
+    padding: 0;
+    margin: 0 var(--gutter) 0 1.5rem;
+  }
+  .panel {
+    padding: 1.25rem var(--gutter) 2rem 1.5rem;
+  }
+}
+@media (orientation: landscape) and (max-height: 32rem) {
+  .learn-stage .player,
+  .fault-stage .player {
+    height: 100svh;
+    min-height: 18rem;
+  }
+  .controls {
+    grid-template: 'play rail rail' auto 'views views speed' auto / auto 1fr auto;
+    padding: 0.25rem 1rem 0.5rem;
+  }
+}
+@media (min-width: 60rem) {
+  /* 和上半页用同一组列宽，左右两栏上下对齐 */
+  .drill-body {
+    grid-template-columns: minmax(0, 1.55fr) minmax(20rem, 1fr);
+    grid-template-rows: auto auto 1fr;
+    gap: 3rem 0;
+    padding: 1.5rem 0 0;
+  }
+  .practice {
+    grid-row: 1 / 4;
+    max-width: 47rem;
+    padding: 0 var(--gutter);
+  }
+  .pass,
+  .track,
+  .why {
+    grid-column: 2;
+    padding: 0 var(--gutter) 0 1.5rem;
+  }
+}
