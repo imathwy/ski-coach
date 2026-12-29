@@ -257,6 +257,12 @@
   border-radius: var(--radius);
   text-align: left;
 }
+/* 框画在里面：画在外面会压到底下的说明 */
+.run-name:focus-visible,
+.extra-name:focus-visible {
+  outline-offset: -3px;
+  border-radius: var(--radius);
+}
 .run-name strong {
   font: 400 1.3rem/1.25 var(--display);
 }
