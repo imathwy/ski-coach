@@ -28,11 +28,14 @@ export async function register() {
     bar.append(text, yes);
     document.body.append(bar);
   };
-  const watch = (w: ServiceWorker | null) =>
-    w?.addEventListener('statechange', () => {
-      if (w.state === 'installed' && navigator.serviceWorker.controller) offer(w);
+  // 已经有一版在用，后来的才算新版本。不能看 controller：第一次装好时，Safari 可能先让页面归它管，再报“装好了”
+  const watch = (w: ServiceWorker | null) => {
+    if (!w || !reg.active) return;
+    w.addEventListener('statechange', () => {
+      if (w.state === 'installed') offer(w);
     });
-  if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
+  };
+  if (reg.waiting && reg.active) offer(reg.waiting);
   watch(reg.installing);
   reg.addEventListener('updatefound', () => watch(reg.installing));
 }

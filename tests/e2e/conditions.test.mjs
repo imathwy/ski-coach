@@ -23,6 +23,17 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await ctx.close();
   });
 
+  it('第一次打开：离线缓存装好了，不会误报“有新版本”', async () => {
+    const { page, ctx } = await open('icon.svg');
+    // Safari 有时先让页面归离线脚本管，再报“装好了”。这里让它次次如此
+    await ctx.addInitScript(() => Object.defineProperty(ServiceWorkerContainer.prototype, 'controller', { get: () => ({}) }));
+    await page.goto(`${env.site.url}about/`);
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator('.update').count(), 0);
+    await ctx.close();
+  });
+
   /** 打开过一次以后又发了新版本：外壳和离线脚本都变了 */
   async function released(t) {
     mkdirSync('.work', { recursive: true });
