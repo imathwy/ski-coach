@@ -1,0 +1,44 @@
+// 发布以后在真实地址上验收：node tools/live.mjs [地址]
+import { chromium } from 'playwright-core';
+
+const url = process.argv[2] ?? 'https://imathwy.github.io/ski-coach/';
+const args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+const b = await chromium.launch({ ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : { channel: 'chrome' }), args });
+const out = [];
+const ok = (name, pass, more = '') => out.push([pass, name, more]);
+
+/* 地址、状态码、分享信息 */
+const get = (path) => fetch(url + path, { redirect: 'follow' });
+for (const [path, want] of [['', 200], ['d/cradle/', 200], ['d/cradle', 200], ['go/cradle/', 200], ['fix/tails-wash/', 200], ['about/', 200], ['sw.js', 200], ['manifest.webmanifest', 200], ['share.jpg', 200], ['sitemap.xml', 200], ['没有这一页/', 404]]) {
+  const r = await get(path);
+  ok(`/${path}`, r.status === want, `${r.status} ${r.headers.get('content-type')}`);
+}
+const html = await (await get('d/cradle/')).text();
+ok('分享信息指向正式地址', html.includes(`<meta property="og:url" content="${url}d/cradle/"`) && html.includes(`${url}share.jpg`));
+
+/* 手机和桌面：3D 能出来，没有报错；断网以后还能打开没看过的页 */
+for (const [name, viewport, mobile] of [['手机', { width: 390, height: 844 }, true], ['桌面', { width: 1440, height: 900 }, false]]) {
+  const ctx = await b.newContext({ viewport, isMobile: mobile, hasTouch: mobile, locale: 'zh-CN' });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver Message/i.test(m.text()) && errors.push(m.text()));
+  p.on('pageerror', (e) => errors.push(String(e)));
+  const t = Date.now();
+  await p.goto(url);
+  await p.waitForSelector('.viewer.is-ready', { timeout: 60_000 });
+  ok(`${name}：首页 3D`, true, `${Date.now() - t} ms`);
+  await p.waitForTimeout(1500);
+  await p.screenshot({ path: `.work/shots/live-${mobile ? 'm' : 'd'}.png` });
+  await p.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 60_000 });
+  await ctx.setOffline(true);
+  await p.goto(`${url}d/gs-carve/`);
+  await p.waitForSelector('.viewer.is-ready', { timeout: 30_000 });
+  ok(`${name}：断网打开没看过的练习`, (await p.locator('h1').innerText()) === '大弯刻滑');
+  await ctx.setOffline(false);
+  const version = await p.locator('.foot span').innerText();
+  ok(`${name}：没有报错`, errors.filter((e) => !/ERR_INTERNET_DISCONNECTED/.test(e)).length === 0, `${version}${errors.length ? ` ${errors.join(' | ').slice(0, 300)}` : ''}`);
+  await ctx.close();
+}
+await b.close();
+for (const [pass, name, more] of out) console.log(pass ? '✔' : '✖', name, more);
+if (out.some(([pass]) => !pass)) process.exit(1);
