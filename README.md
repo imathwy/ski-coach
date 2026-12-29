@@ -4,7 +4,7 @@
 
 **打开就能用：<https://imathwy.github.io/ski-coach/>**
 
-![一趟：首页、要领、自己摆、上雪模式](docs/preview.webp)
+![一趟：首页、要领、常见错误、上雪模式](docs/preview.webp)
 
 ## 能做什么
 
@@ -78,6 +78,7 @@ npm run proof       # 打印全部练习文字，通读校对用；后面可以�
 1. 把 [CHANGELOG.md](CHANGELOG.md) 里“未发布”的内容移到新版本下面。
 2. `npm version minor`（或 `patch`、`major`），它会改版本号、提交、打标签。
 3. `git push --follow-tags`，GitHub Release 会按更新记录自动生成。
+4. 发布完成后运行 `node tools/live.mjs`，在正式地址上检查页面、3D 和离线。
 
 想用自己的域名，在仓库的 Pages 设置里填好就行，站点地址会自动跟着变。
 
