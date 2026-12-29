@@ -1,0 +1,50 @@
+/** 端到端测试共用：本地服务器、浏览器、报错收集 */
+import { after, before } from 'node:test';
+import { chromium } from 'playwright-core';
+import { serve } from '../../scripts/serve.mjs';
+
+const GL = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'zh-CN' };
+
+/** 默认用系统里的 Chrome；也可以用 CHROME_BIN 指定 */
+export const launch = (args = GL) => chromium.launch({ ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : { channel: 'chrome' }), args });
+
+export const env = { site: null, browser: null };
+
+/** 在测试文件开头调用一次 */
+export function setup() {
+  before(async () => {
+    env.site = await serve();
+    env.browser = await launch();
+  });
+  after(async () => {
+    await env.browser?.close();
+    env.site?.close();
+  });
+}
+
+/** 打开一页，顺便收集控制台报错 */
+export async function open(path, opts = {}, b = env.browser) {
+  const ctx = await b.newContext({ ...PHONE, ...opts });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(15_000);
+  const errors = [];
+  page.on('console', (m) => {
+    if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver Message/i.test(m.text())) errors.push(m.text());
+  });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(path.startsWith('http') ? path : env.site.url + path);
+  return { page, ctx, errors };
+}
+
+export const ready = (page) => page.waitForSelector('.viewer.is-ready', { timeout: 30_000 });
+export const text = (page, sel) => page.locator(sel).first().innerText();
+
+/** 上雪模式里“按住”的按钮 */
+export async function hold(page) {
+  const box = await page.locator('.hold').boundingBox();
+  await page.mouse.move(box.x + 40, box.y + 40);
+  await page.mouse.down();
+  await page.waitForSelector('.hold', { state: 'detached', timeout: 5000 });
+  await page.mouse.up();
+}

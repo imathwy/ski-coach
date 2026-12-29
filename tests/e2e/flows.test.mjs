@@ -1,0 +1,185 @@
+/** 主要流程：选级别、看动作、上雪练、前进后退 */
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { hold, open, ready, setup, text } from './browser.mjs';
+
+setup();
+
+describe('功能', { concurrency: 4 }, () => {
+  it('首页：键盘选级别，内容跟着换，刷新后还记得', async () => {
+    const { page, ctx } = await open('');
+    await ready(page);
+    assert.equal(await text(page, '.hero-info h2'), '平行式');
+    await page.locator('.levels input').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await text(page, '.hero-info h2'), '卡宾入门');
+    assert.match(await text(page, '.next-drill strong'), /滚刃双轨/);
+    await page.reload();
+    await page.waitForFunction(() => document.querySelector('.hero-info h2')?.textContent === '卡宾入门');
+    assert.equal(await page.locator('.levels input').getAttribute('aria-valuetext'), '卡宾入门，高级');
+    await ctx.close();
+  });
+
+  it('动作页：播放、拖动进度、要领、对错对比、自己摆', async () => {
+    const { page, ctx, errors } = await open('d/cradle/');
+    await ready(page);
+    const at = () => page.locator('.rail input').inputValue().then(Number);
+    const a = await at();
+    await page.waitForFunction((v) => Number(document.querySelector('.rail input').value) !== v, a);
+    await page.locator('.rail input').focus();
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await page.locator('.play').getAttribute('aria-label'), '播放');
+    const held = await at();
+    await page.waitForTimeout(250);
+    assert.equal(await at(), held, '拖动以后应该停住');
+    assert.match(await page.locator('.rail input').getAttribute('aria-valuetext'), /(左|右)弯，(换弯|入弯|弯中|出弯)：.+/);
+
+    await page.click('#tab-cues');
+    assert.equal(await text(page, '.pin'), '杖对准山下');
+    await page.click('.rows li:nth-child(2) button');
+    assert.equal(await text(page, '.pin'), '杖端平');
+    await page.locator('.views [aria-pressed="true"]', { hasText: '正面' }).waitFor();
+
+    await page.keyboard.press('Escape');
+    await page.locator('#tab-cues').focus();
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await page.locator('#tab-wrong').getAttribute('aria-selected'), 'true');
+    assert.equal(await text(page, '.pin'), '杖跟着板头转');
+    await page.click('.compare button:nth-child(2)');
+    assert.equal(await text(page, '.pin'), '这样才对');
+
+    await page.click('#tab-tune');
+    assert.equal(await text(page, '.verdict strong'), '这是示范动作');
+    const fore = page.locator('.knob', { hasText: '前后重心' }).locator('input');
+    await fore.focus();
+    for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowLeft');
+    assert.equal(await text(page, '.verdict strong'), '坐到后面去了');
+    await page.click('.tune .btn-line');
+    assert.equal(await text(page, '.verdict strong'), '这是示范动作');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  it('上雪：没做到就给改法，页面被关掉能接着练，全部做到就过关', async () => {
+    const { page, ctx, errors } = await open('go/cradle/');
+    await page.click('.go-main');
+    assert.equal(await text(page, '.go h1'), '杖端平');
+    await page.click('.go-main');
+
+    // 口袋里：点一下没有反应，按住才算
+    await page.click('.hold');
+    assert.equal(await page.locator('.go-ride').count(), 1);
+
+    // 系统关掉页面，再打开还在滑这一组
+    await page.reload();
+    await page.waitForSelector('.go-ride');
+    await hold(page);
+    assert.match(await text(page, '.go h1'), /杖都是平的？/);
+    await page.click('.go-no');
+    await page.click('.go-pick li:nth-child(2) button');
+    assert.match(await text(page, '.go h1'), /内侧手抬高/);
+    await page.click('.go-main');
+    assert.match(await text(page, '.go-note'), /记住改法/);
+
+    for (let i = 0; i < 4; i++) {
+      await page.click('.go-main');
+      await hold(page);
+      await page.click('.go-main');
+    }
+    assert.match(await text(page, '.go-at'), /最后一趟/);
+    await page.click('.go-main');
+    await hold(page);
+    assert.equal(await text(page, '.go-foot .go-main'), '还差一点，下次接着练');
+    for (const box of await page.locator('.go-ticks input').all()) await box.check();
+    await page.click('.go-main');
+    assert.equal(await text(page, '.go h1'), '过关了');
+    await page.click('.go-side');
+    await page.waitForSelector('.row.is-passed');
+    assert.match(await text(page, '.row.is-passed'), /双手抱杖弯[\s\S]*过关/);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  it('前进后退：回到原来的位置，标题跟着换', async () => {
+    const { page, ctx } = await open('');
+    await page.waitForLoadState('load');
+    const row = page.locator('a[href$="/d/pivot-slip/"]');
+    await row.scrollIntoViewIfNeeded();
+    const y = await page.evaluate(() => scrollY);
+    assert.ok(y > 500);
+    await row.click();
+    await page.waitForFunction(() => document.title.startsWith('变向横滑降'));
+    await page.waitForFunction(() => scrollY === 0);
+    await page.goBack();
+    await page.waitForFunction((v) => Math.abs(scrollY - v) < 40, y);
+    assert.match(await page.title(), /^一趟/);
+    await page.goForward();
+    await page.click('.crumb');
+    await page.waitForFunction(() => location.hash === '#transition' && Math.abs(document.getElementById('transition').getBoundingClientRect().top) < 60);
+    await ctx.close();
+  });
+
+  it('不认识的地址：说明情况，给出回去的路', async () => {
+    const { page, ctx } = await open('d/nope/');
+    assert.equal(await text(page, 'h1'), '这条道没开放');
+    await page.click('.missing .btn');
+    await page.waitForSelector('.hero');
+    await ctx.close();
+  });
+
+  it('进度：复制成链接，在另一台手机上打开就并进去；清除要确认', async () => {
+    const saved = { v: 1, stage: 'transition', drills: { cradle: { last: '2027-01-09', times: 2, runs: ['y', 'y', 'y', 'y'], passed: '2027-01-09' } } };
+    const { page, ctx, errors } = await open('about/', { permissions: ['clipboard-read', 'clipboard-write'] });
+    await page.evaluate((p) => localStorage.setItem('yitang.progress', JSON.stringify(p)), saved);
+    await page.reload();
+    await page.click('button:text-is("复制进度")');
+    await page.locator('.keep', { hasText: '复制好了' }).waitFor();
+    const url = await page.evaluate(() => navigator.clipboard.readText());
+    assert.match(url, /\/ski-coach\/about\/#p=1~transition~cradle\./);
+
+    // 另一台手机：直接打开链接
+    const other = await open(url.slice(url.indexOf('about/')));
+    await other.page.locator('.keep', { hasText: '练过 1 个，过关 1 个' }).waitFor();
+    assert.equal(await other.page.evaluate(() => localStorage.getItem('yitang.progress')), null, '没点之前不能写进去');
+    await other.page.click('button:text-is("并进来")');
+    assert.deepEqual(await other.page.evaluate(() => JSON.parse(localStorage.getItem('yitang.progress'))), saved);
+    assert.ok(!other.page.url().includes('#p='));
+    await other.ctx.close();
+
+    // 主屏幕里的“一趟”：粘贴
+    const home = await open('about/');
+    await home.page.click('button:text-is("粘贴进度")');
+    await home.page.fill('.keep-field textarea', '随便一段话');
+    await home.page.click('button:text-is("并进来")');
+    assert.match(await text(home.page, '#keep-bad'), /没有认得的进度/);
+    await home.page.fill('.keep-field textarea', url);
+    await home.page.click('button:text-is("并进来")');
+    await home.page.locator('.keep', { hasText: '并好了' }).waitFor();
+    await home.ctx.close();
+
+    await page.click('button:text-is("清除进度")');
+    await page.click('button:text-is("取消")');
+    assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem('yitang.progress')).drills.cradle));
+    await page.click('button:text-is("清除进度")');
+    await page.click('button:text-is("清掉")');
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('yitang.progress')).drills), {});
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  it('iPhone：首页提示放到主屏幕，关掉以后不再出现', async () => {
+    const { page, ctx } = await open('');
+    await page.waitForSelector('.next-act');
+    assert.equal(await page.locator('.tip').count(), 0, '不是 iPhone 就不提示');
+    await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'standalone', { get: () => false }));
+    await page.reload();
+    await page.click('.tip button');
+    await page.reload();
+    await page.waitForSelector('.next-act');
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator('.tip').count(), 0);
+    await ctx.close();
+  });
+});
+
