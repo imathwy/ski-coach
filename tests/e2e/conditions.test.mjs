@@ -292,7 +292,8 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
         await page.waitForLoadState('networkidle');
         await page.evaluate(() => document.fonts.ready);
         if (path === 'about/') {
-          await page.click('button:text-is("粘贴进度")');
+          // 不用鼠标点：指针会正好停在新出来的“取消”上，按钮有时变色有时不变
+          await page.locator('button:text-is("粘贴进度")').dispatchEvent('click');
           // 光标过一会儿才落进输入框，还会一闪一闪。等它落好再移开，两张图才能逐点比
           await page.waitForFunction(() => document.activeElement?.matches('.keep-field textarea'));
           await page.locator('.keep-field textarea').blur();
