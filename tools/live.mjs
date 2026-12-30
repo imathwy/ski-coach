@@ -5,21 +5,23 @@ const url = process.argv[2] ?? 'https://imathwy.github.io/ski-coach/';
 const args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const b = await chromium.launch({ ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : { channel: 'chrome' }), args });
 const out = [];
-const ok = (name, pass, more = '') => out.push([pass, name, more]);
+const add = (to) => (name, pass, more = '') => to.push([pass, name, more]);
+const ok = add(out);
 
 /* 地址、状态码、分享信息 */
 const get = (path) => fetch(url + path, { redirect: 'follow' });
-for (const [path, want] of [['', 200], ['s/stork/', 200], ['d/cradle/', 200], ['d/cradle', 200], ['moves/', 200], ['d/hop-turn/', 200], ['posters/hop-turn.webp', 200], ['voice/f/stork.mp3', 200], ['voice/m/stork.mp3', 200], ['go/cradle/', 200], ['fix/tails-wash/', 200], ['about/', 200], ['sw.js', 200], ['manifest.webmanifest', 200], ['share.jpg', 200], ['share-en.jpg', 200], ['sitemap.xml', 200], ['没有这一页/', 404], ['en/', 200], ['en/d/cradle/', 200], ['en/go/stork/', 200], ['en/voice/f/stork.mp3', 200], ['en/voice/m/stork.mp3', 200], ['en/sw.js', 200], ['en/manifest.webmanifest', 200], ['en/nowhere/', 404]]) {
-  const r = await get(path);
-  ok(`/${path}`, r.status === want, `${r.status} ${r.headers.get('content-type')}`);
-}
+const pages = [['', 200], ['s/stork/', 200], ['d/cradle/', 200], ['d/cradle', 200], ['moves/', 200], ['d/hop-turn/', 200], ['posters/hop-turn.webp', 200], ['voice/f/stork.mp3', 200], ['voice/m/stork.mp3', 200], ['go/cradle/', 200], ['fix/tails-wash/', 200], ['about/', 200], ['sw.js', 200], ['manifest.webmanifest', 200], ['share.jpg', 200], ['share-en.jpg', 200], ['sitemap.xml', 200], ['没有这一页/', 404], ['en/', 200], ['en/d/cradle/', 200], ['en/go/stork/', 200], ['en/voice/f/stork.mp3', 200], ['en/voice/m/stork.mp3', 200], ['en/sw.js', 200], ['en/manifest.webmanifest', 200], ['en/nowhere/', 404]];
+const got = await Promise.all(pages.map(([path]) => get(path)));
+pages.forEach(([path, want], i) => ok(`/${path}`, got[i].status === want, `${got[i].status} ${got[i].headers.get('content-type')}`));
 const html = await (await get('d/cradle/')).text();
 ok('分享信息指向正式地址', html.includes(`<meta property="og:url" content="${url}d/cradle/"`) && html.includes(`${url}share.jpg`));
 const english = await (await get('en/d/cradle/')).text();
 ok('英文版的分享信息', english.includes(`<meta property="og:url" content="${url}en/d/cradle/"`) && english.includes(`${url}share-en.jpg`) && english.includes('<html lang="en">'));
 
 /* 手机和桌面：3D 能出来，没有报错；断网以后还能打开没看过的页 */
-for (const [name, viewport, mobile] of [['手机', { width: 390, height: 844 }, true], ['桌面', { width: 1440, height: 900 }, false]]) {
+async function visit(name, viewport, mobile) {
+  const lines = [];
+  const ok = add(lines);
   const ctx = await b.newContext({ viewport, isMobile: mobile, hasTouch: mobile, locale: 'zh-CN' });
   const p = await ctx.newPage();
   const errors = [];
@@ -81,7 +83,10 @@ for (const [name, viewport, mobile] of [['手机', { width: 390, height: 844 }, 
   await offline(false);
   ok(`${name}：没有报错`, errors.length === 0, `${version}${errors.length ? ` ${errors.join(' | ').slice(0, 300)}` : ''}`);
   await ctx.close();
+  return lines;
 }
+const both = [['手机', { width: 390, height: 844 }, true], ['桌面', { width: 1440, height: 900 }, false]];
+out.push(...(await Promise.all(both.map((one) => visit(...one)))).flat());
 await b.close();
 for (const [pass, name, more] of out) console.log(pass ? '✔' : '✖', name, more);
 if (out.some(([pass]) => !pass)) process.exit(1);
