@@ -77,6 +77,9 @@ export interface Channels {
   pitchR: number;
   /** 右脚承重 0..1 */
   loadR: number;
+  /** 1 = 这只脚闲着：抬着，或者正要抬、刚放下。它够不着胯，就收脚，不用整个人蹲下去迁就它 */
+  idleL: number;
+  idleR: number;
   flex: number;
   lean: number;
   torsoLean: number;
@@ -153,7 +156,7 @@ const HIKE = 4 * DEG;
  * 抬着的那只脚，胯跟着提一点。只有整个人像木板一样倒进去的时候，骨盆才跟着一起歪
  */
 function pelvisRoll(lean: number, torso: number, liftL: number, liftR: number): number {
-  const plank = clamp((torso * lean) / (lean * lean + 0.003), 0, 1) ** 2;
+  const plank = clamp((torso * lean) / (lean * lean + 0.02), 0, 1) ** 2;
   const hike = HIKE * (ramp(liftR, 0, 0.06) - ramp(liftL, 0, 0.06));
   const roll = torso * lerp(0.25, 1, plank) + hike * (1 - plank);
   const s = lean < 0 ? -1 : 1;
@@ -162,8 +165,13 @@ function pelvisRoll(lean: number, torso: number, liftL: number, liftR: number): 
 }
 
 const LEG_MAX = (BODY.shank + BODY.thigh) * 0.992;
-/** 踩着的腿一定要够得着雪；刚离地时也一样，抬高以后就不用整个人去迁就它了 */
-const reach = (lift: number) => LEG_MAX + 3 * Math.max(0, lift - 0.02);
+/** 胯从 from 出发，沿着 up 升到 h 高，脚在 foot 的这条腿够不着了，要低多少才够得着。快够不着的时候就先低一点，身体不会一顿 */
+function short(from: V3, up: V3, h: number, foot: V3): number {
+  const v = sub(from, foot);
+  const b = dot(v, up);
+  const over = h + b - Math.sqrt(Math.max(0, b * b - dot(v, v) + LEG_MAX * LEG_MAX));
+  return 0.5 * (over + Math.hypot(over, 0.05));
+}
 
 function placeSki(ch: Channels, side: Side, mid: V3, f: V3, l: V3, edge: number): SkiPose {
   const isL = side === 'L';
@@ -201,8 +209,17 @@ function placeSki(ch: Channels, side: Side, mid: V3, f: V3, l: V3, edge: number)
 
 const ankleOf = (s: SkiPose): V3 => toWorld(s.origin, s.frame, 0, SKI.ankle, -0.015);
 
-/** 膝盖 = 以踝、髋为球心的两球交圆，与“立刃平面”的交点，取朝前的那个。抬起来的腿，膝盖不会完全朝着侧面 */
-function solveKnee(ankle: V3, hip: V3, ski: SkiPose, lift: number): V3 {
+/** 膝盖最多往侧面偏几成（1 = 完全朝侧面）。偏得多了一点点收住，不会到头那一下忽然甩过去 */
+const KNEE_FREE = 0.7;
+const KNEE_MOST = 0.96;
+const aside = (x: number) => {
+  const over = Math.abs(x) - KNEE_FREE;
+  const room = KNEE_MOST - KNEE_FREE;
+  return over <= 0 ? x : Math.sign(x) * (KNEE_FREE + room * Math.tanh(over / room));
+};
+
+/** 膝盖 = 以踝、髋为球心的两球交圆，与“立刃平面”的交点，取朝前的那个 */
+function solveKnee(ankle: V3, hip: V3, ski: SkiPose): V3 {
   const { shank, thigh } = BODY;
   const ah = sub(hip, ankle);
   const d = clamp(len(ah), 0.12, shank + thigh - 1e-4);
@@ -215,20 +232,19 @@ function solveKnee(ankle: V3, hip: V3, ski: SkiPose, lift: number): V3 {
   const e1 = mul(mad(m, n, -mn), 1 / q);
   let e2 = cross(n, e1);
   if (dot(e2, ski.frame.fwd) < 0) e2 = mul(e2, -1);
-  const cap = Math.cos(10.5 * DEG * ramp(lift, 0.01, 0.05));
-  const c = clamp((-a * mn) / (r * q), -cap, cap);
+  const c = aside((-a * mn) / (r * q));
   const s = Math.sqrt(1 - c * c);
   return add(ankle, add(mul(n, a), add(mul(e1, r * c), mul(e2, r * s))));
 }
 
-/** 抬起来的脚离髋太远，就水平收回来一点：腿不会变长 */
+/** 闲着的脚离髋太远，就被腿带起来一点：腿不会变长 */
 function drawIn(ski: SkiPose, ankle: V3, hip: V3): V3 {
-  const [dx, dz] = [hip[0] - ankle[0], hip[2] - ankle[2]];
-  const far = Math.hypot(dx, dz);
-  const k = 1 - Math.sqrt(Math.max(0, LEG_MAX ** 2 - (hip[1] - ankle[1]) ** 2)) / Math.max(1e-6, far);
+  const leg = sub(hip, ankle);
+  const k = 1 - LEG_MAX / Math.max(1e-6, len(leg));
   if (k <= 0) return ankle;
-  ski.origin = [ski.origin[0] + dx * k, ski.origin[1], ski.origin[2] + dz * k];
-  return [ankle[0] + dx * k, ankle[1], ankle[2] + dz * k];
+  ski.origin = mad(ski.origin, leg, k);
+  ski.lift += leg[1] * k;
+  return mad(ankle, leg, k);
 }
 
 /** 小腿实际侧倾角，也就是这条腿能给出的立刃角 */
@@ -282,28 +298,20 @@ export function solvePose(ch: Channels): Pose {
 
     // 腿的倾斜方向
     const uLeg: V3 = add(mul(UP, Math.cos(lean)), mul(l, Math.sin(lean)));
-    let h = lerp(0.815, 0.5, ch.flex);
-    const place = (hh: number): V3 =>
-      add(add(mad(base, uLeg, hh), mul(f, foreShift)), mul(pelvisFrame.lat, BODY.hipHalf * (bR - bL)));
-    let pelvis = place(h);
-    let hipL = mad(pelvis, pelvisFrame.lat, BODY.hipHalf);
-    let hipR = mad(pelvis, pelvisFrame.lat, -BODY.hipHalf);
-    // 腿够不着就把髋放低，直到两条承重腿都够得着
-    for (let k = 0; k < 24; k++) {
-      const overL = len(sub(hipL, aL)) > reach(ch.liftL);
-      const overR = len(sub(hipR, aR)) > reach(ch.liftR);
-      if (!overL && !overR) break;
-      h *= 0.985;
-      pelvis = place(h);
-      hipL = mad(pelvis, pelvisFrame.lat, BODY.hipHalf);
-      hipR = mad(pelvis, pelvisFrame.lat, -BODY.hipHalf);
-    }
+    const low = add(add(base, mul(f, foreShift)), mul(pelvisFrame.lat, BODY.hipHalf * (bR - bL)));
+    // 踩着雪的腿够不着，人就低一点
+    const h = lerp(0.815, 0.5, ch.flex);
+    const downL = (1 - ch.idleL) * short(mad(low, pelvisFrame.lat, BODY.hipHalf), uLeg, h, aL);
+    const downR = (1 - ch.idleR) * short(mad(low, pelvisFrame.lat, -BODY.hipHalf), uLeg, h, aR);
+    const pelvis = mad(low, uLeg, Math.max(0.3, h - (downL ** 4 + downR ** 4) ** 0.25));
+    const hipL = mad(pelvis, pelvisFrame.lat, BODY.hipHalf);
+    const hipR = mad(pelvis, pelvisFrame.lat, -BODY.hipHalf);
 
-    if (ch.liftL >= 0.02) aL = drawIn(skiL, aL, hipL);
-    if (ch.liftR >= 0.02) aR = drawIn(skiR, aR, hipR);
+    aL = drawIn(skiL, aL, hipL);
+    aR = drawIn(skiR, aR, hipR);
 
-    const kL = solveKnee(aL, hipL, skiL, ch.liftL);
-    const kR = solveKnee(aR, hipR, skiR, ch.liftR);
+    const kL = solveKnee(aL, hipL, skiL);
+    const kR = solveKnee(aR, hipR, skiR);
 
     const waist = mad(pelvis, upP, BODY.lumbar);
     const neck = mad(waist, upT, BODY.thorax);
@@ -359,11 +367,12 @@ export function solvePose(ch: Channels): Pose {
       outer: (Math.abs(ch.lean) > 4 * DEG ? ch.lean > 0 : wR >= 0.5) ? 'R' : 'L',
     };
 
+    /** 人站在哪：来回换脚的时候，身体不会一步不差地跟着重量跑 */
+    const stand = add(mul([gL[0], 0, gL[2]], bL), mul([gR[0], 0, gR[2]], bR));
     // 前后：把重心推到目标位置（脚弓上方 + fore）
-    const err = ch.fore + 0.015 - dot(f, sub(com, support));
+    const err = ch.fore + 0.015 - dot(f, sub(com, stand));
     foreShift += err * 1.15;
     // 左右：把重心推到合力作用线上
-    const stand = add(mul([gL[0], 0, gL[2]], bL), mul([gR[0], 0, gR[2]], bR));
     const off = need * com[1] - dot(l, sub(com, stand));
     const gain = Math.abs(dl0) > 1e-4 ? clamp((off0 - off) / dl0, 0.45, 1.6) : 0.9 * Math.max(0.3, com[1]);
     const dl = clamp(off / gain, -0.35, 0.35);

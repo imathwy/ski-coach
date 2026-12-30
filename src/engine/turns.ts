@@ -270,7 +270,9 @@ function taps(s: Timed, p: number, beat?: Beat): Record<Side, Tap | null> {
 export function turnChannels(s: Timed, p: number, beat?: Beat): Channels {
   const W = warpOf(s.hold, p);
   const s0 = Math.sin(TAU * W);
-  const sig = Math.sign(s0) * Math.pow(Math.abs(s0), s.sharp);
+  /** 左右怎么交替：k 越小，换得越急。再急也有个过程，不会从一边直接跳到另一边 */
+  const swap = (k: number) => s0 * ((s0 * s0 + 0.01) / 1.01) ** ((k - 1) / 2);
+  const sig = swap(s.sharp);
   const flat = grip(s, s.cross, p);
   const { gx, gz, dir } = support(s, p, flat);
   const skid = s.skid * DEG * Math.sin(TAU * (W - s.skidLag));
@@ -291,13 +293,17 @@ export function turnChannels(s: Timed, p: number, beat?: Beat): Channels {
   let edgeL = E - we - (rel > 0 ? slack : 0);
   let edgeR = E + we + (rel < 0 ? slack : 0);
 
-  const loadShape = Math.tanh(sig * 1.9) / Math.tanh(1.9);
+  // 手可以换得很快，脚下不行：重量和两只脚的前后，要一点一点换过去
+  const press = swap(Math.max(0.7, s.sharp));
+  const loadShape = Math.tanh(press * 1.9) / Math.tanh(1.9);
   let loadR = 0.5 + (s.out - 0.5) * loadShape;
   let bias = -1;
   let liftL = 0;
   let liftR = 0;
   let pitchL = 0;
   let pitchR = 0;
+  let idleL = 0;
+  let idleR = 0;
 
   const P = mod(W, 1);
   if (s.inside) {
@@ -325,13 +331,13 @@ export function turnChannels(s: Timed, p: number, beat?: Beat): Channels {
       edgeR = lerp(edgeR, edgeR * 0.2, upR);
     }
     // 重量比抬脚早一步移走，脚放稳了再还回来；中间点雪的时候不还。soft：身体挪过去，比重量换得早，也换得慢
-    const shift = (soft: number) => {
-      const idle = (start: number) => mix * plateau(when(start), from - 0.16 - soft, from + 0.02 + soft, to - 0.02 - soft, to + 0.14 + soft);
-      const [offL, offR] = [idle(startL), idle(startR)];
+    const idle = (start: number, soft = 0) => mix * plateau(when(start), from - 0.16 - soft, from + 0.02 + soft, to - 0.02 - soft, to + 0.14 + soft);
+    const shift = (offL: number, offR: number) => {
       const [onlyR, onlyL, both] = [offL * (1 - offR), offR * (1 - offL), (1 - offL) * (1 - offR)];
       return (both * loadR + onlyR * load + onlyL * (1 - load)) / Math.max(1e-6, 1 - offL * offR);
     };
-    [loadR, bias] = [shift(0), shift(0.05)];
+    [idleL, idleR] = [idle(startL), idle(startR)];
+    [loadR, bias] = [shift(idleL, idleR), shift(idle(startL, 0.05), idle(startR, 0.05))];
   }
   if (s.late) {
     // 白关弯：先在旧外脚上滚过去，过了滚落线前再把新外脚放下来承重
@@ -341,6 +347,8 @@ export function turnChannels(s: Timed, p: number, beat?: Beat): Channels {
     const upL = plateau(pl, 0.12, 0.17, 0.36, 0.43);
     liftR = 0.13 * upR;
     liftL = 0.13 * upL;
+    idleR = plateau(pr, 0.02, 0.13, 0.42, 0.53);
+    idleL = plateau(pl, 0.02, 0.13, 0.42, 0.53);
     loadR = keys([[0.0, 0.04], [0.21, 0.04], [0.31, 0.86], [0.43, 0.96], [0.71, 0.96], [0.81, 0.14], [0.92, 0.04]], 1)(P);
   }
   let wobble = 0;
@@ -360,6 +368,7 @@ export function turnChannels(s: Timed, p: number, beat?: Beat): Channels {
     pitchR = (s.stepTail ?? 0) * DEG * upR;
     bias = 0.5 + 0.18 * loadShape + 0.1 * big * Math.sin(TAU * k);
     loadR = plateau(mod(k + 0.25, 1) - 0.25, -0.07, 0.07, 0.43, 0.57);
+    [idleL, idleR] = [loadR, 1 - loadR];
     const open = 7 * DEG * Math.sign(sig);
     yawL += open * upL;
     yawR += open * upR;
@@ -367,6 +376,7 @@ export function turnChannels(s: Timed, p: number, beat?: Beat): Channels {
 
   let lagL = 0;
   let lagR = 0;
+  if (s.bare) [idleL, idleR] = s.bare === 'L' ? [1, 0] : [0, 1];
   if (s.bare === 'L') {
     [liftL, pitchL, loadR, lagL] = [0.17, 7 * DEG, 1, -0.1];
   } else if (s.bare === 'R') {
@@ -403,13 +413,15 @@ export function turnChannels(s: Timed, p: number, beat?: Beat): Channels {
     edgeL,
     edgeR,
     stance: wedgeStance(w, s.stance + s.spread * Math.abs(sig)),
-    leadL: s.tipLead * 0.5 * sig * parallel + lagL,
-    leadR: -s.tipLead * 0.5 * sig * parallel + lagR,
+    leadL: s.tipLead * 0.5 * press * parallel + lagL,
+    leadR: -s.tipLead * 0.5 * press * parallel + lagR,
     liftL,
     liftR,
     pitchL,
     pitchR,
     loadR,
+    idleL,
+    idleR,
     flex,
     lean,
     torsoLean,
@@ -483,6 +495,8 @@ export function line(spec: Partial<TurnSpec>, seq: readonly Leg[], over: Partial
   let sum = 0;
   const starts = spans.map((x) => (sum += x) - x);
 
+  /** 前后两个弯一大一小，转的快慢也不一样。换弯那一刻取两边的中间，人才不会一顿。中间横着滑一段的，不用管 */
+  const seam = (me: Timed, other: Timed, wait: number) => (wait > 0 ? 1 : (2 * me.T) / (me.T + other.T));
   /** 此刻在第几个弯、滑到几成。大小和快慢从这个弯慢慢变到下一个弯，脚的距离等到换弯才变 */
   const state = (p: number) => {
     const t = mod(p, 1) * T;
@@ -490,7 +504,10 @@ export function line(spec: Partial<TurnSpec>, seq: readonly Leg[], over: Partial
     while (i > 0 && t < starts[i]) i--;
     const a = legs[i];
     const b = legs[(i + 1) % legs.length];
-    const q = clamp((t - starts[i] - a.wait) / (a.T / 2), 0, 1);
+    const last = legs[(i + legs.length - 1) % legs.length];
+    const u = clamp((t - starts[i] - a.wait) / (a.T / 2), 0, 1);
+    const [m0, m1] = [seam(a, last, a.wait), seam(a, b, b.wait)];
+    const q = u * (m0 * (1 - u) ** 2 + u * (3 - 2 * u) - m1 * u * (1 - u));
     const k = 0.5 - 0.5 * Math.cos(Math.PI * q);
     const s: Timed = { ...a };
     (Object.keys(a) as (keyof Timed)[]).forEach((n) => {
@@ -499,7 +516,7 @@ export function line(spec: Partial<TurnSpec>, seq: readonly Leg[], over: Partial
     });
     // 离哪一次换弯近，就看那一次：变到一半，正好是换弯
     const early = t - starts[i] < spans[i] / 2;
-    const [from, to] = early ? [legs[(i + legs.length - 1) % legs.length], a] : [a, b];
+    const [from, to] = early ? [last, a] : [a, b];
     const w = (SHIFT * Math.min(from.T, to.T)) / 2;
     const near = ramp(early ? t - starts[i] : t - starts[i] - spans[i], -w, w);
     for (const n of WIDTH) {

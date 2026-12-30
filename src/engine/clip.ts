@@ -150,29 +150,26 @@ function sway(foot: Fn, T: number, wrap: boolean): Fn {
   return (p) => sample(at, p);
 }
 
-/** 抬着的脚压不着雪：离雪之前重量先移走，放稳了再还回来。关键帧里移得晚了，在这里提前 */
-function unload(load: Fn, lift: Record<Side, Fn>, T: number, wrap: boolean): Fn {
-  /** 离雪前后多少秒里，重量在往外移、往回还 */
+/** 这只脚闲着几成：离雪就是 1。离雪之前、落地以后各有 0.3 秒，用来把重量移走、再还回来 */
+function idling(lift: Fn, T: number, wrap: boolean): Fn {
+  const up = Array.from({ length: N + 1 }, (_, i) => lift(i / N) > 0.008);
+  if (!up.includes(true)) return () => 0;
   const reach = Math.round((0.3 * N) / T);
-  /** 1 = 这只脚上不能有重量 */
-  const idle = (s: Side): Fn => {
-    const up = Array.from({ length: N + 1 }, (_, i) => lift[s](i / N) > 0.008);
-    if (!up.includes(true)) return () => 0;
-    const near = (i: number) => up[wrap ? mod(i, N) : clamp(i, 0, N)];
-    const at = Float64Array.from(up, (_, i) => {
-      let d = 0;
-      while (d < reach && !near(i - d) && !near(i + d)) d++;
-      return 1 - smooth(d / reach);
-    });
-    return (p) => sample(at, p);
-  };
-  const [L, R] = [idle('L'), idle('R')];
-  return (p) => {
-    const [l, r] = [L(p), R(p)];
-    const both = Math.max(1e-6, 1 - l * r);
-    return clamp(load(p), (l * (1 - r)) / both, 1 - (r * (1 - l)) / both);
-  };
+  const near = (i: number) => up[wrap ? mod(i, N) : clamp(i, 0, N)];
+  const at = Float64Array.from(up, (_, i) => {
+    let d = 0;
+    while (d < reach && !near(i - d) && !near(i + d)) d++;
+    return 1 - smooth(d / reach);
+  });
+  return (p) => sample(at, p);
 }
+
+/** 抬着的脚压不着雪：关键帧里重量移得晚了，在这里提前 */
+const unload = (load: Fn, idle: Record<Side, Fn>): Fn => (p) => {
+  const [l, r] = [idle.L(p), idle.R(p)];
+  const both = Math.max(1e-6, 1 - l * r);
+  return clamp(load(p), (l * (1 - r)) / both, 1 - (r * (1 - l)) / both);
+};
 
 /** 两只脚各自走过的路。在雪上：板头朝哪就往哪滑；抬起来：迈到另一只脚旁边 */
 function walk(c: ClipSpec, dir: Fn, speed: Fn, base: Record<Side, Fn>, stance: number) {
@@ -334,8 +331,11 @@ export function clip(c: ClipSpec): Motion {
   /** 有没有哪只脚会离开雪 */
   const lifting = !!c.steps || c.liftL !== undefined || c.liftR !== undefined;
   const split = c.loadR === undefined && feet ? feet.load : track(c.loadR, 0.5);
-  const up = { L: (p: number) => liftL(p) + (feet ? feet.lift.L(p) : 0), R: (p: number) => liftR(p) + (feet ? feet.lift.R(p) : 0) };
-  const loadR = lifting ? unload(split, up, c.T, wrap) : split;
+  const idle = {
+    L: idling((p) => liftL(p) + (feet ? feet.lift.L(p) : 0), c.T, wrap),
+    R: idling((p) => liftR(p) + (feet ? feet.lift.R(p) : 0), c.T, wrap),
+  };
+  const loadR = lifting ? unload(split, idle) : split;
   const bias = c.bias !== undefined ? track(c.bias, 0.5) : lifting ? sway(loadR, c.T, wrap) : loadR;
   const turn = track(c.turn, 0);
   const push = c.push === undefined ? null : track(c.push, 0);
@@ -426,6 +426,8 @@ export function clip(c: ClipSpec): Motion {
         pitchL: tailL(p) * DEG,
         pitchR: tailR(p) * DEG,
         loadR: loadR(p),
+        idleL: idle.L(p),
+        idleR: idle.R(p),
         flex: flex(p),
         lean: Math.atan(force.gx(p) * Math.cos(y) - force.gz(p) * Math.sin(y)),
         torsoLean: torsoLean(p) * DEG,

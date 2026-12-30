@@ -12,13 +12,15 @@ interface Case {
   name: string;
   motion: Motion;
   def: MotionDef;
+  /** 正确的示范，不是错误动作 */
+  good?: boolean;
 }
 /** 主线加更多动作：完整动作，和每一步单独的示范 */
 const right: Case[] = [
   ...STAGES.map((s) => ({ name: `首页 ${s.name}`, motion: turns(s.demo), def: { kind: 'turns', spec: s.demo } as MotionDef })),
   ...ALL.map((d) => ({ name: d.title, motion: drillMotion(d), def: d.motion })),
   ...ALL.flatMap((d) => d.runs.flatMap((r, i) => (runMotion(d, i) === drillMotion(d) ? [] : [{ name: `${d.title}，${r.focus}`, motion: runMotion(d, i), def: runDef(d, i) }]))),
-];
+].map((x) => ({ ...x, good: true }));
 /** 每一个错误动作 */
 const wrong: Case[] = ALL.flatMap((d) =>
   d.mistakes.map((m, i) => ({ name: `${d.title}，${m.name}`, motion: mistakeMotion(d, i), def: { ...d.motion, spec: { ...d.motion.spec, ...m.turn, ...m.clip } } as MotionDef })),
@@ -137,7 +139,9 @@ describe.each([...right, ...wrong])('$name', ({ motion }) => {
         const { origin, frame } = p.ski[s];
         const low = origin[1] - Math.abs(frame.lat[1]) * SKI.waistHalf;
         expect(low).toBeGreaterThanOrEqual(p.ch.air - 1e-6);
-        expect(low).toBeLessThan(p.ch.air + 0.021);
+        // 没有重量、正要抬的脚，腿伸到头了会先带起来一点
+        const idle = s === 'L' ? p.ch.idleL : p.ch.idleR;
+        expect(low).toBeLessThan(p.ch.air + 0.021 + 0.04 * idle);
       }
   });
 
@@ -293,10 +297,27 @@ function poleInLeg(p: Pose): number {
 }
 
 const FRAME = 1 / 30;
-describe.each(right.map((x) => [x.name, x.motion, x.def] as const))('一帧一帧地看，%s', (_, m, def) => {
+describe.each([...right, ...wrong])('一帧一帧地看，$name', ({ motion: m, def, good }) => {
   const n = Math.ceil(m.T / FRAME) - 1;
-  const all = Array.from({ length: n + 1 }, (_, i) => solvePose(sampleMotion(m, (i * FRAME) / m.T)));
+  const shot = (i: number) => solvePose(sampleMotion(m, (i * FRAME) / m.T));
+  const all = Array.from({ length: n + 1 }, (_, i) => shot(i));
   const steps = Array.from({ length: n }, (_, i) => [all[i], all[i + 1]] as const);
+
+  it('全身不会忽然弹一下：除了起跳和落地，胯的快慢在 1/60 秒里最多变 1 厘米', () => {
+    const hip = ({ ch, pelvis }: Pose): V3 => sub(pelvis, [ch.x, ch.air, ch.z]);
+    const jolt = (a: Pose, b: Pose, c: Pose) => dist(sub(hip(c), hip(b)), sub(hip(b), hip(a)));
+    for (let i = 1; i < n; i++) {
+      // 起跳前、落地后的一刹那，人就是要猛地一蹬、一缓
+      if (all.slice(Math.max(0, i - 4), i + 5).some((p) => p.ch.air)) continue;
+      // 先隔一帧粗看，不太对劲的地方再细看
+      if (jolt(all[i - 1], all[i], all[i + 1]) < 0.01) continue;
+      const [a, c] = [shot(i - 0.5), shot(i + 0.5)];
+      expect(jolt(all[i - 1], a, all[i])).toBeLessThan(0.01);
+      expect(jolt(a, all[i], c)).toBeLessThan(0.01);
+      expect(jolt(all[i], c, all[i + 1])).toBeLessThan(0.01);
+    }
+  });
+  if (!good) return;
 
   it('抬脚、放脚的时候，膝盖不往旁边跳', () => {
     // 膝盖在靴子的哪一边、偏出多少
@@ -305,6 +326,10 @@ describe.each(right.map((x) => [x.name, x.motion, x.def] as const))('一帧一�
     const most = 'steps' in def.spec && def.spec.steps ? 0.09 : 0.05;
     // 跳转时人在空中转过去，两条腿一起换边，不算
     for (const [a, b] of steps) if (!a.ch.air && !b.ch.air) for (const s of SIDES) expect(Math.abs(aside(b, s) - aside(a, s))).toBeLessThan(most);
+  });
+
+  it('踩着雪的腿总留着一点弯，不会伸到锁死', () => {
+    for (const p of all) if (!p.ch.air) for (const s of SIDES) if ((s === 'L' ? p.ch.idleL : p.ch.idleR) < 0.1) expect(kneeAngle(p, s)).toBeLessThan(162);
   });
 
   if (m.poles && m.at(0).armL.pole.mode !== 'bar')
