@@ -241,6 +241,17 @@ describe('换弯：屈腿、放平、跳起，都对准身体真正越过板子�
   });
 });
 
+describe('要抬脚，重量先移走', () => {
+  const lifted = right.filter((x) => poses(x.motion).some((p) => p.ch.liftL > 0.01 || p.ch.liftR > 0.01));
+  it.each(lifted.map((x) => [x.name, x.motion] as const))('%s：脚离雪以后，那只脚上不到一成重量', (_, m) => {
+    for (const { ch } of poses(m)) {
+      if (ch.air) continue;
+      if (ch.liftL > 0.01) expect(1 - ch.loadR).toBeLessThan(0.1);
+      if (ch.liftR > 0.01) expect(ch.loadR).toBeLessThan(0.1);
+    }
+  });
+});
+
 describe('弯里骨盆是平的：角度从胯里折出来，内侧的胯不往下掉', () => {
   /** 内侧的胯比外侧低多少度；抬着的那只脚，胯该跟着提一点 */
   const drop = (p: Pose) => {

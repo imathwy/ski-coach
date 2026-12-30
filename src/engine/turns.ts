@@ -303,12 +303,14 @@ export function turnChannels(s: Timed, p: number, beat?: Beat): Channels {
   if (s.inside) {
     const { lift, tail, tip, taps, outer, cross, load, from, to, mix } = { ...INSIDE, ...s.inside };
     // 左弯抬左脚，右弯抬右脚
+    const [startL, startR] = outer ? [0.5, 0] : [0, 0.5];
+    const when = (start: number) => (mod(P - start + 0.25, 1) - 0.25) * 2;
     const up = (start: number) => {
-      const k = (mod(P - start + 0.25, 1) - 0.25) * 2;
+      const k = when(start);
       const on = plateau(k, from, from + 0.16, to - 0.14, to);
       return taps ? on * Math.sin(Math.PI * taps * clamp((k - from) / (to - from), 0, 1)) ** 2 : on;
     };
-    const [upL, upR] = outer ? [up(0.5), up(0)] : [up(0), up(0.5)];
+    const [upL, upR] = [up(startL), up(startR)];
     edgeL += tip * DEG * upL;
     edgeR -= tip * DEG * upR;
     liftL = lift * upL;
@@ -322,8 +324,14 @@ export function turnChannels(s: Timed, p: number, beat?: Beat): Channels {
       edgeL = lerp(edgeL, edgeL * 0.2, upL);
       edgeR = lerp(edgeR, edgeR * 0.2, upR);
     }
-    loadR = lerp(loadR, load, upL * mix);
-    loadR = lerp(loadR, 1 - load, upR * mix);
+    // 重量比抬脚早一步移走，脚放稳了再还回来；中间点雪的时候不还。soft：身体挪过去，比重量换得早，也换得慢
+    const shift = (soft: number) => {
+      const idle = (start: number) => mix * plateau(when(start), from - 0.16 - soft, from + 0.02 + soft, to - 0.02 - soft, to + 0.14 + soft);
+      const [offL, offR] = [idle(startL), idle(startR)];
+      const [onlyR, onlyL, both] = [offL * (1 - offR), offR * (1 - offL), (1 - offL) * (1 - offR)];
+      return (both * loadR + onlyR * load + onlyL * (1 - load)) / Math.max(1e-6, 1 - offL * offR);
+    };
+    [loadR, bias] = [shift(0), shift(0.05)];
   }
   if (s.late) {
     // 白关弯：先在旧外脚上滚过去，过了滚落线前再把新外脚放下来承重
@@ -333,13 +341,15 @@ export function turnChannels(s: Timed, p: number, beat?: Beat): Channels {
     const upL = plateau(pl, 0.12, 0.17, 0.36, 0.43);
     liftR = 0.13 * upR;
     liftL = 0.13 * upL;
-    loadR = keys([[0.0, 0.04], [0.17, 0.04], [0.29, 0.86], [0.5, 0.96], [0.67, 0.96], [0.79, 0.14]], 1)(P);
+    loadR = keys([[0.0, 0.04], [0.21, 0.04], [0.31, 0.86], [0.43, 0.96], [0.71, 0.96], [0.81, 0.14], [0.92, 0.04]], 1)(P);
   }
   let wobble = 0;
   if (s.steps) {
+    // 前半步抬左脚，后半步抬右脚。一只脚放稳了，重量过去，另一只脚才离雪
     const k = fract(P * s.steps);
-    const upL = Math.max(0, Math.sin(TAU * k));
-    const upR = Math.max(0, -Math.sin(TAU * k));
+    const rise = (from: number) => Math.sin(Math.PI * clamp((k - from - 0.06) / 0.38, 0, 1));
+    const upL = rise(0);
+    const upR = rise(0.5);
     // 踏得越慢，步子越大，身体越要整个移到那只脚上方，一步一晃
     const big = clamp(14 / s.steps, 0.6, 2.6);
     liftL = liftR = 0.075 + 0.055 * big;
@@ -349,7 +359,7 @@ export function turnChannels(s: Timed, p: number, beat?: Beat): Channels {
     pitchL = (s.stepTail ?? 0) * DEG * upL;
     pitchR = (s.stepTail ?? 0) * DEG * upR;
     bias = 0.5 + 0.18 * loadShape + 0.1 * big * Math.sin(TAU * k);
-    loadR = 0.5 + 0.48 * Math.sin(TAU * k);
+    loadR = plateau(mod(k + 0.25, 1) - 0.25, -0.07, 0.07, 0.43, 0.57);
     const open = 7 * DEG * Math.sign(sig);
     yawL += open * upL;
     yawR += open * upR;
