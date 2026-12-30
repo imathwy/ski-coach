@@ -16,7 +16,7 @@
 - **做不到，知道问题在哪。** 每一步都写着最常见的原因、马上能用的改法，还是不行该退回哪一步。
 - **看清动作。** 小人可以播放、拖动、慢放，从 5 个方向看。点一条要领，镜头推近到那个部位；点一个错误，和正确动作来回对比。练单脚的时候，旁边标着力踩在哪只脚。
 - **自己摆姿势。** 拖动上身朝向、立刃、屈膝、前后重心、反弓，看看多到什么程度就站不住。
-- **上雪模式。** 大字、长按防误触，要点可以每 20 秒念一遍。滑完回答“做到了吗”，没做到就说出问题和改法，再滑一次；连着两次没做到，会建议退一步；第 1 步就做不到，先去练最缺的那一样，做到了直接回来。滑到一半关掉，下次打开首页，点一下就接着滑。
+- **上雪模式。** 大字、长按防误触。打开语音，教练每 20 秒在耳边说一句：先说做什么，再提醒感觉，最后说做不到怎么改，女声男声随你挑。滑完回答“做到了吗”，没做到就说出问题和改法，再滑一次；连着两次没做到，会建议退一步；第 1 步就做不到，先去练最缺的那一样，做到了直接回来。滑到一半关掉，下次打开首页，点一下就接着滑。
 - **查毛病。** 大腿酸、弯尾甩、陡坡不敢下……从 14 种感觉反查原因和该做的练习。
 - **没信号也能用。** 打开过一次就能离线，可以放到手机主屏幕。进度只存在本机，能复制成链接带走。
 
@@ -70,14 +70,14 @@ npm run proof       # 打印全部文字，通读校对用；后面可以加级�
 
 | 目录 | 内容 |
 |---|---|
-| `src/content/` | 级别、主线练习（`drills/`）、更多动作（`more/`）、毛病、真人示范、资料出处。改教学内容只动这里 |
+| `src/content/` | 级别、主线练习（`drills/`）、更多动作（`more/`）、教练念的话（`voice.ts`）、毛病、真人示范、资料出处。改教学内容只动这里 |
 | `src/engine/` | 动作、骨骼求解、雪上的脚印和板痕、3D 场景 |
 | `src/session/` | 上雪流程、姿势判断、语音 |
 | `src/store/` | 本地进度和备份链接 |
 | `src/pages/`、`src/ui/` | 页面和播放器 |
 | `scripts/` | 构建：裁剪字体、预渲染、离线缓存 |
 | `tests/` | 单元测试和真实浏览器测试（`tests/e2e/`） |
-| `tools/` | 截图、生成静态图和图标的小工具 |
+| `tools/` | 截图、生成静态图和图标的小工具；[合成教练的声音](tools/voice/README.md) |
 
 产品范围见 [PRODUCT.md](PRODUCT.md)，视觉规则见 [DESIGN.md](DESIGN.md)。
 
@@ -87,6 +87,7 @@ npm run proof       # 打印全部文字，通读校对用；后面可以加级�
 
 - 爬坡、小跳这类单个动作写在 `src/content/moves.ts`，几个练习可以共用。
 - 第 1 步就做不到时，该退到哪个练习的哪一步，写在 `src/content/easier.ts`。
+- 上雪时教练念的话写在 `src/content/voice.ts`，每一步三句。写完要合成声音，见 [tools/voice/README.md](tools/voice/README.md)。
 - 真人示范按练习的 id 加在 `src/content/videos.ts`。加之前自己看一遍，确认讲的就是这个动作。一个动作最多三个，中文的排最前。
 
 类型和测试会检查该有的字段、文字长度、动作会不会失去平衡、骨骼会不会拉伸。`npm run -s proof -- stork` 会把这一级的文字全部打印出来，通读一遍。最后重新生成静态图：先开着 `npm run dev -- --port 5199`，再运行 `npm run make:posters`。
@@ -116,5 +117,6 @@ npm run proof       # 打印全部文字，通读校对用；后面可以加级�
 | [three.js](https://github.com/mrdoob/three.js) | MIT | 3D 画面 |
 | [Preact](https://github.com/preactjs/preact)、[Signals](https://github.com/preactjs/signals) | MIT | 界面 |
 | [得意黑 Smiley Sans](https://github.com/atelier-anchor/smiley-sans) | OFL-1.1 | 标题字体，按许可裁剪并改名为 Yitang Display，见 [OFL.txt](assets/fonts/OFL.txt) |
+| [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) | Apache-2.0 | 合成教练的声音，用的是模型自带的声音，不是真人录音 |
 | [workout-cool](https://github.com/Snouzy/workout-cool)、[free-exercise-db](https://github.com/yuhonas/free-exercise-db) | MIT、Unlicense | 参考训练内容的组织方式 |
 | [mannequin.js](https://github.com/boytchev/mannequin.js)、[digitizdat/ski](https://github.com/digitizdat/ski) | GPL-3.0 | 只参考思路，没有使用代码 |

@@ -126,6 +126,14 @@ function Learn({ d }: { d: Drill }) {
     return () => window.removeEventListener('hashchange', read);
   }, []);
 
+  // 开了语音的，在这里看动作时就把声音下好，到了山上不一定有信号。等几秒再下，先让给 3D 画面
+  const { voice, who = 'f' } = progress.value;
+  useEffect(() => {
+    if (!voice) return;
+    const t = setTimeout(() => void import('../session/voice').then((v) => v.stock(who, [d.id]), () => {}), 4000);
+    return () => clearTimeout(t);
+  }, [d, voice, who]);
+
   const onward = (i: number) => {
     if (i + 1 < d.runs.length) {
       pick(i + 1);

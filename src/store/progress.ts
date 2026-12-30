@@ -25,7 +25,11 @@ export interface Progress {
   exams?: Partial<Record<StageId, boolean[]>>;
   /** 滑行中用语音提醒 */
   voice?: boolean;
+  /** 用谁的声音，没选过就是女声 */
+  who?: Who;
 }
+
+export type Who = 'f' | 'm';
 
 export const EMPTY: Progress = { v: 1, drills: {} };
 export type Status = 'new' | 'doing' | 'passed';
@@ -140,6 +144,7 @@ export function parseProgress(raw: string | null): Progress {
       ...(exams ? { exams } : {}),
       ...(STAGES.some((s) => s.id === o.stage) ? { stage: o.stage } : {}),
       ...(typeof o.voice === 'boolean' ? { voice: o.voice } : {}),
+      ...(o.who === 'f' || o.who === 'm' ? { who: o.who } : {}),
     };
   } catch {
     return EMPTY;

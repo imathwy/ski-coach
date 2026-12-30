@@ -121,6 +121,7 @@ export const CREDITS: Credit[] = [
   { name: 'three.js', license: 'MIT', href: 'https://github.com/mrdoob/three.js', how: '3D 画面' },
   { name: 'Preact', license: 'MIT', href: 'https://github.com/preactjs/preact', how: '界面' },
   { name: '得意黑', license: 'OFL-1.1', href: 'https://github.com/atelier-anchor/smiley-sans', how: '标题字体，按许可证裁剪并改名为 Yitang Display' },
+  { name: 'Qwen3-TTS', license: 'Apache-2.0', href: 'https://github.com/QwenLM/Qwen3-TTS', how: '合成教练的声音，不是真人录音' },
   { name: 'workout-cool', license: 'MIT', href: 'https://github.com/Snouzy/workout-cool', how: '参考了“动作、训练、进度”的组织方式' },
   { name: 'free-exercise-db', license: 'Unlicense', href: 'https://github.com/yuhonas/free-exercise-db', how: '参考了动作数据的结构' },
   { name: 'mannequin.js', license: 'GPL-3.0', href: 'https://github.com/boytchev/mannequin.js', how: '只参考了“用关节摆姿势”的思路，没有使用代码' },

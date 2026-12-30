@@ -21,14 +21,20 @@ class Channel {
 /** 装上离线脚本，缓存是空的，网一直卡着：started = 图下到一半才卡住；channel = 浏览器有没有频道 */
 function worker({ started = false, channel = true } = {}) {
   const on: Record<string, Handler> = {};
-  const caches = { match: async () => undefined, open: async () => ({ put: async (_: Request, res: Response) => void (await res.arrayBuffer()) }) };
+  const caches = {
+    match: vi.fn(async (_: Request, __: CacheQueryOptions) => undefined),
+    open: async () => ({ put: async (_: Request, res: Response) => void (await res.arrayBuffer()), delete: async () => true }),
+    keys: async () => ['yitang-0', 'yitang-voice', 'yitang-__VERSION__', '别的网站'],
+    delete: vi.fn(async (_: string) => true),
+  };
   const fetch = async (_: Request, o: RequestInit = {}) => {
     const stopped = new Promise<never>((_, no) => o.signal?.addEventListener('abort', () => no(new Error('停了'))));
     if (!started) return stopped;
     const body = new ReadableStream({ start: (c) => void stopped.catch((e) => c.error(e)) });
     return Object.defineProperty(new Response(body), 'type', { value: 'basic' });
   };
-  const self = { addEventListener: (name: string, f: Handler) => (on[name] = f), skipWaiting: vi.fn(), ...(channel ? { BroadcastChannel: Channel } : {}) };
+  const clients = { claim: async () => {}, matchAll: async () => [] };
+  const self = { clients, addEventListener: (name: string, f: Handler) => (on[name] = f), skipWaiting: vi.fn(), ...(channel ? { BroadcastChannel: Channel } : {}) };
   new Function('self', 'caches', 'fetch', 'location', src)(self, caches, fetch, { origin: ORIGIN });
   /** 页面要一个文件：给页面的回答，还有没做完的事 */
   const ask = (path: string) => {
@@ -37,7 +43,8 @@ function worker({ started = false, channel = true } = {}) {
     on.fetch({ request: new Request(`${ORIGIN}/ski-coach/${path}`), respondWith: (p: Promise<Response>) => (answer = p), waitUntil: (p: Promise<unknown>) => work.push(p) });
     return { answer, work };
   };
-  return { ask, self, skip: () => on.message({ data: 'skip' }) };
+  const activate = () => new Promise((done) => on.activate({ waitUntil: done }));
+  return { ask, self, caches, activate, skip: () => on.message({ data: 'skip' }) };
 }
 
 /** 等一小会儿，看这件事完了没有 */
@@ -64,6 +71,23 @@ it('要换新版本了：下到一半的图也停掉，存缓存的那一头跟�
   expect(await settled(work[0])).toBe(false);
   next.skip();
   expect(await settled(work[0])).toBe(true);
+});
+
+it('要换新版本了：教练的声音也不等了，让页面自己换别的办法念', async () => {
+  const [old, next] = [worker(), worker()];
+  const { answer } = old.ask('voice/f/stork.mp3?12345678');
+  expect(await settled(answer)).toBe(false);
+  next.skip();
+  await expect(answer).rejects.toThrow('停了');
+});
+
+it('教练的声音：换版本时不清；重新合成过的，不拿旧的顶', async () => {
+  const { ask, caches, activate } = worker();
+  await activate();
+  expect(caches.delete.mock.calls).toEqual([['yitang-0']]);
+  ask('voice/f/stork.mp3?12345678').answer.catch(() => {});
+  ask('posters/stork.webp');
+  expect(caches.match.mock.calls.map(([, o]) => o.ignoreSearch)).toEqual([false, true]);
 });
 
 it('别的文件不停：可能是别的标签页正开着的一页', async () => {

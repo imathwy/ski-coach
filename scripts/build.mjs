@@ -22,6 +22,7 @@ const font = (await readdir(join(OUT, 'assets'))).find((f) => f.endsWith('.woff2
 const CSP = [
   "default-src 'self'",
   "img-src 'self' data:",
+  "media-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
   "base-uri 'none'",
   "form-action 'none'",

@@ -11,7 +11,7 @@ async function* walk(dir) {
     const p = join(dir, e.name);
     if (e.isDirectory()) {
       if (e.name !== 'generated') yield* walk(p);
-    } else if (/\.tsx?$/.test(e.name)) yield p;
+    } else if (/\.tsx?$/.test(e.name) && p !== join('src', 'content', 'voice.ts')) yield p; // 那里面是念的话，屏幕上不显示
   }
 }
 const chars = new Set('0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ .,:;!?()/%×½¼“”‘’…、，。：；？！（）「」｜–-+');

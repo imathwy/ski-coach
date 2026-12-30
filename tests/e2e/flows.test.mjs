@@ -1,7 +1,7 @@
 /** 主要流程：选级别、看动作、上雪练、前进后退 */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { env, hold, open, ready, SAFARI, settled, setup, text } from './browser.mjs';
+import { env, hear, hold, open, ready, SAFARI, settled, setup, text } from './browser.mjs';
 
 setup();
 
@@ -375,6 +375,58 @@ describe('功能', { concurrency: 4 }, () => {
     await page.waitForFunction(() => location.pathname.endsWith('/s/parallel/'));
     assert.match(await text(page, '.rung:has(#cradle-1) header'), /双手抱杖弯[\s\S]*过关/);
     assert.equal(await page.locator('#cradle-1.is-done, #cradle-2.is-done, #cradle-3.is-done, #cradle-4.is-done').count(), 4);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  it('上雪：打开语音当场念一句，能换声音；出发就念，每 20 秒换一句，停下就不念了', async () => {
+    const { page, ctx, errors } = await open('about/');
+    await hear(ctx);
+    await page.clock.install();
+    await page.goto(env.site.url + 'go/cradle/');
+    /** 等教练说到第 n 句，再看一共说了哪些 */
+    const heard = async (n) => {
+      await page.waitForFunction((k) => window.heard.length >= k, n);
+      return page.evaluate(() => window.heard);
+    };
+    /** 只有 Chrome 真的在放 */
+    const sounds = async () => SAFARI || (await page.waitForFunction(() => window.player.currentTime > 0.2 && !window.player.error));
+    assert.equal(await page.locator('.go-who').count(), 0);
+    await page.check('.switch input');
+    assert.deepEqual(await heard(1), ['f/cradle 0']);
+    await sounds();
+    await page.click('.go-who button:has-text("男声")');
+    assert.deepEqual(await heard(2), ['f/cradle 0', 'm/cradle 0']);
+    await sounds();
+    assert.match(await text(page, '.go-who p'), /听听看/);
+
+    // 选过的记得住。一出发就念这一步的，不等
+    await page.reload();
+    assert.equal(await text(page, '.go-who [aria-pressed="true"]'), '男声');
+    await page.click('.go-main');
+    await page.click('.go-main');
+    assert.deepEqual(await heard(1), ['m/cradle 2']);
+    await sounds();
+    await page.clock.runFor(20_000);
+    await heard(2);
+    await page.clock.runFor(20_000);
+    await heard(3);
+    await page.clock.runFor(20_000);
+    assert.deepEqual(await heard(4), ['m/cradle 2', 'm/cradle 3', 'm/cradle 4', 'm/cradle 2']);
+
+    // 停下就闭嘴；没做到再滑一次，先说怎么改
+    await hold(page);
+    assert.equal(await page.evaluate(() => window.player.paused), true);
+    await page.click('.go-no');
+    await page.click('.go-main');
+    await page.click('.go-main');
+    assert.equal((await heard(5)).at(-1), 'm/cradle 4');
+    await hold(page);
+    await page.click('.go-voice');
+    await page.click('.go-main');
+    await page.click('.go-main');
+    await page.clock.runFor(60_000);
+    assert.equal((await heard(5)).length, 5, '关了就不念');
     assert.deepEqual(errors, []);
     await ctx.close();
   });

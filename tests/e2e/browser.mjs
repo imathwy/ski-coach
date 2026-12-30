@@ -33,7 +33,7 @@ export async function open(path, opts = {}, b = env.browser) {
   page.setDefaultTimeout(15_000);
   const errors = [];
   page.on('console', (m) => {
-    if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver Message/i.test(m.text())) errors.push(m.text());
+    if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver Message/i.test(m.text())) errors.push(`${m.text()} ${m.location().url ?? ''}`.trim());
   });
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(path.startsWith('http') ? path : env.site.url + path);
@@ -55,3 +55,43 @@ export async function hold(page) {
   await page.waitForSelector('.hold', { state: 'detached', timeout: 5000 });
   await page.mouse.up();
 }
+
+/**
+ * 记下教练说了什么，放在页面的 heard 里：合成好的记成“谁/练习 第几句”，手机自己的声音记成那句话。
+ * Chrome 真的解码、真的放；测试用的 Safari 内核在 Linux 上不一定能解 MP3，那边只看网页要放哪一段
+ */
+export const hear = (ctx) =>
+  ctx.addInitScript((real) => {
+    window.heard = [];
+    const names = new Map();
+    const get = window.fetch;
+    window.fetch = async (u, o) => {
+      const r = await get(u, o);
+      const file = /voice\/(.+)\.mp3/.exec(String(u))?.[1];
+      if (file)
+        r.blob = async () => {
+          const all = await Response.prototype.blob.call(r);
+          let i = 0;
+          all.slice = (...at) => {
+            const part = Blob.prototype.slice.apply(all, at);
+            names.set(part, `${file} ${i++}`);
+            return part;
+          };
+          return all;
+        };
+      return r;
+    };
+    const make = URL.createObjectURL;
+    URL.createObjectURL = (b) => {
+      const url = make.call(URL, b);
+      names.set(url, names.get(b));
+      return url;
+    };
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      window.player = this;
+      if (names.get(this.src)) window.heard.push(names.get(this.src));
+      return real ? play.call(this) : Promise.resolve();
+    };
+    if (window.speechSynthesis) window.speechSynthesis.speak = (u) => u.text.trim() && window.heard.push(u.text);
+  }, !SAFARI);

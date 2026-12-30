@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { serve } from '../../scripts/serve.mjs';
-import { SAFARI, env, hold, launch, open, ready, settled, setup, text } from './browser.mjs';
+import { SAFARI, env, hear, hold, launch, open, ready, settled, setup, text } from './browser.mjs';
 
 setup();
 
@@ -20,6 +20,26 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await page.click('.go-main');
     assert.equal(await page.locator('.go-ready').count(), 1);
     assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  it('断网：看过的动作，照样是教练的声音；没看过的，换手机自己的声音念同一句', async () => {
+    const { page, ctx } = await open('about/');
+    await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 15_000 });
+    await page.evaluate(() => localStorage.setItem('yitang.progress', '{"v":1,"drills":{},"voice":true}'));
+    await hear(ctx);
+    await page.goto(`${env.site.url}d/tap/`);
+    const kept = () => page.evaluate(async () => (await (await caches.open('yitang-voice')).keys()).map((r) => r.url));
+    for (let i = 0; i < 100 && !(await kept()).length; i++) await page.waitForTimeout(200);
+    assert.match((await kept()).join(), /^[^,]+\/voice\/f\/tap\.mp3\?\w{8}$/);
+    await ctx.setOffline(true);
+    for (const [id, first] of [['tap', 'f/tap 2'], ['railroad', '直着滑，脚踝往左压一点，再往右压一点。']]) {
+      await page.goto(`${env.site.url}go/${id}/`);
+      await page.click('.go-main');
+      await page.click('.go-main');
+      await page.waitForFunction(() => window.heard.length);
+      assert.equal(await page.evaluate(() => window.heard[0]), first);
+    }
     await ctx.close();
   });
 

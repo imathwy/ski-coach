@@ -180,6 +180,31 @@ html[data-tone='pocket'] {
   border-width: 0 4px 4px 0;
   transform: rotate(42deg);
 }
+/* 选谁的声音：和上面那句话对齐，点一下就念一句 */
+.go-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-left: 3.125rem;
+}
+.go-who button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3.5rem;
+  padding: 0 1.125rem 0 0.875rem;
+  border: 3px solid var(--pine);
+  border-radius: var(--radius);
+  font: 400 1.4rem/1.15 var(--display);
+}
+.go-who [aria-pressed='true'] {
+  background: var(--pine);
+  color: var(--yellow);
+}
+.go-who p {
+  flex: 1 0 100%;
+  font-size: 1.0625rem;
+}
 .go-trace {
   display: flex;
   align-items: center;
@@ -338,6 +363,12 @@ html[data-tone='pocket'] {
 
 @media (max-width: 24rem) {
   .go-top .go-of {
+    display: none;
+  }
+}
+/* 字号调得很大时，进度条挤得只剩一条缝，第几步旁边已经写着 */
+@media (max-width: 18rem) {
+  .go-bar {
     display: none;
   }
 }

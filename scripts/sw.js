@@ -1,10 +1,12 @@
 /* 离线缓存。版本号和文件清单由 scripts/build.mjs 写入 */
 const CACHE = 'yitang-__VERSION__';
+/** 教练的声音单独存，换版本时不清：刚更新完就上山，照样有得念 */
+const VOICE = 'yitang-voice';
 const BASE = '__BASE__';
 const SHELL = BASE + '__SHELL__';
 const FILES = __FILES__;
 const BLANK = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="750"/>';
-/** 用来停掉还没下完的图：手上有东西没下完，浏览器就不让新版本接手 */
+/** 用来停掉还没下完的图和声音：手上有东西没下完，浏览器就不让新版本接手 */
 let halt = new AbortController();
 /** 新旧两版之间传话。不能用 postMessage：它会叫醒睡着的旧版，又要等 30 秒才换得过去。Safari 15.4 才有频道，更早的没法停，只能等 */
 const peers = self.BroadcastChannel && new self.BroadcastChannel('yitang');
@@ -22,7 +24,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     (async () => {
-      const old = (await caches.keys()).filter((k) => k.startsWith('yitang-') && k !== CACHE);
+      const old = (await caches.keys()).filter((k) => k.startsWith('yitang-') && k !== CACHE && k !== VOICE);
       await Promise.all(old.map((k) => caches.delete(k)));
       const open = old.length ? await self.clients.matchAll({ type: 'window', includeUncontrolled: true }) : [];
       await self.clients.claim();
@@ -60,18 +62,22 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.match(SHELL).then((r) => r ?? fetch(request)));
     return;
   }
-  // 其他文件：缓存里有就用，没有就下载并存起来（主要是练习的静态图）
+  // 其他文件：缓存里有就用，没有就下载并存起来（主要是练习的静态图和教练的声音）
   const poster = url.pathname.startsWith(BASE + 'posters/');
+  const voice = url.pathname.startsWith(BASE + 'voice/');
+  const store = async (copy) => {
+    const c = await caches.open(voice ? VOICE : CACHE);
+    if (voice) await c.delete(request, { ignoreSearch: true }); // 同一个练习只留最新的一份
+    await c.put(request, copy);
+  };
   e.respondWith(
-    caches.match(request, { ignoreSearch: true }).then(
+    // 声音的地址里带着版本，重新合成过的不能拿旧的顶
+    caches.match(request, { ignoreSearch: !voice }).then(
       (hit) =>
         hit ??
-        fetch(request, poster ? { signal: halt.signal } : {})
+        fetch(request, poster || voice ? { signal: halt.signal } : {})
           .then((res) => {
-            if (res.ok && res.type === 'basic') {
-              const copy = res.clone();
-              e.waitUntil(caches.open(CACHE).then((c) => c.put(request, copy)));
-            }
+            if (res.ok && res.type === 'basic') e.waitUntil(store(res.clone()));
             return res;
           })
           .catch((err) => {

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { availableParallelism } from 'node:os';
 import { describe, it } from 'node:test';
-import { launch, open, ready, setup } from './browser.mjs';
+import { env, launch, open, ready, SAFARI, setup } from './browser.mjs';
 
 setup();
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
@@ -32,6 +32,34 @@ const drills = paths.filter((p) => p.startsWith('d/'));
 /** 页面分成几份同时检查，核多的机器多分几份。每份用自己的浏览器：同一个浏览器里，3D 画面要排队等同一个显卡进程 */
 const LANES = Math.min(8, Math.max(4, availableParallelism() >> 3));
 const share = (list, n) => Array.from({ length: n }, (_, i) => list.filter((_, j) => j % n === i));
+
+it('教练的声音：每一句都解得开，长短对得上，没有哑的', { skip: SAFARI && '测试用的 Safari 内核在 Linux 上不一定能解 MP3' }, async () => {
+  const { page, ctx } = await open('about/');
+  const files = Object.entries(JSON.parse(readFileSync('src/content/voice-files.json', 'utf8'))).flatMap(([who, ids]) => Object.entries(ids).map(([id, { v, cut }]) => ({ url: `${env.site.url}voice/${who}/${id}.mp3?${v}`, cut })));
+  const { count, bad } = await page.evaluate(async (list) => {
+    const audio = new OfflineAudioContext(1, 1, 24_000);
+    const bad = [];
+    let count = 0;
+    for (const { url, cut } of list) {
+      const all = await (await fetch(url)).arrayBuffer();
+      let at = 0;
+      await Promise.all(
+        cut.map(async (n, i) => {
+          const sound = await audio.decodeAudioData(all.slice(at, (at += n)));
+          const wave = sound.getChannelData(0);
+          const loud = Math.sqrt(wave.reduce((sum, x) => sum + x * x, 0) / wave.length);
+          count++;
+          // 一帧 120 字节、24 毫秒。解码器会掐掉头尾一两帧
+          if (Math.abs(sound.duration - (n / 120) * 0.024) > 0.1 || loud < 0.02) bad.push(`${url} 第 ${i + 1} 句：${sound.duration.toFixed(2)} 秒，响度 ${loud.toFixed(3)}`);
+        }),
+      );
+    }
+    return { count, bad };
+  }, files);
+  assert.deepEqual(bad, []);
+  assert.ok(count > 1800, `只有 ${count} 句`);
+  await ctx.close();
+});
 
 describe('每一页', { concurrency: LANES }, () => {
   const all = [...paths, ...drills.map((d) => d.replace('d/', 'go/')), '不存在/'];
