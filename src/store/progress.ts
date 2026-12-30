@@ -87,18 +87,23 @@ export function tickExam(p: Progress, stage: StageId, i: number): Progress {
 }
 export const passedStage = (p: Progress, stage: StageId): boolean => stageById(stage)!.exam.items.every((_, i) => p.exams?.[stage]?.[i]);
 
-/** 只留认得的级别，长短和现在的标准对齐；一条都没勾的不留 */
+/**
+ * 不认识的动作和级别，多半是更新的版本加的。原样留着：不然旧页面一保存，就把它们抹掉了。
+ * 名字要像个编号，别的不收
+ */
+const ID = /^[a-z][a-z0-9-]{0,40}$/;
+/** 认得的，长短和现在的内容对齐；不认得的，有几个算几个 */
+const slots = (known: unknown[] | undefined, list: unknown[]) => Array.from({ length: known?.length ?? list.length }, (_, i) => list[i]);
+
+/** 一条都没勾的级别不留 */
 function parseExams(raw: unknown): Progress['exams'] {
   const out: Progress['exams'] = {};
-  if (raw && typeof raw === 'object')
-    for (const s of STAGES) {
-      const list = (raw as Record<string, unknown>)[s.id];
-      if (Array.isArray(list) && list.some((x) => x === true)) out[s.id] = s.exam.items.map((_, i) => list[i] === true);
-    }
+  for (const [id, list] of Object.entries(raw && typeof raw === 'object' ? raw : {}))
+    if (ID.test(id) && Array.isArray(list) && list.some((x) => x === true)) out[id as StageId] = slots(stageById(id as StageId)?.exam.items, list).map((x) => x === true);
   return Object.keys(out).length ? out : undefined;
 }
 
-/** 本地存储里的内容可能来自旧版本或被改过，只收下认得的部分 */
+/** 本地存储里的内容可能来自别的版本或被改过，写坏的不收 */
 export function parseProgress(raw: string | null): Progress {
   if (!raw) return EMPTY;
   try {
@@ -106,12 +111,11 @@ export function parseProgress(raw: string | null): Progress {
     if (!o || typeof o !== 'object' || o.v !== 1) return EMPTY;
     const drills: Progress['drills'] = {};
     for (const [id, l] of Object.entries(o.drills ?? {})) {
-      const d = drillById(id);
-      if (!d || !l || typeof l !== 'object' || typeof l.last !== 'string') continue;
+      if (!ID.test(id) || !l || typeof l !== 'object' || typeof l.last !== 'string') continue;
       drills[id] = {
         last: l.last,
         times: Number.isFinite(l.times) ? Math.max(1, Math.floor(l.times)) : 1,
-        runs: d.runs.map((_, i) => (Array.isArray(l.runs) && ['y', 'n', 'u'].includes(l.runs[i] as string) ? l.runs[i] : null)),
+        runs: slots(drillById(id)?.runs, Array.isArray(l.runs) ? l.runs : []).map((x) => (['y', 'n', 'u'].includes(x as string) ? (x as Answer) : null)),
         ...(typeof l.passed === 'string' ? { passed: l.passed } : {}),
       };
     }
@@ -136,16 +140,17 @@ export function today(d = new Date()): string {
 
 /* ------------------------------------------------------------- 浏览器存储 */
 
+/** 以后要换格式，就换一个键名：旧页面认不出新格式，会当成没练过，再存回去 */
 const KEY = 'yitang.progress';
 export const progress = signal<Progress>(EMPTY);
-/** 浏览器不让存（无痕模式、存储已满）时为 false */
+/** 上一次没存进去（浏览器不让存，或者存满了） */
 export const canSave = signal(true);
 
 export function loadProgress() {
   try {
     progress.value = parseProgress(localStorage.getItem(KEY));
   } catch {
-    canSave.value = false;
+    /* 连读都不让读：等到要存的时候再说 */
   }
 }
 

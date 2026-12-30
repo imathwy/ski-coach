@@ -1,36 +1,17 @@
 import { useSignal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
-import { useEffect, useMemo, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { ALL, drillById, nextOf, stageOf } from '../content';
 import type { Drill } from '../content';
 import { link } from '../router';
 import { buzz, hasVoice, hush, keepAwake, speak } from '../session/device';
-import { Action, Session, reduce, restore, startSession, stepsOf } from '../session/session';
+import { Action, Session, half, reduce, restore, startSession, stepsOf } from '../session/session';
 import { canSave, countPassed, logSession, openRun, progress, saveProgress, statusOf, today } from '../store/progress';
 import { Check, Close, Mute, Sound, Warn } from '../ui/icons';
 import { RunLabel, TraceMark } from '../ui/marks';
 import { Zh, perLine } from '../ui/Zh';
 
-const KEY = 'yitang.session';
 const REMIND = 20_000;
-
-const store = {
-  get: () => {
-    try {
-      return localStorage.getItem(KEY);
-    } catch {
-      return null;
-    }
-  },
-  set: (s: Session | null) => {
-    try {
-      if (s) localStorage.setItem(KEY, JSON.stringify(s));
-      else localStorage.removeItem(KEY);
-    } catch {
-      /* 存不了就只在当前页面里有效 */
-    }
-  },
-};
 
 /** 热身：主线上排在它前面、已经过关的最后一个练习 */
 function warmFor(d: Drill): Drill | null {
@@ -41,10 +22,16 @@ function warmFor(d: Drill): Drill | null {
 /** 按住一秒才算数，防止在口袋里误触。键盘和读屏软件直接按就行 */
 function HoldButton({ children, onDone }: { children: ComponentChildren; onDone: () => void }) {
   const timer = useRef(0);
+  /** 只认第一根按上来的手指，别的手指碰到不算，也不打断 */
+  const finger = useRef<number | null>(null);
   const holding = useSignal(false);
   const stop = () => {
     clearTimeout(timer.current);
+    finger.current = null;
     holding.value = false;
+  };
+  const lift = (e: PointerEvent) => {
+    if (e.pointerId === finger.current) stop();
   };
   useEffect(() => stop, []);
   return (
@@ -52,7 +39,8 @@ function HoldButton({ children, onDone }: { children: ComponentChildren; onDone:
       type="button"
       class={`hold ${holding.value ? 'is-holding' : ''}`}
       onPointerDown={(e) => {
-        if (e.button) return;
+        if (e.button || finger.current !== null) return;
+        finger.current = e.pointerId;
         holding.value = true;
         timer.current = window.setTimeout(() => {
           stop();
@@ -60,9 +48,14 @@ function HoldButton({ children, onDone }: { children: ComponentChildren; onDone:
           onDone();
         }, 900);
       }}
-      onPointerUp={stop}
-      onPointerLeave={stop}
-      onPointerCancel={stop}
+      onPointerMove={(e) => {
+        // 触屏上手指滑出去，不会有 pointerleave，得自己量
+        const r = e.currentTarget.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) lift(e);
+      }}
+      onPointerUp={lift}
+      onPointerLeave={lift}
+      onPointerCancel={lift}
       onContextMenu={(e) => e.preventDefault()}
       onClick={(e) => {
         // detail 为 0：来自键盘或读屏软件，不是手指误触
@@ -72,6 +65,42 @@ function HoldButton({ children, onDone }: { children: ComponentChildren; onDone:
       <span>{children}</span>
     </button>
   );
+}
+
+/**
+ * 刚换一屏时先不收点击：连点两下，第二下会落在下一屏的按钮上。
+ * 按住一秒以后手指还没抬起来的，等抬起来再算
+ */
+function useSettling(screen: string): boolean {
+  const settling = useSignal(false);
+  const touching = useRef(false);
+  useEffect(() => {
+    const down = () => (touching.current = true);
+    const up = () => (touching.current = false);
+    const on = [['pointerdown', down], ['pointerup', up], ['pointercancel', up]] as const;
+    for (const [name, f] of on) window.addEventListener(name, f, true);
+    return () => on.forEach(([name, f]) => window.removeEventListener(name, f, true));
+  }, []);
+  useLayoutEffect(() => {
+    settling.value = true;
+    let timer = 0;
+    const soon = () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(() => (settling.value = false), 350);
+    };
+    if (!touching.current) soon();
+    else {
+      timer = window.setTimeout(soon, 5000); // 万一收不到“抬起来”
+      window.addEventListener('pointerup', soon, true);
+      window.addEventListener('pointercancel', soon, true);
+    }
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('pointerup', soon, true);
+      window.removeEventListener('pointercancel', soon, true);
+    };
+  }, [screen]);
+  return settling.value;
 }
 
 export function GoPage({ d }: { d: Drill }) {
@@ -84,23 +113,28 @@ export function GoPage({ d }: { d: Drill }) {
   const step = steps[s.value.step];
   const voice = !!progress.value.voice && voiceOk.value;
   const { screen } = s.value;
+  const settling = useSettling(`${screen} ${s.value.step}`);
 
   // 进来时：同一天练到一半的，接着上次；否则重新开始
   useEffect(() => {
     const day = today();
-    const old = restore(store.get(), d, day);
+    const old = restore(half.get(), d, day);
     s.value = old ?? startSession(d, warmFor(d), day);
     resumed.value = !!old;
     void hasVoice().then((v) => (voiceOk.value = v));
   }, [d]);
 
   const act = (a: Action) => {
-    const next = reduce(s.value, a, steps);
-    if (next === s.value) return;
+    const moved = reduce(s.value, a, steps);
+    if (moved === s.value) return;
+    // 页面可能开着过夜：记到今天，不是出发那天
+    const next = { ...moved, day: today() };
     resumed.value = false;
     s.value = next;
-    if (next.answers.some(Boolean) || next.screen === 'end') saveProgress(logSession(progress.peek(), d, next.answers, next.passed, next.day));
-    store.set(next.screen === 'end' ? null : next);
+    // 只记刚答的这一步。别的步可能在别处又记过，不能拿这里的旧答案盖掉
+    const answered = a.t === 'answer' && moved.screen !== 'unsure';
+    if (answered || next.screen === 'end') saveProgress(logSession(progress.peek(), d, next.answers.map((x, i) => (answered && step.kind === 'run' && i === step.index ? x : null)), next.passed, next.day));
+    half.set(next.screen === 'end' ? null : next);
   };
   const begin = (from: number) => {
     s.value = startSession(d, from ? null : warmFor(d), today(), from);
@@ -161,6 +195,8 @@ export function GoPage({ d }: { d: Drill }) {
 
   let body: ComponentChildren;
   let foot: ComponentChildren;
+  /** 底下一共三个按钮：开始滑、上一步、跳过 */
+  const three = screen === 'ready' && s.value.step > 0;
 
   if (screen === 'start') {
     const from = openRun(progress.value, d);
@@ -227,6 +263,11 @@ export function GoPage({ d }: { d: Drill }) {
         <button type="button" class="go-main" onClick={() => act({ t: 'ride' })}>
           收好手机，开始滑
         </button>
+        {three && (
+          <button type="button" class="go-side go-prev" onClick={() => act({ t: 'back' })}>
+            上一步
+          </button>
+        )}
         <button type="button" class="go-side" onClick={() => act({ t: 'next' })}>
           跳过
         </button>
@@ -412,7 +453,7 @@ export function GoPage({ d }: { d: Drill }) {
   }
 
   return (
-    <div class={`go go-${screen}`}>
+    <div class={`go go-${screen} ${three ? 'go-three' : ''} ${settling ? 'is-settling' : ''}`}>
       {screen !== 'ride' && (
         <header class="go-top">
           <a href={link.drill(d.id)} class="go-close" aria-label="结束，回到动作页">

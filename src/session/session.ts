@@ -83,8 +83,14 @@ export function reduce(s: Session, a: Action, steps: Step[]): Session {
       return s.screen === 'fix' ? { ...s, screen: 'which' } : s;
     case 'blame':
       return s.screen === 'which' ? { ...s, mistake: a.i, screen: 'fix' } : s;
-    case 'back':
-      return s.screen === 'fix' && steps[s.step - 1]?.kind === 'run' ? { ...s, step: s.step - 1, screen: 'ready', mistake: null, misses: 0 } : s;
+    case 'back': {
+      const prev = steps[s.step - 1];
+      // 没做到，退一步重新滑
+      if (s.screen === 'fix' && prev?.kind === 'run') return { ...s, step: s.step - 1, screen: 'ready', mistake: null, misses: 0 };
+      // 点错了，往回走。上一步答过的，回到自查那一屏，马上能改
+      if (s.screen === 'ready' && prev) return { ...s, step: s.step - 1, screen: prev.kind === 'run' && s.answers[prev.index] ? 'check' : 'ready', mistake: null, misses: 0 };
+      return s;
+    }
     case 'again':
       return s.screen === 'fix' ? { ...s, screen: 'ready' } : s;
     case 'next':
@@ -95,6 +101,26 @@ export function reduce(s: Session, a: Action, steps: Step[]): Session {
       return s.screen === 'pass' ? { ...s, screen: 'end', passed: s.ticks.every(Boolean) } : s;
   }
 }
+
+const KEY = 'yitang.session';
+/** 练到一半的那次，存在本机。存不了就只在当前页面里有效 */
+export const half = {
+  get: () => {
+    try {
+      return localStorage.getItem(KEY);
+    } catch {
+      return null;
+    }
+  },
+  set: (s: Session | null) => {
+    try {
+      if (s) localStorage.setItem(KEY, JSON.stringify(s));
+      else localStorage.removeItem(KEY);
+    } catch {
+      /* 见上 */
+    }
+  },
+};
 
 /** 手机可能在口袋里被系统关掉页面：同一天回来，接着上次的地方 */
 export function restore(raw: string | null, d: Drill, day: string): Session | null {

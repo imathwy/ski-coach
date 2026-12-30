@@ -8,7 +8,7 @@
   margin-top: 0.625rem;
 }
 .missing {
-  min-height: 60svh;
+  min-height: calc(60 * var(--vh));
 }
 .missing .btn {
   margin-top: 1rem;
@@ -163,7 +163,7 @@
     margin-inline: 0;
   }
   .fault-stage .player {
-    height: min(100svh - 11rem, 46rem);
+    height: min(100 * var(--vh) - 11rem, 46rem);
   }
   .fault-text {
     padding: 0.5rem var(--gutter) 0 1.5rem;
@@ -262,6 +262,7 @@
   resize: vertical;
   word-break: break-all;
 }
+.keep .bad,
 .keep-field .bad {
   color: var(--hot-ink);
 }

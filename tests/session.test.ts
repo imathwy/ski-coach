@@ -53,6 +53,19 @@ describe('上雪流程', () => {
     expect(play(warmed, parallel, { t: 'back' })).toBe(warmed);
   });
 
+  it('点错了往回走：没滑过的回到准备，答过的回到自查，马上能改', () => {
+    const skipped = play(startSession(cradle, parallel, DAY), parallel, { t: 'begin' }, { t: 'next' }, { t: 'next' });
+    expect(skipped).toMatchObject({ step: 2, screen: 'ready' });
+    expect(play(skipped, parallel, { t: 'back' })).toMatchObject({ step: 1, screen: 'ready' });
+    const top = play(skipped, parallel, { t: 'back' }, { t: 'back' });
+    expect(top).toMatchObject({ step: 0, screen: 'ready' });
+    expect(play(top, parallel, { t: 'back' })).toBe(top);
+
+    const wrong = play(startSession(cradle, null, DAY), null, { t: 'begin' }, { t: 'ride' }, { t: 'stop' }, { t: 'answer', a: 'y' }, { t: 'back' });
+    expect(wrong).toMatchObject({ step: 0, screen: 'check' });
+    expect(play(wrong, null, { t: 'answer', a: 'n' })).toMatchObject({ step: 0, screen: 'fix', answers: ['n', null, null, null] });
+  });
+
   it('说不准：先教怎么判断，再回答一次', () => {
     const s = play(startSession(cradle, null, DAY), null, { t: 'begin' }, { t: 'ride' }, { t: 'stop' }, { t: 'answer', a: 'u' });
     expect(s).toMatchObject({ screen: 'unsure', step: 0 });
@@ -177,10 +190,18 @@ describe('进度', () => {
     expect(ok).toEqual({ v: 1, stage: 'carve', voice: true, drills: { cradle: { last: '2027-01-01', times: 1, runs: ['y', null, null, null] } } });
   });
 
+  it('更新的版本加的动作和级别，不认识也原样留着', () => {
+    const saved = { v: 1, drills: { moguls: { last: '2027-01-09', times: 2, runs: ['y', 'n'], passed: '2027-01-09' } }, exams: { 'off-piste': [true, false] } };
+    const p = parseProgress(JSON.stringify(saved));
+    expect(p).toEqual(saved);
+    // 在旧页面里接着练，再存回去，也还在
+    expect(log(p, 'cradle', false).drills.moguls).toEqual(saved.drills.moguls);
+  });
+
   it('过关标准的坏数据丢掉，长短对不上的补齐', () => {
     const read = (exams: unknown) => parseProgress(JSON.stringify({ v: 1, drills: {}, exams })).exams;
-    for (const bad of [undefined, null, 5, [], {}, { nope: [true] }, { stork: 'yes' }, { stork: [] }, { stork: [false, 1, 'true'] }]) expect(read(bad)).toBeUndefined();
-    expect(read({ stork: [true], nope: [true] })).toEqual({ stork: [true, false, false, false] });
+    for (const bad of [undefined, null, 5, [], {}, { __proto__: null, 不像编号: [true] }, { stork: 'yes' }, { stork: [] }, { stork: [false, 1, 'true'] }]) expect(read(bad)).toBeUndefined();
+    expect(read({ stork: [true] })).toEqual({ stork: [true, false, false, false] });
     expect(read({ stork: Array(99).fill(true) })!.stork).toHaveLength(4);
   });
 

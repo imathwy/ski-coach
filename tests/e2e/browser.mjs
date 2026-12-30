@@ -43,8 +43,12 @@ export async function open(path, opts = {}, b = env.browser) {
 export const ready = (page) => page.waitForSelector('.viewer.is-ready', { timeout: 30_000 });
 export const text = (page, sel) => page.locator(sel).first().innerText();
 
+/** 上雪模式刚换一屏时不收点击，等到能点 */
+export const settled = (page) => page.waitForSelector('.go:not(.is-settling)');
+
 /** 上雪模式里“按住”的按钮 */
 export async function hold(page) {
+  await settled(page);
   const box = await page.locator('.hold').boundingBox();
   await page.mouse.move(box.x + 40, box.y + 40);
   await page.mouse.down();

@@ -1,6 +1,11 @@
 /** 手机能力：语音、防锁屏、震动。都可能没有，没有就安静地跳过 */
 
-const zh = () => (typeof speechSynthesis === 'undefined' ? undefined : speechSynthesis.getVoices().find((v) => /^zh(-|_)?(CN|Hans)?/i.test(v.lang)));
+/** 先找普通话。粤语也标成 zh，排在前面时不能选它 */
+const zh = () => {
+  if (typeof speechSynthesis === 'undefined') return undefined;
+  const all = speechSynthesis.getVoices().filter((v) => /^(zh|cmn)/i.test(v.lang) && !/yue|HK|MO/i.test(v.lang));
+  return all.find((v) => /CN|Hans/i.test(v.lang)) ?? all[0];
+};
 
 /** 等语音列表加载好，再判断有没有中文语音 */
 export function hasVoice(): Promise<boolean> {
@@ -62,6 +67,9 @@ export const buzz = (ms: number | number[]) => {
     /* 有的浏览器不允许 */
   }
 };
+
+/** 聊天软件自带的浏览器：存的东西和手机浏览器、主屏幕都不通 */
+export const inChatApp = () => /MicroMessenger|\bQQ\//i.test(navigator.userAgent);
 
 /** 只有 iOS 有 navigator.standalone：true 是从主屏幕打开，false 是在浏览器里 */
 export const inIosBrowser = () => (navigator as { standalone?: boolean }).standalone === false;

@@ -1,7 +1,7 @@
 /** 主要流程：选级别、看动作、上雪练、前进后退 */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { SAFARI, hold, open, ready, setup, text } from './browser.mjs';
+import { hold, open, ready, SAFARI, settled, setup, text } from './browser.mjs';
 
 setup();
 
@@ -328,6 +328,63 @@ describe('功能', { concurrency: 4 }, () => {
     await ctx.close();
   });
 
+  it('上雪点错了：连点两下不会跳过，上一步能回去改；按住时碰到第二根手指不算滑完', async () => {
+    const { page, ctx } = await open('go/cradle/');
+    await page.waitForTimeout(500);
+    await settled(page);
+    const box = await page.locator('.go-main').boundingBox();
+    await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForSelector('.go-ready:not(.is-settling)');
+    assert.match(await text(page, '.go-at'), /第 1 步/);
+    assert.equal(await page.locator('.go-prev').count(), 0, '第一步没有上一步');
+
+    // 两根手指同时碰一下，不到一秒就抬起来
+    await page.click('.go-main');
+    await page.waitForSelector('.go-ride');
+    await page.evaluate(async () => {
+      const el = document.querySelector('.hold');
+      const r = el.getBoundingClientRect();
+      const fire = (type, pointerId, x = r.left + 40) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, clientX: x, clientY: r.top + 40 }));
+      for (const id of [1, 2]) fire('pointerdown', id);
+      await new Promise((done) => setTimeout(done, 200));
+      for (const id of [1, 2]) fire('pointerup', id);
+      // 按着滑到按钮外面，也不算
+      fire('pointerdown', 3);
+      fire('pointermove', 3, r.left - 30);
+    });
+    await page.waitForTimeout(1300);
+    assert.equal(await page.locator('.go-ride').count(), 1, '没按够一秒，不该算滑完');
+
+    // 误点了“做到了”：退回去改成没做到
+    await hold(page);
+    await page.click('.go-main');
+    assert.match(await text(page, '.go-at'), /第 2 步/);
+    await page.click('.go-prev');
+    assert.match(await text(page, '.go h1'), /杖都是平的？/);
+    await page.click('.go-no');
+    await page.waitForSelector('.go-fix');
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('yitang.progress')).drills.cradle);
+    assert.deepEqual((await saved()).runs, ['n', null, null, null]);
+
+    // 页面开着过了夜：第二天滑的记在第二天。中途在别处记过的那一步，不会被这里的旧答案盖掉
+    await page.evaluate(() => {
+      const p = JSON.parse(localStorage.getItem('yitang.progress'));
+      p.drills.cradle.runs[0] = 'y';
+      localStorage.setItem('yitang.progress', JSON.stringify(p));
+      window.dispatchEvent(new StorageEvent('storage', { key: 'yitang.progress' }));
+    });
+    const tomorrow = new Date(Date.now() + 86_400_000);
+    await page.clock.setSystemTime(tomorrow);
+    await page.click('.go-side'); // 先往下练
+    await page.click('.go-main');
+    await hold(page);
+    await page.click('.go-main');
+    await page.waitForSelector('.go-ready');
+    const two = (n) => String(n).padStart(2, '0');
+    assert.deepEqual(await saved(), { last: `${tomorrow.getFullYear()}-${two(tomorrow.getMonth() + 1)}-${two(tomorrow.getDate())}`, times: 2, runs: ['y', 'y', null, null] });
+    await ctx.close();
+  });
+
   it('上雪：同一步连着两次没做到，就劝退一步；整条路线的第一步没得退', async () => {
     const miss = async (page) => {
       await page.click('.go-main');
@@ -409,7 +466,7 @@ describe('功能', { concurrency: 4 }, () => {
     await page.click('button:text-is("复制进度")');
     await page.locator('.keep', { hasText: '复制好了' }).waitFor();
     const url = await page.evaluate(() => navigator.clipboard.readText());
-    assert.match(url, /\/about\/#p=1~transition~cradle\./);
+    assert.match(url, /\/about\/#p=1~transition~\.\d+~cradle\./);
 
     // 另一台手机：直接打开链接
     const other = await open(url.slice(url.indexOf('about/')));
@@ -419,6 +476,20 @@ describe('功能', { concurrency: 4 }, () => {
     assert.deepEqual(await other.page.evaluate(() => JSON.parse(localStorage.getItem('yitang.progress'))), saved);
     assert.ok(!other.page.url().includes('#p='));
     await other.ctx.close();
+
+    // 链接被截断：说清楚少了一截。先不回答，刷新以后还会问
+    const cut = await open(url.slice(url.indexOf('about/'), -4));
+    await cut.page.locator('.keep', { hasText: '少了一截' }).waitFor();
+    await cut.page.reload();
+    await cut.page.locator('.keep', { hasText: '少了一截' }).waitFor();
+    await cut.page.click('button:text-is("取消")');
+    assert.ok(!cut.page.url().includes('#p='));
+    await cut.ctx.close();
+
+    // 在微信里打开：提醒换到手机浏览器再并
+    const chat = await open(url.slice(url.indexOf('about/')), { userAgent: 'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 MicroMessenger/8.0.50' });
+    await chat.page.locator('.keep', { hasText: '在浏览器打开' }).waitFor();
+    await chat.ctx.close();
 
     // 主屏幕里的“一趟”：粘贴
     const home = await open('about/');
@@ -434,9 +505,11 @@ describe('功能', { concurrency: 4 }, () => {
     await page.click('button:text-is("清除进度")');
     await page.click('button:text-is("取消")');
     assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem('yitang.progress')).drills.cradle));
+    await page.evaluate(() => localStorage.setItem('yitang.session', '{}'));
     await page.click('button:text-is("清除进度")');
     await page.click('button:text-is("清掉")');
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('yitang.progress')).drills), {});
+    assert.equal(await page.evaluate(() => localStorage.getItem('yitang.session')), null, '练到一半的那次也要清掉');
     assert.deepEqual(errors, []);
     await ctx.close();
   });

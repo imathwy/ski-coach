@@ -4,31 +4,39 @@ import { Progress, parseProgress } from './progress';
 
 /**
  * 把进度压成一段能放进链接的文字：
- * 1~级别~练习.最近日期.天数.每步自查.过关日期~……~-级别.过关标准勾了哪几条
+ * 1~级别~.后面一共多少个字~练习.最近日期.天数.每步自查.过关日期~……~-级别.过关标准勾了哪几条~0
  * 放在 # 后面，打开链接时不会发给服务器。
+ * 字数用来发现链接被截断，也用来去掉后面粘上的话。结尾的 0 是因为聊天软件常把链接末尾的标点吃掉。
+ * 1.2.0 和更早的链接没有这两样，旧版本遇到它们会跳过去。
  */
 export function pack(p: Progress): string {
   const flat = (day?: string) => (day ?? '').replaceAll('-', '');
   const rows = Object.entries(p.drills).map(([id, l]) => [id, flat(l.last), l.times, l.runs.map((r) => r ?? '-').join(''), flat(l.passed)].join('.'));
   const exams = Object.entries(p.exams ?? {}).map(([id, ticks]) => `-${id}.${ticks.map(Number).join('')}`);
-  return ['1', p.stage ?? '', ...rows, ...exams].join('~');
+  const body = [...rows, ...exams, '0'].join('~');
+  return `1~${p.stage ?? ''}~.${body.length}~${body}`;
 }
 
-/** 收下整条链接，或者只有后面那一段。认不出来就返回 null */
-export function unpack(text: string): Progress | null {
-  const [v, stage, ...rows] = text.trim().split('#p=').pop()!.split('~');
-  if (v !== '1') return null;
+/** 收下整条链接，或者只有后面那一段。whole：没有被截断。认不出来就返回 null */
+export function unpack(text: string): { from: Progress; whole: boolean } | null {
+  // 聊天软件会在中间换行，也会把 ~ 写成 %7E
+  const flat = text.replace(/\s+/g, '').replace(/%7e/gi, '~');
+  const [, stage, size, rest = ''] = /^1~([\w-]*)(?:~\.(\d+))?~?(.*)$/.exec(flat.split(/(?:#|%23)p=/).pop()!) ?? [];
+  if (stage === undefined) return null;
+  // 旧链接没有字数，只好读到第一个不该有的字为止
+  const body = size ? rest.slice(0, Number(size)) : /^[\w~.-]*/.exec(rest)![0];
+  const whole = !size || body.length === Number(size);
   const day = (s?: string) => (/^\d{8}$/.test(s ?? '') ? `${s!.slice(0, 4)}-${s!.slice(4, 6)}-${s!.slice(6)}` : undefined);
   const drills: Record<string, unknown> = {};
   const exams: Record<string, boolean[]> = {};
-  for (const r of rows) {
+  for (const r of body.split('~')) {
     const [id, last, times, runs = '', passed] = r.split('.');
     if (id.startsWith('-')) exams[id.slice(1)] = [...(last ?? '')].map((c) => c === '1');
     else if (day(last)) drills[id] = { last: day(last), times: Number(times), runs: [...runs], passed: day(passed) };
   }
-  // 和本地存储走同一道检查：不认识的练习、写坏的字段都会被丢掉
-  const p = parseProgress(JSON.stringify({ v: 1, stage, drills, exams }));
-  return Object.keys(p.drills).length || p.exams ? p : null;
+  // 和本地存储走同一道检查，写坏的字段会被丢掉
+  const from = parseProgress(JSON.stringify({ v: 1, stage, drills, exams }));
+  return Object.keys(from.drills).length || from.exams ? { from, whole } : null;
 }
 
 export const backupUrl = (p: Progress) => `${location.origin}${link.about()}#p=${pack(p)}`;

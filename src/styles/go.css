@@ -8,11 +8,14 @@ html[data-tone='pocket'] {
 .go {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
-  min-height: 100svh;
+  min-height: calc(100 * var(--vh));
   background: var(--yellow);
   font-size: 1.25rem;
   line-height: 1.55;
+}
+/* 刚换一屏：连点的第二下不要落在新按钮上 */
+.go.is-settling {
+  pointer-events: none;
 }
 .go ::selection {
   background: var(--pine);
@@ -75,8 +78,7 @@ html[data-tone='pocket'] {
   line-height: 1.14;
 }
 .go h1.big {
-  font-size: min(7.5rem, calc((min(100vw, 44rem) - 3rem) / var(--per) / 0.82));
-  font-size: min(7.5rem, 15svh, calc((min(100vw, 44rem) - 3rem) / var(--per) / 0.82));
+  font-size: min(7.5rem, 15 * var(--vh), calc((min(100vw, 44rem) - 3rem) / var(--per) / 0.82));
   line-height: 1.04;
 }
 .go-at {
@@ -247,6 +249,12 @@ html[data-tone='pocket'] {
   border: 2.5px solid var(--pine);
   font: 400 1.4rem/1.15 var(--display);
 }
+.go-three .go-foot {
+  grid-template-columns: 1fr 1fr;
+}
+.go-three .go-main {
+  grid-column: 1 / -1;
+}
 .go-no {
   background: none;
   color: var(--pine);
@@ -345,6 +353,19 @@ html[data-tone='pocket'] {
   .go-ready .go-main {
     font-size: 1.65rem;
   }
+  .go-three .go-foot {
+    grid-template-columns: 4.25rem 1fr 4.25rem;
+  }
+  .go-three .go-main {
+    grid-column: 2;
+  }
+  .go-three .go-side {
+    grid-row: 1;
+    font-size: 1.1875rem;
+  }
+  .go-three .go-prev {
+    grid-column: 1;
+  }
 }
 @media (orientation: landscape) and (max-height: 32rem) {
   .go-top {
@@ -354,10 +375,10 @@ html[data-tone='pocket'] {
     padding-block: 0 0.75rem;
   }
   .go h1 {
-    font-size: min(12svh, 2.5rem);
+    font-size: min(12 * var(--vh), 2.5rem);
   }
   .go h1.big {
-    font-size: min(18svh, 4rem);
+    font-size: min(18 * var(--vh), 4rem);
   }
   .go .lead,
   .go-where,
@@ -373,10 +394,15 @@ html[data-tone='pocket'] {
     width: 5rem;
     height: 5rem;
   }
-  .go-foot {
+  .go-foot,
+  .go-three .go-foot {
+    grid-template-columns: none;
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
     padding-block: 0.5rem calc(0.75rem + env(safe-area-inset-bottom));
+  }
+  .go-three .go-main {
+    grid-column: auto;
   }
   .go-main,
   .go-side {

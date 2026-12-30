@@ -13,39 +13,57 @@ const some: Progress = {
   exams: { parallel: [true, true, true, true], stork: [true, false, false, true] },
 };
 const url = (p: Progress) => `https://example.com/ski-coach/about/#p=${pack(p)}`;
+/** 完整地认出来的进度；少了一截的算 null */
+const read = (text: string) => {
+  const got = unpack(text);
+  return got?.whole ? got.from : null;
+};
 
 describe('带走进度', () => {
   it('复制再粘贴，一个字段都不少', () => {
-    expect(unpack(url(some))).toEqual(some);
-    expect(unpack(pack(some))).toEqual(some);
-    expect(unpack(`  ${url(some)}\n`)).toEqual(some);
+    expect(read(url(some))).toEqual(some);
+    expect(read(pack(some))).toEqual(some);
   });
 
   it('全部练习都练过时，链接也不会太长，而且不含需要转义的字符', () => {
     const all: Progress = { v: 1, stage: 'dynamic', drills: Object.fromEntries(ALL.map((d) => [d.id, { last: '2027-01-09', times: 12, runs: d.runs.map(() => 'y' as const), passed: '2027-01-09' }])), exams: Object.fromEntries(STAGES.map((s) => [s.id, s.exam.items.map(() => true)])) };
-    expect(unpack(url(all))).toEqual(all);
+    expect(read(url(all))).toEqual(all);
     expect(pack(all).length).toBeLessThan(3200);
     expect(pack(all)).toMatch(/^[\w.~-]+$/);
   });
 
-  it('聊天软件吃掉结尾的点，也不影响', () => {
+  it('在聊天软件里走一趟：换行、改写 ~、后面粘着别的话，都认得出来', () => {
     const { exams, ...plain } = some;
     expect(exams).toBeDefined();
-    const cut = url(plain).replace(/\.$/, '');
-    expect(cut).not.toBe(url(plain));
-    expect(unpack(cut)).toEqual(plain);
+    for (const p of [some, plain]) {
+      const s = url(p);
+      // 结尾是数字，不会被当成标点吃掉
+      expect(s).toMatch(/\d$/);
+      const mid = s.length - 30;
+      for (const t of [`  ${s}\n`, `${s.slice(0, mid)}\n${s.slice(mid)}`, s.replaceAll('~', '%7E'), `${s}。快看`, `${s} see you`, `这是我的进度 ${s}`]) expect(read(t), t).toEqual(p);
+    }
+  });
+
+  it('链接被截断：说得出来，认得出的部分也还在', () => {
+    const s = url(some);
+    const cut = unpack(s.slice(0, s.indexOf('pivot-slip') + 14))!;
+    expect(cut.whole).toBe(false);
+    expect(cut.from.drills).toEqual({ cradle: some.drills.cradle });
+    for (let n = s.indexOf('cradle') + 20; n < s.length; n++) expect(unpack(s.slice(0, n))?.whole, `截到第 ${n} 个字`).toBe(false);
   });
 
   it('乱七八糟的文字：不报错，也不会写进坏数据', () => {
-    for (const bad of ['', '你好', 'https://example.com', '#p=', '#p=1~parallel', '#p=2~parallel~cradle.20270109.1.yyyy.', '#p=1~x~nope.20270109.1.y.', '#p=1~~cradle.xx.1.y.']) expect(unpack(bad), bad).toBeNull();
-    const odd = unpack('#p=1~nope~cradle.20270109.-5.yq.99~__proto__.20270109.1.y.')!;
+    for (const bad of ['', '你好', 'https://example.com', '#p=', '#p=1~parallel', '#p=2~parallel~cradle.20270109.1.yyyy.', '#p=1~x~__proto__.20270109.1.y.', '#p=1~~cradle.xx.1.y.', '100%']) expect(unpack(bad), bad).toBeNull();
+    const odd = read('#p=1~nope~cradle.20270109.-5.yq.99~__proto__.20270109.1.y.')!;
     expect(odd).toEqual({ v: 1, drills: { cradle: { last: '2027-01-09', times: 1, runs: ['y', null, null, null] } } });
-    for (const bad of ['#p=1~~-stork.', '#p=1~~-stork', '#p=1~~-nope.111', '#p=1~~-__proto__.111', '#p=1~~-stork.0000']) expect(unpack(bad), bad).toBeNull();
+    for (const bad of ['#p=1~~-stork.', '#p=1~~-stork', '#p=1~~-__proto__.111', '#p=1~~-stork.0000']) expect(unpack(bad), bad).toBeNull();
   });
 
-  it('1.0 版复制出来的链接，照样能并进来', () => {
+  it('1.0 到 1.2 版复制出来的链接，照样能并进来', () => {
     const old = 'https://example.com/ski-coach/about/#p=1~transition~cradle.20270109.3.yyyy.20270109~stork.20270110.1.yn--.';
-    expect(unpack(old)).toEqual({
+    // 旧链接没有字数；结尾的点被吃掉、后面粘着话，也不影响
+    for (const t of [old.slice(0, -1), `${old}\n发自手机`]) expect(read(t), t).toEqual(read(old));
+    expect(read(old)).toEqual({
       v: 1,
       stage: 'transition',
       drills: {
