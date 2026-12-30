@@ -8,6 +8,8 @@
 
 ## [未发布]
 
+## [1.3.0] - 2026-12-30
+
 ### 新增
 
 - 上雪时的语音可以选女声、男声，点一下当场念一句听听。
@@ -161,7 +163,8 @@
 - 查毛病：从 12 种常见感觉反查原因、改法和该做的练习。
 - 离线可用，可以放到手机主屏幕。进度只存在本机，能复制成链接带到另一台设备。
 
-[未发布]: https://github.com/imathwy/ski-coach/compare/v1.2.1...HEAD
+[未发布]: https://github.com/imathwy/ski-coach/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/imathwy/ski-coach/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/imathwy/ski-coach/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/imathwy/ski-coach/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/imathwy/ski-coach/compare/v1.0.0...v1.1.0
