@@ -523,7 +523,7 @@ export const MORE_STORK: Drill[] = [
     beats: [[0, '放平，往左转'], [0.08, '踩大脚趾侧'], [0.3, '滑圆'], [0.5, '放平，往右转'], [0.58, '踩小脚趾侧'], [0.8, '滑圆']],
     cues: [
       { say: '脚弓踩满', feel: '脚跟和脚掌都有重量，板头不飘。', view: 'side', part: 'outside' },
-      { say: '悬着的脚别甩', feel: '它安静地跟在旁边，没有拿来找平衡。', view: 'back', part: 'feet' },
+      { say: '悬着的脚别甩', feel: '它安静地跟在旁边，没有拿来找平衡。', view: 'back', part: 'inside' },
     ],
     mistakes: [
       {

@@ -426,7 +426,7 @@ export const oneJ = (from: number): ClipSpec => ({
 
 /** 只穿一只板直滑：没穿板的脚悬着 */
 export const ONE_SKI_RUN: ClipSpec = {
-  T: 4, loop: 'cycle', slope: 5, dir: 0, speed: 2.6, bare: 'L', loadR: 1, liftL: 0.15, tailL: 8, tipLead: -0.14, stance: 0.24, torso: 0, flex: [[0, 0.32], [0.5, 0.4]],
+  T: 4, loop: 'cycle', slope: 5, dir: 0, speed: 2.6, bare: 'L', loadR: 1, liftL: 0.07, tailL: 0, tipLead: -0.05, stance: 0.2, torso: 0, flex: [[0, 0.32], [0.5, 0.4]],
 };
 
 /** 站着旧外脚，山上脚先踩下去滑，再进弯：斜着滑时先换熟 */

@@ -38,7 +38,8 @@ html[data-tone='pocket'] {
   height: 3.25rem;
   flex: none;
 }
-.go-voice {
+.go-voice,
+.go-close + .go-at {
   margin-left: auto;
 }
 .go-bar {
@@ -383,8 +384,10 @@ html[data-tone='pocket'] {
   .go-three .go-foot > * {
     grid-row: 1;
   }
+  /* “收好手机，开始滑”八个字，窄屏上也不折行 */
   .go-three .go-main {
     grid-column: 2;
+    font-size: min(1.65rem, calc((100vw - 12.5rem) / 7));
   }
   .go-three .go-side {
     grid-column: 3;

@@ -51,7 +51,7 @@ const VIEWS: [ViewName, string][] = [
 ];
 const LEGEND: Record<Exclude<Overlay, 'load'>, string> = {
   facing: '深色箭头：胸口\n橙色箭头：板头',
-  com: '竖线：重心落点',
+  com: '橙线：重心落点',
   edge: '扇形：立刃角度',
   fall: '虚线：滚落线',
 };
