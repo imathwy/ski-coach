@@ -315,6 +315,23 @@ describe('功能', { concurrency: 4 }, () => {
     await ctx.close();
   });
 
+  it('浏览器不让存进度：上雪滑完，结束那一屏就说清楚', async () => {
+    const { page, ctx } = await open('about/');
+    await page.addInitScript(() => (Storage.prototype.setItem = () => { throw new DOMException('满了', 'QuotaExceededError'); }));
+    await page.goto(env.site.url + 'go/tap/');
+    await page.click('.go-main');
+    while (!(await page.locator('.go-ready .go-at').innerText()).includes('最后一趟')) {
+      await page.click('.go-ready .go-side:last-child'); // 跳过
+      await settled(page);
+    }
+    await page.click('.go-main');
+    await hold(page);
+    await page.click('.go-main');
+    await page.waitForSelector('.go-end');
+    assert.match(await text(page, '.go-end .go-note'), /关掉页面就没了/);
+    await ctx.close();
+  });
+
   it('上雪练更多动作：过了关记在这个动作上，不算进主线，回去还在更多动作里', async () => {
     const { page, ctx, errors } = await open('go/tap/');
     const steps = await page.locator('.go-list li').count();
@@ -497,6 +514,15 @@ describe('功能', { concurrency: 4 }, () => {
       await page.waitForTimeout(300);
     }
     assert.equal(await page.locator('.go-ready').count(), 1, '第二下跳过了一屏');
+    // 有的读屏软件只发一个点击，没有手指按下：照样能用
+    const poke = () => page.evaluate(() => document.querySelector('.go-main').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })));
+    await poke();
+    await page.waitForSelector('.go-ride');
+    await page.evaluate(() => localStorage.removeItem('yitang.session'));
+    await page.reload();
+    await settled(page);
+    await poke();
+    await page.waitForSelector('.go-ready:not(.is-settling)');
 
     // 两根手指同时碰一下，不到一秒就抬起来
     await page.click('.go-main');

@@ -82,22 +82,27 @@ function useSettling(screen: string) {
     return () => clearTimeout(t);
   }, [screen]);
   useEffect(() => {
-    let down = 0;
+    let down: number | null = null;
     const press = (e: PointerEvent) => {
       // 送到得有多晚。有的手机睡过一觉，两个钟对不上：差得离谱就不算
       const late = performance.now() - e.timeStamp;
       down = performance.now() - (late > 0 && late < 1500 ? late : 0);
     };
+    const cancel = () => (down = null);
     const click = (e: MouseEvent) => {
-      // detail 为 0：来自键盘或读屏软件，没有手指按下
-      if (e.detail === 0 || down >= from.current) return;
+      const at = down;
+      down = null;
+      // 键盘和读屏软件点的，没有手指按下，不管它
+      if (e.detail === 0 || at === null || at >= from.current) return;
       e.preventDefault();
       e.stopPropagation();
     };
     window.addEventListener('pointerdown', press, true);
+    window.addEventListener('pointercancel', cancel, true);
     window.addEventListener('click', click, true);
     return () => {
       window.removeEventListener('pointerdown', press, true);
+      window.removeEventListener('pointercancel', cancel, true);
       window.removeEventListener('click', click, true);
     };
   }, []);
