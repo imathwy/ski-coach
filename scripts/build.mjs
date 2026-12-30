@@ -23,6 +23,7 @@ async function bundle(lang) {
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const CSP = [
   "default-src 'self'",
+  "connect-src 'self' https:", // 换了域名以后，要读得到新地址上的离线脚本（src/offline.ts）
   "img-src 'self' data:",
   "media-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",

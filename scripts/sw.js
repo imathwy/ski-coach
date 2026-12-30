@@ -3,6 +3,7 @@ const NAME = '__NAME__';
 const CACHE = NAME + '-__VERSION__';
 /** 教练的声音单独存，换版本时不清：刚更新完就上山，照样有得念 */
 const VOICE = NAME + '-voice';
+/** 换了域名以后，旧手机上的页面靠这一行认出新网站已经能用（src/offline.ts 的 moved）。写法不能改 */
 const BASE = '__BASE__';
 /** 两种语言共用的静态图放在这里 */
 const POSTERS = '__ROOT__posters/';
@@ -64,8 +65,6 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(request.url);
   const poster = url.pathname.startsWith(POSTERS);
   if (request.method !== 'GET' || url.origin !== location.origin || !(poster || mine(url.pathname))) return;
-  // 换了域名，页面要搬过去（src/offline.ts）：放它去网上，那边会把它转到新地址
-  if (request.mode === 'navigate' && url.search === '?moved') return;
   // 打开页面：直接用缓存里的外壳，缆车上没信号也能开
   if (request.mode === 'navigate' && !/\.[a-z0-9]+$/i.test(url.pathname)) {
     e.respondWith(caches.match(SHELL).then((r) => r ?? fetch(request)));

@@ -1,7 +1,9 @@
 /** 条件不好的时候：断网、网慢、旧标签页没关、存不了、夜间模式、字号调大、没有 WebGL、没有脚本、减弱动态效果 */
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { createServer as createSecure } from 'node:https';
 import { describe, it } from 'node:test';
 import { serve } from '../../scripts/serve.mjs';
 import { SAFARI, env, hear, hold, launch, open, ready, settled, setup, text } from './browser.mjs';
@@ -143,50 +145,97 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await ctx.close();
   });
 
-  it('换了域名：用过旧地址的手机会说一声，点一下带着进度过去，以后打开旧地址直接转走', async (t) => {
-    const [old, next] = [await serve(), await serve()];
-    const { page, ctx, errors } = await open(old.url + 'about/');
+  it('换了域名：新网站能用了才说，连不上就不走，带着进度过去；没并进来，回旧地址还能再带一次', async (t) => {
+    mkdirSync('.work', { recursive: true });
+    const dir = mkdtempSync('.work/e2e-');
+    const [key, cert] = [`${dir}/key.pem`, `${dir}/cert.pem`];
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-days', '2', '-subj', '/CN=127.0.0.1', '-keyout', key, '-out', cert], { stdio: 'ignore' });
+    const tls = { key: readFileSync(key), cert: readFileSync(cert) };
+    const [old, plain, next] = [await serve(), await serve(), await serve({ tls })];
+    const servers = [old, plain, next];
+    // 中途失败也要关，不然整个测试进程不会退出
+    t.after(() => {
+      for (const s of servers) s.close();
+      rmSync(dir, { recursive: true, force: true });
+    });
+    // 域名绑好了，Site 还没重新跑：新地址上还是照旧地址做的那一份
+    const stale = createSecure(tls, (_, res) => res.writeHead(200, { 'access-control-allow-origin': '*' }).end("const BASE = '/old/';"));
+    await new Promise((done) => stale.listen(0, '127.0.0.1', done));
+    servers.push(stale);
+
+    const { page, ctx, errors } = await open(old.url + 'about/', { ignoreHTTPSErrors: true });
     await ctx.addInitScript(() => {
+      if (location.protocol === 'about:' || !sessionStorage.icon) return;
+      Object.defineProperty(Navigator.prototype, 'standalone', { get: () => sessionStorage.icon === 'iPhone' });
+      Object.defineProperty(Clipboard.prototype, 'writeText', { value: async (s) => (window.copied = s) });
       const ask = window.matchMedia;
-      window.matchMedia = (q) => (q.includes('standalone') && sessionStorage.icon ? { matches: true } : ask.call(window, q));
+      window.matchMedia = (q) => (q.includes('standalone') ? { matches: true } : ask.call(window, q));
     });
     await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 15_000 });
     await page.evaluate(() => localStorage.setItem('yitang.progress', '{"v":1,"drills":{"tap":{"last":"2026-12-30","times":2,"runs":["y","y",null]}}}'));
-    // 没搬家的时候不出声
-    await page.reload();
-    await page.waitForSelector('#waiting', { state: 'detached' });
-    await page.waitForTimeout(500);
-    assert.equal(await page.locator('.update').count(), 0);
+    /** 重新打开旧地址，等它问完有没有搬家 */
+    const back = async (path = 'about/') => {
+      const asked = page.waitForRequest((r) => r.method() === 'HEAD');
+      await page.goto('about:blank');
+      await page.goto(old.url + path);
+      await asked;
+    };
+    const quiet = async (why) => {
+      await back();
+      await page.waitForTimeout(700);
+      assert.equal(await page.locator('.update').count(), 0, why);
+    };
+    const bar = (hasText) => page.locator('.update', { hasText }).waitFor();
+    await quiet('没搬家');
+    assert.deepEqual(errors, []);
 
     // 绑了域名以后，GitHub 把旧地址整个转走，路径和参数原样带着
-    await page.goto('about:blank');
+    let to = plain.url;
+    const { port } = new URL(old.url);
     old.close();
-    const hop = createServer((req, res) => res.writeHead(301, { location: new URL(req.url, next.url).href }).end());
-    await new Promise((done) => hop.listen(new URL(old.url).port, '127.0.0.1', done));
-    t.after(() => {
-      hop.close();
-      next.close();
-    });
+    const hop = createServer((req, res) => res.writeHead(301, { location: new URL(req.url, to).href }).end());
+    await new Promise((done) => hop.listen(port, '127.0.0.1', done));
+    servers.push(hop);
+    await quiet('还没有 HTTPS，过去记的进度以后会丢');
+    to = `https://127.0.0.1:${stale.address().port}`;
+    await quiet('新网站还没重新生成，页面是坏的');
 
-    // 正好开着说明页：进度也放在这一页的链接里，别只换了 # 后面的
-    await page.goto(old.url + 'about/');
-    await page.locator('.update', { hasText: '网站换地址了' }).waitFor();
-    assert.ok(page.url().startsWith(old.url), '点之前还在旧地址');
-    // 从主屏幕的图标打开的，还要说一声图标得重新加
-    await page.evaluate(() => sessionStorage.setItem('icon', '1'));
-    await page.reload();
-    await page.locator('.update', { hasText: '重新添加到主屏幕' }).waitFor();
+    to = next.url;
+    await back();
+    await bar('网站换地址了');
+    // 提示出来以后没信号了：人留在这里，不会撞上报错页
+    await ctx.setOffline(true);
+    await page.click('.update button');
+    await bar('还连不上');
+    await ctx.setOffline(false);
     await page.click('.update button');
     await page.waitForURL((u) => u.href.startsWith(`${next.url}about/#p=`));
-    assert.match(await text(page, '.keep'), /链接里有一份进度：练过 1 个/);
+    const offered = page.locator('.keep', { hasText: '链接里有一份进度：练过 1 个' });
+    await offered.waitFor();
+    // 没并进来就走了：旧地址还打得开，还能再带一次
+    await page.click('button:text-is("取消")');
+    await back('d/tap/');
+    await ready(page);
+    await bar('网站换地址了');
+    await page.click('.update button');
+    await offered.waitFor();
     await page.click('button:text-is("并进来")');
     await page.locator('.keep', { hasText: '并好了' }).waitFor();
     const { drills } = await page.evaluate(() => JSON.parse(localStorage.getItem('yitang.progress')));
     assert.deepEqual(drills.tap.runs, ['y', 'y', null]);
 
-    await page.goto(old.url + 'd/tap/');
-    assert.equal(page.url(), `${next.url}d/tap/`);
-    assert.deepEqual(errors, []);
+    // 从主屏幕的图标打开的：安卓过去以后重新加一个图标；iPhone 的图标各存各的，要把进度复制过去
+    await back();
+    await page.evaluate(() => (sessionStorage.icon = '安卓'));
+    await back();
+    await bar('重新添加到主屏幕');
+    await page.evaluate(() => (sessionStorage.icon = 'iPhone'));
+    await back();
+    await page.click('.update button:text-is("怎么搬")');
+    await bar('新地址复制好了，带着进度');
+    assert.ok((await page.evaluate(() => window.copied)).startsWith(`${next.url}about/#p=1~~.`));
+    await page.click('.update button');
+    assert.equal(await page.locator('.update').count(), 0);
     await ctx.close();
   });
 

@@ -125,13 +125,15 @@ A push to `main` is checked and published to GitHub Pages automatically. To rele
 
 ### Use your own domain
 
-1. Verify the domain under Pages in your GitHub account settings. It asks you to add a TXT record. Once it's verified, nobody else can use it for their own site. See [GitHub's guide](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/verifying-your-custom-domain-for-github-pages).
+1. Verify the domain under Pages in your GitHub account settings. It asks you to add a TXT record, which has to stay there. Once it's verified, nobody else can use it for their own site. See [GitHub's guide](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/verifying-your-custom-domain-for-github-pages).
 2. Add a DNS record at your domain registrar. For a subdomain such as `www`, add a CNAME that points to `imathwy.github.io`. For a bare domain, add A records that point to GitHub's addresses. See [GitHub's guide](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site).
 3. When the DNS record works, enter the domain in the repository's Pages settings. The old address starts to redirect right away.
 4. In Actions, run Site once by hand. The addresses inside every page have to be made again, and until the run finishes the pages on the new domain are broken.
 5. Turn on Enforce HTTPS in the Pages settings as soon as you can, which may take up to a day, then run Site again. Offline use doesn't work without HTTPS.
 
-The old address then redirects to the new domain. A device that has opened the old address uses the version it saved for offline use, so the page says "This site has moved", and one tap takes the skier there with their progress. Versions up to 1.4.1 don't say this, so such a device has to open a newer version at the old address first. A home screen icon still points to the old address and has to be added again.
+The old address then redirects to the new domain. A device that has opened the old address uses the version it saved for offline use. Once all five steps are done, the page says "This site has moved", and one tap takes the skier there with their progress. Versions up to 1.4.1 don't say this, so such a device has to open a newer version at the old address first. A home screen icon still points to the old address and has to be added again.
+
+If the new domain later points to another server, keep the domain in the repository's Pages settings, or the old address stops redirecting. That server has to send `Access-Control-Allow-Origin: *` with `sw.js`, or older phones won't recognize the new site.
 
 ## Sources and license
 

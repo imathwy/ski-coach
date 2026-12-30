@@ -15,8 +15,6 @@ if (location.search === '?again') {
   const was = nav?.entries()[nav.currentEntry!.index - 1]?.url;
   history.replaceState(null, '', was ?? location.pathname);
 }
-// 从旧域名搬过来的（src/offline.ts），记号用完就去掉
-if (location.search === '?moved') history.replaceState(null, '', location.pathname + location.hash);
 // 有的 App 把链接里的 # 写成 %23，整条就成了不存在的地址。改回来，带着的进度、第几步都还在
 const [page, after] = location.pathname.split(/%23(.*)/);
 if (after) location.replace(`${page}${location.search}#${after}`);

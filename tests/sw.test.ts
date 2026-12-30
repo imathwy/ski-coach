@@ -39,17 +39,21 @@ function worker({ started = false, channel = true, src = ZH } = {}) {
   const clients = { claim: async () => {}, matchAll: async () => [] };
   const self = { clients, addEventListener: (name: string, f: Handler) => (on[name] = f), skipWaiting: vi.fn(), ...(channel ? { BroadcastChannel: Channel } : {}) };
   new Function('self', 'caches', 'fetch', 'location', src)(self, caches, fetch, { origin: ORIGIN });
-  /** 页面要一个文件，或者打开一页（open）：给页面的回答，还有没做完的事 */
-  const ask = (path: string, open = false) => {
+  /** 页面要一个文件：给页面的回答，还有没做完的事 */
+  const ask = (path: string) => {
     let answer!: Promise<Response>;
     const work: Promise<unknown>[] = [];
-    const url = `${ORIGIN}/ski-coach/${path}`;
-    on.fetch({ request: open ? { url, method: 'GET', mode: 'navigate' } : new Request(url), respondWith: (p: Promise<Response>) => (answer = p), waitUntil: (p: Promise<unknown>) => work.push(p) });
+    on.fetch({ request: new Request(`${ORIGIN}/ski-coach/${path}`), respondWith: (p: Promise<Response>) => (answer = p), waitUntil: (p: Promise<unknown>) => work.push(p) });
     return { answer, work };
   };
   const activate = () => new Promise((done) => on.activate({ waitUntil: done }));
   return { ask, self, caches, activate, skip: () => on.message({ data: 'skip' }) };
 }
+
+it('旧手机上的页面认得出新网站：这一行的写法不能改', () => {
+  // src/offline.ts 的 moved 找的就是它。装在手机上的旧版改不了，只能这边不变
+  expect(sw).toContain("\nconst BASE = '__BASE__';\n");
+});
 
 /** 等一小会儿，看这件事完了没有 */
 const settled = (p: Promise<unknown>) => Promise.race([p.then(() => true, () => true), new Promise((done) => setTimeout(done, 50, false))]);
@@ -106,13 +110,6 @@ it('Safari 15.4 以前没有频道：停不了，别的照旧', async () => {
   expect(await settled(ask('posters/cradle.webp').answer)).toBe(false);
   skip();
   expect(self.skipWaiting).toHaveBeenCalled();
-});
-
-it('换了域名：带着 ?moved 来的不拿缓存顶，让它去网上转到新地址', () => {
-  const { ask } = worker();
-  expect(ask('about/', true).answer).toBeDefined();
-  expect(ask('about/?from=singlemessage', true).answer, '聊天软件加的参数不算').toBeDefined();
-  expect(ask('about/?moved', true).answer).toBeUndefined();
 });
 
 it('两种语言各管各的：清缓存只清自己的，也不去接对方的网页', async () => {

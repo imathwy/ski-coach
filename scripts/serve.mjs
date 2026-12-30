@@ -1,6 +1,7 @@
-// 本地静态服务器，行为和 GitHub Pages 一样：子目录、目录首页、补斜杠、404.html
+// 本地静态服务器，行为和 GitHub Pages 一样：子目录、目录首页、补斜杠、404.html、谁都可以来读。tls 给了证书就用 HTTPS
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { createServer as createSecure } from 'node:https';
 import { extname, join, normalize } from 'node:path';
 import { createGzip } from 'node:zlib';
 
@@ -10,13 +11,13 @@ const TYPE = {
   '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml',
 };
 
-export function serve({ dir = 'dist', base = process.env.BASE_PATH ?? '/ski-coach/', port = 0 } = {}) {
-  const server = createServer((req, res) => {
+export function serve({ dir = 'dist', base = process.env.BASE_PATH ?? '/ski-coach/', port = 0, tls } = {}) {
+  const answer = (req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     const send = (file, status = 200) => {
       const type = TYPE[extname(file)] ?? 'application/octet-stream';
       const zip = /text|javascript|json|svg|xml/.test(type) && /gzip/.test(req.headers['accept-encoding'] ?? '');
-      res.writeHead(status, { 'content-type': type, 'cache-control': 'max-age=600', ...(zip ? { 'content-encoding': 'gzip' } : {}) });
+      res.writeHead(status, { 'content-type': type, 'cache-control': 'max-age=600', 'access-control-allow-origin': '*', ...(zip ? { 'content-encoding': 'gzip' } : {}) });
       const body = createReadStream(file);
       (zip ? body.pipe(createGzip()) : body).pipe(res);
     };
@@ -29,8 +30,9 @@ export function serve({ dir = 'dist', base = process.env.BASE_PATH ?? '/ski-coac
       if (existsSync(join(file, 'index.html'))) return send(join(file, 'index.html'));
     }
     return send(join(dir, '404.html'), 404);
-  });
-  return new Promise((done) => server.listen(port, '127.0.0.1', () => done({ url: `http://127.0.0.1:${server.address().port}${base}`, close: () => server.close() })));
+  };
+  const server = tls ? createSecure(tls, answer) : createServer(answer);
+  return new Promise((done) => server.listen(port, '127.0.0.1', () => done({ url: `http${tls ? 's' : ''}://127.0.0.1:${server.address().port}${base}`, close: () => server.close() })));
 }
 
 if (process.argv[1]?.endsWith('serve.mjs')) console.log((await serve({ port: Number(process.env.PORT ?? 4173) })).url);

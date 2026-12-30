@@ -26,9 +26,9 @@ function Switch({ path }: { path: string }) {
       onClick={(e) => {
         const to = twin(location.pathname) + location.hash;
         e.currentTarget.href = to;
-        if (navigator.onLine || !('caches' in window)) return;
+        if (navigator.onLine || !('serviceWorker' in navigator)) return;
         e.preventDefault();
-        void import('./offline').then((m) => m.cross(to));
+        import('./offline').then((m) => m.cross(to)).catch(() => location.assign(to));
       }}
     >
       {t('EN', '中文')}
