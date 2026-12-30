@@ -60,7 +60,7 @@ export interface ClipSpec {
   /** 抬起的板头往另一块板上方交叉多少度 */
   crossL?: Track;
   crossR?: Track;
-  /** 身体跟着哪只脚走，0..1；不填就等于右脚承重。快速换脚时填 0.5，人不跟着晃 */
+  /** 身体跟着哪只脚走，0..1；不填就等于右脚承重，踏步时按换脚的快慢自己算。填 0.5，人不跟着晃 */
   bias?: Track;
   /** 平地上，人留在原处，只有脚在下面左右跑：按脚离开正中多远来倾，不按脚的快慢 */
   still?: boolean;
@@ -124,6 +124,27 @@ function clipForce(c: ClipSpec, dir: (p: number) => number, speed: (p: number) =
 }
 
 type Fn = (p: number) => number;
+
+/**
+ * 换脚的时候，人在两脚之间怎么挪。人站着像一根倒立的摆：脚下的支点一换，身体要过一会儿才跟过去，
+ * 所以早一点就开始往那边走。换得慢，整个人站到那只脚上；踏小碎步，身体几乎留在中间。
+ */
+function sway(foot: Fn, T: number, wrap: boolean): Fn {
+  const keep = Math.exp((-Math.sqrt(G / 0.95) * T) / N);
+  const at = Float64Array.from({ length: N + 1 }, (_, i) => foot(i / N));
+  // 顺着时间抹一遍，再倒着抹一遍，正好是摆的稳定解。循环动作多走两圈，头尾才接得上
+  const laps = wrap ? 3 : 1;
+  for (const back of [false, true]) {
+    let v = at[back ? N : 0];
+    for (let k = 0; k < laps * N; k++) {
+      const i = back ? N - (k % N) : k % N;
+      v = keep * v + (1 - keep) * at[i];
+      if (k >= (laps - 1) * N) at[i] = v;
+    }
+    at[back ? 0 : N] = wrap ? at[back ? N : 0] : v;
+  }
+  return (p) => sample(at, p);
+}
 
 /** 两只脚各自走过的路。在雪上：板头朝哪就往哪滑；抬起来：迈到另一只脚旁边 */
 function walk(c: ClipSpec, dir: Fn, speed: Fn, base: Record<Side, Fn>, stance: number) {
@@ -280,7 +301,7 @@ export function clip(c: ClipSpec): Motion {
   const tailR = track(c.tailR, 0);
   const crossL = track(c.crossL, 0);
   const crossR = track(c.crossR, 0);
-  const bias = c.bias === undefined ? loadR : track(c.bias, 0.5);
+  const bias = c.bias !== undefined ? track(c.bias, 0.5) : c.loadR === undefined && c.steps ? sway(loadR, c.T, c.loop === 'cycle') : loadR;
   const turn = track(c.turn, 0);
   const push = c.push === undefined ? null : track(c.push, 0);
   const arms = c.arms ?? 'ready';
