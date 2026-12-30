@@ -80,22 +80,30 @@ describe('J 弯，第 3 步', () => {
   });
 });
 
-describe('字幕说停，人就真的停', () => {
-  // “别停”“中间不停”不算
-  const stops = (say: string) => /停/.test(say) && !/别[^，]*停|不停/.test(say);
-  const rows = ALL.filter((d) => ['stork', 'transition', 'carve', 'dynamic'].includes(d.stage)).flatMap((d) =>
+/** 每一句字幕，和它管的那一段：[动作，字幕，动画，从，到] */
+const captions = (want: (say: string) => boolean) =>
+  ALL.flatMap((d) =>
     [null, ...d.runs.flatMap((r, i) => (r.demo ? [i] : []))].flatMap((run) => {
       const beats = beatsOf(d, run);
       const m = run === null ? drillMotion(d) : runMotion(d, run);
-      return beats.flatMap(([at, say], i) => (stops(say) ? [[`${d.title}${run === null ? '' : `第 ${run + 1} 步`}`, say, m, at, beats[i + 1]?.[0] ?? 1] as const] : []));
+      return beats.flatMap(([at, say], i) => (want(say) ? [[`${d.title}${run === null ? '' : `第 ${run + 1} 步`}`, say, m, at, beats[i + 1]?.[0] ?? 1] as const] : []));
     }),
   );
-  it.each(rows)('%s：%s', (_, _say, m, from, to) => {
+
+describe('字幕说停，人就真的停', () => {
+  // “别停”“中间不停”不算
+  it.each(captions((say) => /停/.test(say) && !/别[^，]*停|不停/.test(say)))('%s：%s', (_, _say, m, from, to) => {
     const v = span(from, to - 0.001).map((p) => sampleMotion(m, p).speed);
     const still = v.findIndex((x) => x < 0.05);
     expect(still).toBeGreaterThanOrEqual(0);
     for (const x of v.slice(still)) expect(x).toBeLessThan(0.05);
   });
+});
+
+describe('字幕说快说慢，速度就真的变', () => {
+  const change = (m: Motion, from: number, to: number) => sampleMotion(m, to - 0.001).speed - sampleMotion(m, from).speed;
+  it.each(captions((say) => /慢下来|越来越慢/.test(say)))('%s：%s', (_, _say, m, from, to) => expect(change(m, from, to)).toBeLessThan(-0.15));
+  it.each(captions((say) => /让它快|起速/.test(say)))('%s：%s', (_, _say, m, from, to) => expect(change(m, from, to)).toBeGreaterThan(0.15));
 });
 
 describe('板子打开多大', () => {
