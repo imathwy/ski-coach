@@ -100,7 +100,8 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     const now = await ctx.newPage();
     for (const p of [old, now]) await p.goto(`${site.url}s/wedge/`);
     await page.reload();
-    await page.locator('.update button', { hasText: '更新' }).click();
+    // 三个 3D 页面同时开着，机器忙的时候新版本要多装一会儿
+    await page.locator('.update button', { hasText: '更新' }).click({ timeout: 30_000 });
     for (const p of [page, old, now]) await p.waitForSelector('meta[name="release"]', { state: 'attached' });
     await ctx.close();
   });
