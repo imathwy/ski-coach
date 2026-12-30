@@ -353,18 +353,29 @@ a:hover {
   color: var(--pine);
 }
 
-/* 脚本迟迟没到，按钮都点不动：等久了说一声。脚本一跑起来就把它删掉（src/main.tsx） */
+/* 脚本迟迟没到，按钮都点不动：先说一声，再等久一点才劝人重新打开。脚本一跑起来就把它删掉（src/main.tsx） */
 .waiting {
   visibility: hidden;
-  animation: say-so 0s 8s forwards;
+  animation: say-so 0s 4s forwards;
 }
 .waiting a {
   flex: none;
-  padding: 0.75rem;
+  max-width: 0;
+  visibility: hidden;
+  overflow: hidden;
   color: var(--snow);
+  white-space: nowrap;
+  animation: say-more 0s 15s forwards;
 }
 @keyframes say-so {
   to {
+    visibility: visible;
+  }
+}
+@keyframes say-more {
+  to {
+    max-width: 10rem;
+    padding: 0.75rem;
     visibility: visible;
   }
 }

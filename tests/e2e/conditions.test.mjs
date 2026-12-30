@@ -124,7 +124,7 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await page.route('**/index-*.js', (r) => r.abort());
     await page.goto(`${env.site.url}s/wedge/`);
     assert.equal(await page.locator('#waiting').isVisible(), false);
-    await page.addStyleTag({ content: '.waiting { animation-delay: 0.1s !important; }' });
+    await page.addStyleTag({ content: '.waiting, .waiting a { animation-delay: 0.1s !important; }' });
     await page.locator('#waiting', { hasText: '重新打开' }).waitFor();
     await page.unroute('**/index-*.js');
     await page.click('#waiting a');
