@@ -5,7 +5,7 @@ import { ALL, drillById, drillIn, drillsOf, easierThan, nextOf, stageOf } from '
 import type { Drill } from '../content';
 import { EN, t } from '../lang';
 import { link } from '../router';
-import { buzz, hush, keepAwake, openPlayer, play, speak } from '../session/device';
+import { buzz, canSpeak, canStayLit, hush, keepAwake, openPlayer, play, speak } from '../session/device';
 import { Action, Session, comeBack, detour, half, reduce, restore, startSession, stepsOf } from '../session/session';
 import { WHO, Who, canSave, countPassed, logSession, openRun, progress, saveProgress, statusOf, today } from '../store/progress';
 import { Check, Close, Mute, Sound, Warn } from '../ui/icons';
@@ -116,6 +116,12 @@ export function GoPage({ d }: { d: Drill }) {
   const resumed = useSignal(false);
   /** 试听：正在下载，还是没放出来 */
   const trying = useSignal<'' | 'wait' | 'fail'>('');
+  /** 屏幕没法一直亮着 */
+  const dims = useSignal(false);
+  /** 手机不让自己出声，要手指再点一下 */
+  const mute = useSignal(false);
+  /** 点过几次“接着念” */
+  const calls = useSignal(0);
   const title = useRef<HTMLHeadingElement>(null);
   const warm = s.value.warm ? (drillById(s.value.warm) ?? null) : null;
   const steps = useMemo(() => stepsOf(d, warm), [d, warm]);
@@ -130,6 +136,7 @@ export function GoPage({ d }: { d: Drill }) {
     const old = restore(half.get(), d, day);
     s.value = old ?? startSession(d, warmFor(d), day);
     resumed.value = !!old && old.screen !== 'start';
+    dims.value = !canStayLit();
   }, [d]);
 
   const act = (a: Action) => {
@@ -172,11 +179,12 @@ export function GoPage({ d }: { d: Drill }) {
   // 屏幕一直亮着才念得出来。不用念的时候随它熄，锁了屏回来还在这里
   useEffect(() => {
     if (screen !== 'ride' || !voice) return;
-    const release = keepAwake();
+    mute.value = false;
+    const release = keepAwake(() => (dims.value = true));
     let on = true;
     let stop = hush;
     voices().then(
-      (v) => on && (stop = v.coach(who, said, v.turns(part, first))),
+      (v) => on && (stop = v.coach(who, said, v.turns(part, first), () => (mute.value = true))),
       () => on && speak(say),
     );
     return () => {
@@ -184,7 +192,7 @@ export function GoPage({ d }: { d: Drill }) {
       stop();
       release();
     };
-  }, [screen, voice, who, said, part, first]);
+  }, [screen, voice, who, said, part, first, calls.value]);
 
   // 要念的先下载好，山上不一定有信号：先是这次要滑的，再是这一级别的练习
   useEffect(() => {
@@ -300,10 +308,11 @@ export function GoPage({ d }: { d: Drill }) {
           <input type="checkbox" checked={voice} onChange={(e) => (e.currentTarget.checked ? void listen() : quiet())} />
           <span>
             <b>{t('教练在耳边提醒', 'Coach in your ear')}</b>
-            {t(
-              '滑的时候每 20 秒说一句，屏幕会一直亮着。用外放或只戴一边耳机，留一只耳朵听周围。',
-              'A short tip every 20 seconds while you ski. The screen stays on. Use the speaker or just one earbud, so you can still hear what’s around you.',
-            )}
+            {t('滑的时候每 20 秒说一句。', 'A short tip every 20 seconds while you ski. ')}
+            {dims.value
+              ? t('这台手机的屏幕会自己熄，先把自动锁屏调长。一锁屏就不念了。', 'This phone’s screen will turn off by itself, so set auto-lock to a longer time first. When the screen locks, the coach stops. ')
+              : t('屏幕会一直亮着，别锁它，一锁屏就不念了。', 'The screen stays on. Don’t lock it, or the coach stops. ')}
+            {t('会打断别的 App 放的音乐。用外放或只戴一边耳机，留一只耳朵听周围。', 'It interrupts music from other apps. Use the speaker or just one earbud, so you can still hear what’s around you.')}
           </span>
         </label>
         {voice && (
@@ -318,7 +327,8 @@ export function GoPage({ d }: { d: Drill }) {
               {trying.value === 'wait'
                 ? t('正在下载声音。', 'Loading the voice.')
                 : trying.value === 'fail'
-                  ? t('没放出来，多半是没信号，过一会儿再点上面的声音。存好以前，用手机自己的声音念。', 'It didn’t play. You may have no signal. Tap a voice to try again. Until it’s saved, your phone’s own voice reads the tips.')
+                  ? t('没放出来，多半是没信号，过一会儿再点上面的声音。', 'It didn’t play. You may have no signal. Tap a voice to try again. ') +
+                    (canSpeak() ? t('存好以前，用手机自己的声音念。', 'Until it’s saved, your phone’s own voice reads the tips.') : t('存好以前不会念。', 'Until it’s saved, you won’t hear any tips.'))
                   : t('点一下，听听看。声音是电脑合成的。', 'Tap to hear a sample. The voices are computer-generated.')}
             </p>
           </div>
@@ -388,6 +398,12 @@ export function GoPage({ d }: { d: Drill }) {
         <H big>{say}</H>
         <p class="go-dose">{dose}</p>
         {at}
+        {voice && !mute.value && <p class="go-lit">{dims.value ? t('屏幕会自己熄，熄了就不念了', 'Your screen will turn off, and then the coach stops') : t('别锁屏，锁了就不念了', 'Don’t lock the screen, or the coach stops')}</p>}
+        {voice && mute.value && (
+          <button type="button" class="go-text" onClick={() => calls.value++}>
+            {t('点一下，教练接着念', 'Tap to hear the coach again')}
+          </button>
+        )}
       </>
     );
     foot = <HoldButton onDone={() => act({ t: 'stop' })}>{step.kind === 'run' ? t('都滑完了，按住一秒', 'All done? Press and hold') : t('滑完了，按住一秒', 'Done? Press and hold')}</HoldButton>;

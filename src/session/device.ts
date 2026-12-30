@@ -71,8 +71,11 @@ const own = () => {
   return all.sort((a, b) => rank(b) - rank(a))[0];
 };
 
+/** 手机自己会不会念。有些安卓 App 自带的浏览器不会 */
+export const canSpeak = () => typeof speechSynthesis !== 'undefined';
+
 export function speak(text: string) {
-  if (typeof speechSynthesis === 'undefined') return;
+  if (!canSpeak()) return;
   const u = new SpeechSynthesisUtterance(text);
   u.lang = EN ? 'en-US' : 'zh-CN';
   const v = own();
@@ -86,18 +89,21 @@ export function hush() {
   if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
 }
 
-/** 滑行时保持屏幕亮着：一锁屏，语音提醒就停了 */
-export function keepAwake(): () => void {
+/** 浏览器有没有办法让屏幕一直亮着 */
+export const canStayLit = () => 'wakeLock' in navigator;
+
+/** 滑行时保持屏幕亮着：一锁屏，语音提醒就停了。系统不肯，就叫 refused */
+export function keepAwake(refused: () => void): () => void {
   let lock: WakeLockSentinel | null = null;
   let off = false;
   const ask = async () => {
-    if (off || document.visibilityState !== 'visible' || !('wakeLock' in navigator)) return;
+    if (off || document.visibilityState !== 'visible') return;
     try {
       const l = await navigator.wakeLock.request('screen');
       if (off) void l.release();
       else lock = l;
     } catch {
-      /* 电量低时系统会拒绝，不影响使用 */
+      if (!off) refused(); // 太旧的浏览器没有这个功能，电量低时系统也会拒绝
     }
   };
   void ask();
@@ -117,13 +123,19 @@ export const buzz = (ms: number | number[]) => {
   }
 };
 
-/** 聊天软件自带的浏览器：存的东西和手机浏览器、主屏幕都不通 */
-export const inChatApp = () => /MicroMessenger|\bQQ\//i.test(navigator.userAgent);
-
 /** 只有 iOS 有 navigator.standalone：true 是从主屏幕打开，false 是在浏览器里 */
 export const inIosBrowser = () => (navigator as { standalone?: boolean }).standalone === false;
 
+/**
+ * 微信、小红书、Instagram 这些 App 自带的浏览器：存的东西和手机浏览器、主屏幕都不通，没信号多半也打不开。
+ * 微信、QQ 和安卓的写在浏览器的名字里；iPhone 上别的 App 没写，但是它们都装不了离线脚本
+ */
+export const inApp = () => /MicroMessenger|\bQQ\/|; wv\)/i.test(navigator.userAgent) || (inIosBrowser() && !('serviceWorker' in navigator));
+
+/** 是从主屏幕上的图标打开的 */
+export const fromIcon = () => matchMedia('(display-mode: standalone)').matches;
+
 /** 从主屏幕打开时，请系统不要清理进度（其他情况不申请，免得 Firefox 弹窗） */
 export function keepData() {
-  if (matchMedia('(display-mode: standalone)').matches) void navigator.storage?.persist?.().catch(() => {});
+  if (fromIcon()) void navigator.storage?.persist?.().catch(() => {});
 }

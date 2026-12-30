@@ -107,6 +107,14 @@ describe('英文版', { concurrency: 4 }, () => {
   it('两种语言各自离线：中文版的离线脚本不会拿中文页面顶掉英文的，断网以后两边都能开', async () => {
     const { page, ctx } = await open('');
     await installed(page);
+    // 英文版还没打开过：没信号时说一声，人还留在这一页
+    await ctx.setOffline(true);
+    await page.click('.top .lang');
+    await page.locator('.update-lang', { hasText: '英文版要联网打开过一次' }).waitFor();
+    await page.click('.update-lang button');
+    assert.equal(await page.locator('.update').count(), 0);
+    assert.equal(await page.locator('html').getAttribute('lang'), 'zh-CN');
+    await ctx.setOffline(false);
     await page.click('.top .lang');
     await page.waitForFunction(() => document.documentElement.lang === 'en');
     const both = () => page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).filter((r) => r.active?.state === 'activated').length === 2);
@@ -118,7 +126,9 @@ describe('英文版', { concurrency: 4 }, () => {
     await page.goto(`${env.site.url}en/d/gs-carve/`);
     await ready(page);
     assert.equal(await text(page, 'h1'), 'Long carved turns');
-    await page.goto(`${env.site.url}d/gs-carve/`);
+    // 两边都存过了，没信号也换得过去
+    await page.click('.top .lang');
+    await page.waitForFunction(() => document.documentElement.lang === 'zh-CN');
     await ready(page);
     assert.equal(await text(page, 'h1'), '大弯刻滑');
     assert.deepEqual((await page.evaluate(() => caches.keys())).map((k) => k.replace(/-.*/, '')).sort(), ['turns', 'yitang']);

@@ -14,7 +14,7 @@ import { NoSave } from './ui/NoSave';
 
 declare const __VERSION__: string;
 
-/** 换成另一种语言，还是这一页。# 后面的在点的时候才带上：预渲染时不知道它是什么 */
+/** 换成另一种语言，还是这一页。# 后面的在点的时候才带上：预渲染时不知道它是什么。没信号时先看另一种存过没有 */
 function Switch({ path }: { path: string }) {
   return (
     <a
@@ -23,7 +23,13 @@ function Switch({ path }: { path: string }) {
       hreflang={t('en', 'zh-Hans')}
       lang={t('en', 'zh-Hans')}
       aria-label={t('EN, switch to English', '切换到中文')}
-      onClick={(e) => (e.currentTarget.href = twin(location.pathname) + location.hash)}
+      onClick={(e) => {
+        const to = twin(location.pathname) + location.hash;
+        e.currentTarget.href = to;
+        if (navigator.onLine || !('caches' in window)) return;
+        e.preventDefault();
+        void import('./offline').then((m) => m.cross(to));
+      }}
     >
       {t('EN', '中文')}
     </a>

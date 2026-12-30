@@ -123,9 +123,11 @@ npm run proof               # 打印全部文字，通读校对用；后面可�
 
 ### 换成自己的域名
 
-1. 在域名商那里加解析。`www` 这样的子域名，用 CNAME 指向 `imathwy.github.io`；不带前缀的域名，用 A 记录指向 GitHub 的地址，见 [GitHub 的说明](https://docs.github.com/zh/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site)。
-2. 在仓库的 Pages 设置里填上域名。
-3. 到 Actions 里手动运行一次 Site。每一页里的地址都要重新生成，跑完以前，新域名上的页面是坏的。
+1. 在 GitHub 账号设置的 Pages 里验证域名，照提示加一条 TXT 记录。验证过，别人就没法拿它去开自己的网站。见 [GitHub 的说明](https://docs.github.com/zh/pages/configuring-a-custom-domain-for-your-github-pages-site/verifying-your-custom-domain-for-github-pages)。
+2. 在域名商那里加解析。`www` 这样的子域名，用 CNAME 指向 `imathwy.github.io`；不带前缀的域名，用 A 记录指向 GitHub 的地址，见 [GitHub 的说明](https://docs.github.com/zh/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site)。
+3. 解析生效以后，在仓库的 Pages 设置里填上域名。旧地址马上就会转过去。
+4. 到 Actions 里手动运行一次 Site。每一页里的地址都要重新生成，跑完以前，新域名上的页面是坏的。
+5. Pages 设置里的 Enforce HTTPS 能勾了就勾上，最久要等一天，然后再运行一次 Site。没有 HTTPS，离线用不了。
 
 旧地址会自动转到新域名。打开过旧地址的设备用的是离线存着的旧版，网页会说“网站换地址了”，点一下就带着练习进度过去。1.4.1 和更早的版本不会说，要先在旧地址打开一次新版本。手机主屏幕上的图标还指着旧地址，要重新添加一次。
 

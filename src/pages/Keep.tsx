@@ -1,9 +1,8 @@
 import { useSignal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { t } from '../lang';
-import { SITE } from '../meta';
 import { link } from '../router';
-import { inChatApp } from '../session/device';
+import { inApp } from '../session/device';
 import { half } from '../session/session';
 import { backupUrl, merge, unpack } from '../store/backup';
 import { STAGES } from '../content';
@@ -59,7 +58,8 @@ export function Keep() {
     }
   };
   const leave = (to: Mode) => {
-    if (location.hash.startsWith('#p=')) history.replaceState(history.state, '', `${location.pathname}#data`);
+    // 在别的 App 里并进来的，链接留着：再选“在浏览器打开”，进度还能跟过去
+    if (location.hash.startsWith('#p=') && !(to === 'done' && inApp())) history.replaceState(history.state, '', `${location.pathname}#data`);
     mode.value = to;
   };
   const take = (p: Progress) => {
@@ -113,11 +113,11 @@ export function Keep() {
               <p>{t(`链接里有一份进度：${count(incoming.value.from)}。`, `This link holds saved progress: ${count(incoming.value.from)}.`)}</p>
             )}
             {incoming.value.whole === null && <p>{t('这条是旧版本复制的，少了一截也看不出来，先对一下数目。', 'It was copied from an older version, so we can’t tell if part of it is missing. Check the numbers first.')}</p>}
-            {inChatApp() && (
+            {inApp() && (
               <p>
                 {t(
-                  '现在是在聊天软件里打开的，并进来也只存在它自己的浏览器里。先点右上角的菜单，选“在浏览器打开”，再并进来。',
-                  'You opened this inside a chat app, and progress merged here stays in that app’s own browser. Open the menu at the top right and choose “Open in browser” before you merge.',
+                  '现在是在 App 里打开的，并进来也只留在这个 App 里。先点右上角的菜单，选“在浏览器打开”，再并进来。',
+                  'You opened this inside an app, and progress merged here stays in that app. Open the menu and choose “Open in browser” before you merge.',
                 )}
               </p>
             )}
@@ -206,8 +206,15 @@ export function Keep() {
         <li>
           <b>{t('iPhone、iPad', 'iPhone, iPad')}</b>
           {t(
-            `用 Safari 打开，点分享按钮，选“添加到主屏幕”。一周没打开过的网站，Safari 会清掉它存的数据，从主屏幕打开就不受影响。两边的数据是分开的：已经在 Safari 里练过，就先复制进度，再到主屏幕的“${SITE}”里粘贴。`,
-            `Open this page in Safari, tap the Share button and choose “Add to Home Screen.” Safari clears the saved data of sites you haven’t opened for a week, but not if you open them from the home screen. The two keep separate data. If you’ve already practiced in Safari, copy your progress first, then paste it in “${SITE}” on your home screen.`,
+            '用 Safari 打开，点“共享”按钮，选“添加到主屏幕”。没看到这个按钮，就先点网址旁边的菜单按钮。加好以后，趁有网从图标打开一次，等十来秒，以后没信号也能开。',
+            'Open this page in Safari, tap the Share button and choose “Add to Home Screen.” If you don’t see that button, tap the menu button next to the address first. Then open the new icon once while you’re online and give it about ten seconds. After that, it opens with no signal.',
+          )}
+        </li>
+        <li>
+          <b>{t('在 Safari 里练过的', 'If you’ve practiced in Safari')}</b>
+          {t(
+            '从图标打开的和 Safari 里的，各存各的。先在 Safari 里复制进度，再从图标打开，粘贴进去，教练的声音也要重新打开。以后都从图标进：一周没打开过的网站，Safari 会清掉它存的数据，从图标打开的不受影响。',
+            'What you open from the icon and what you open in Safari keep separate data. Copy your progress in Safari, then open the icon, paste it there and turn the coach’s voice back on. From then on, use the icon. Safari clears the saved data of sites you haven’t opened for a week, but not if you open them from the icon.',
           )}
         </li>
         <li>

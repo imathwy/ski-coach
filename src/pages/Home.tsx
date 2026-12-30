@@ -8,7 +8,7 @@ import type { Stage } from '../engine/stage';
 import { t } from '../lang';
 import { SLOGAN } from '../meta';
 import { ROOT, link } from '../router';
-import { inIosBrowser } from '../session/device';
+import { inApp, inIosBrowser } from '../session/device';
 import { unfinished } from '../session/session';
 import { countPassed, lastOpen, nextDrill, openRun, passedStage, progress, saveProgress, statusOf, today } from '../store/progress';
 import { DrillRow, Peek } from '../ui/DrillRow';
@@ -240,12 +240,12 @@ function Hero() {
 
 const TIP = 'yitang.tip';
 
-/** iPhone 用户第一次来：放到主屏幕，进度才不会被 Safari 清掉 */
+/** 第一次来：在别的 App 里点开的，换到手机浏览器；iPhone 上，放到主屏幕，进度才不会被 Safari 清掉 */
 function InstallTip() {
-  const on = useSignal(false);
+  const on = useSignal<'' | 'app' | 'icon'>('');
   useEffect(() => {
     try {
-      on.value = inIosBrowser() && !localStorage.getItem(TIP);
+      if (!localStorage.getItem(TIP)) on.value = inApp() ? 'app' : inIosBrowser() ? 'icon' : '';
     } catch {
       /* 读不了本地存储，就不提示 */
     }
@@ -253,15 +253,24 @@ function InstallTip() {
   if (!on.value) return null;
   return (
     <p class="tip">
-      <span>
-        {t('添加到主屏幕，没信号也能开，进度也不会被 Safari 清掉。', 'Add this site to your home screen. It opens with no signal, and Safari won’t wipe your progress. ')}
-        <a href={`${link.about()}#install`}>{t('怎么加', 'How to add it')}</a>
-      </span>
+      {on.value === 'app' ? (
+        <span>
+          {t(
+            '现在是在 App 里打开的，没信号多半打不开，进度也只留在这个 App 里。点右上角的菜单，选“在浏览器打开”。',
+            'You opened this inside an app. It may not open without a signal, and your progress stays in this app. Open the menu and choose “Open in browser.”',
+          )}
+        </span>
+      ) : (
+        <span>
+          {t('添加到主屏幕，没信号也能开，进度也不会被 Safari 清掉。', 'Add this site to your home screen. It opens with no signal, and Safari won’t wipe your progress. ')}
+          <a href={`${link.about()}#install`}>{t('怎么加', 'How to add it')}</a>
+        </span>
+      )}
       <button
         type="button"
         aria-label={t('不再提示', 'Don’t show this again')}
         onClick={() => {
-          on.value = false;
+          on.value = '';
           localStorage.setItem(TIP, '1');
         }}
       >

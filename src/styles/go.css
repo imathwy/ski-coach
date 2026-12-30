@@ -329,8 +329,12 @@ html[data-tone='pocket'] {
   user-select: none;
   -webkit-touch-callout: none;
 }
-.go-ride .go-at {
+.go-ride .go-at,
+.go-lit {
   color: #a9bfb8;
+}
+.go-lit {
+  margin-top: 0.75rem;
 }
 .go-ride :focus-visible {
   outline-color: var(--yellow);

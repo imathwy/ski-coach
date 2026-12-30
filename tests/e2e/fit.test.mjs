@@ -90,6 +90,9 @@ describe('矮屏', { concurrency: JOBS.length }, () => {
   for (const [width, height, list] of JOBS) {
     it(`${width}×${height}：上雪时要紧的话一眼看全，${list.length} 个练习`, async () => {
       const { page, ctx } = await open('about/', { viewport: { width, height } });
+      // 开着语音，在滑的那一屏多一行字。这里不听声音，不用真的下载
+      await ctx.route(/\/voice\/.+\.mp3/, (r) => r.abort());
+      await page.evaluate(() => localStorage.setItem('yitang.progress', '{"v":1,"drills":{},"voice":true}'));
       const on = (screen) => page.waitForSelector(`.go-${screen}`);
       // 这里只看排版，直接触发点击，不等按钮停稳；真手指怎么点由 flows 测
       const tap = (sel, hasText) => page.locator(sel, { hasText }).first().dispatchEvent('click');

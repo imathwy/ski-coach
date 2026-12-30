@@ -456,6 +456,37 @@ describe('功能', { concurrency: 4 }, () => {
     await ctx.close();
   });
 
+  it('上雪：滑到一半页面重新打开，手机不让自己出声，点一下接着念；屏幕不肯一直亮着就说清楚', async () => {
+    const { page, ctx } = await open('about/');
+    await page.evaluate(() => localStorage.setItem('yitang.progress', '{"v":1,"drills":{},"voice":true}'));
+    await hear(ctx);
+    await ctx.addInitScript(() => {
+      // 手指点过才准出声。系统不肯让屏幕一直亮着
+      let tapped = false;
+      window.addEventListener('click', () => (tapped = true), true);
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () {
+        return tapped ? play.call(this) : Promise.reject(new DOMException('', 'NotAllowedError'));
+      };
+      Object.defineProperty(Navigator.prototype, 'wakeLock', { configurable: true, get: () => ({ request: () => (localStorage.dim ? Promise.reject(new DOMException('', 'NotAllowedError')) : Promise.resolve({ release: async () => {} })) }) });
+    });
+    await page.goto(env.site.url + 'go/tap/');
+    assert.match(await text(page, '.switch'), /屏幕会一直亮着，别锁它[^]*会打断别的 App 放的音乐/);
+    await page.click('.go-main');
+    await page.click('.go-main');
+    await page.waitForFunction(() => window.heard.length === 1);
+    assert.equal(await text(page, '.go-lit'), '别锁屏，锁了就不念了');
+
+    await page.evaluate(() => (localStorage.dim = '1'));
+    await page.reload();
+    await page.click('.go-ride .go-text');
+    await page.waitForFunction(() => window.heard.length === 1);
+    assert.equal(await page.evaluate(() => window.heard[0]), 'f/tap 2');
+    assert.equal(await page.locator('.go-text').count(), 0);
+    assert.equal(await text(page, '.go-lit'), '屏幕会自己熄，熄了就不念了');
+    await ctx.close();
+  });
+
   it('浏览器不让存进度：上雪滑完，结束那一屏就说清楚', async () => {
     const { page, ctx } = await open('about/');
     await page.addInitScript(() => (Storage.prototype.setItem = () => { throw new DOMException('满了', 'QuotaExceededError'); }));
@@ -874,7 +905,17 @@ describe('功能', { concurrency: 4 }, () => {
     // 在微信里打开：提醒换到手机浏览器再并
     const chat = await open(url.slice(url.indexOf('about/')), { userAgent: 'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 MicroMessenger/8.0.50' });
     await chat.page.locator('.keep', { hasText: '在浏览器打开' }).waitFor();
+    // 先并了也不要紧：链接还在，再换到手机浏览器，进度照样跟过去
+    await chat.page.click('button:text-is("并进来")');
+    await chat.page.locator('.keep', { hasText: '并好了' }).waitFor();
+    assert.ok(chat.page.url().includes('#p='));
     await chat.ctx.close();
+
+    // 有的 App 把 # 写成 %23
+    const odd = await open(url.slice(url.indexOf('about/')).replace('#', '%23'));
+    await odd.page.locator('.keep', { hasText: '练过 1 个，过关 1 个' }).waitFor();
+    assert.ok(odd.page.url().includes('about/#p='));
+    await odd.ctx.close();
 
     // 主屏幕里的那一个：粘贴
     const home = await open('about/');
@@ -900,12 +941,20 @@ describe('功能', { concurrency: 4 }, () => {
     await ctx.close();
   });
 
-  it('iPhone：首页提示放到主屏幕，关掉以后不再出现', async () => {
+  it('iPhone：首页提示放到主屏幕，在别的 App 里点开的就叫人换到浏览器，关掉以后不再出现', async () => {
     const { page, ctx } = await open('');
     await page.waitForSelector('.next-act');
     assert.equal(await page.locator('.tip').count(), 0, '不是 iPhone 就不提示');
-    await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'standalone', { get: () => false }));
+    await ctx.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, 'standalone', { get: () => false });
+      if (localStorage.app) delete Navigator.prototype.serviceWorker;
+    });
+    await page.evaluate(() => (localStorage.app = '1'));
     await page.reload();
+    assert.match(await text(page, '.tip'), /现在是在 App 里打开的[^]*在浏览器打开/);
+    await page.evaluate(() => delete localStorage.app);
+    await page.reload();
+    assert.match(await text(page, '.tip'), /添加到主屏幕/);
     await page.click('.tip button');
     await page.reload();
     await page.waitForSelector('.next-act');

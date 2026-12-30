@@ -117,6 +117,7 @@ describe.skipIf(EN)('滑的时候轮着念', () => {
     vi.unstubAllGlobals();
   });
   const played = () => device.play.mock.calls.map(([u]) => u);
+  const mute = vi.fn();
 
   it('热身念整个动作的两句，练某一步念那一步的三句，要紧的先念', () => {
     expect(voice.turns(null)).toEqual([0, 1]);
@@ -126,7 +127,7 @@ describe.skipIf(EN)('滑的时候轮着念', () => {
   });
 
   it('一出发就念，以后每 20 秒换一句，停下就不念了', async () => {
-    const stop = voice.coach('f', 'cradle', voice.turns(1));
+    const stop = voice.coach('f', 'cradle', voice.turns(1), mute);
     await vi.advanceTimersByTimeAsync(10);
     expect(played()).toEqual(['blob:5']);
     await vi.advanceTimersByTimeAsync(60_000);
@@ -143,7 +144,7 @@ describe.skipIf(EN)('滑的时候轮着念', () => {
   it('没下完整、没信号：先用手机自己的声音念同一句，下到了再换回来', async () => {
     load.mockResolvedValueOnce({ ok: true, blob: async () => blob(size - 1) });
     load.mockRejectedValueOnce(new Error('没信号'));
-    voice.coach('f', 'cradle', voice.turns(1));
+    voice.coach('f', 'cradle', voice.turns(1), mute);
     await vi.advanceTimersByTimeAsync(10);
     await vi.advanceTimersByTimeAsync(20_000);
     expect(device.speak.mock.calls.flat()).toEqual(linesOf('cradle').slice(5, 7));
@@ -154,7 +155,7 @@ describe.skipIf(EN)('滑的时候轮着念', () => {
 
   it('网慢：等 4 秒，还没到就先用手机自己的声音', async () => {
     load.mockImplementation(() => new Promise(() => {}));
-    const stop = voice.coach('m', 'cradle', voice.turns(null));
+    const stop = voice.coach('m', 'cradle', voice.turns(null), mute);
     await vi.advanceTimersByTimeAsync(3900);
     expect(device.speak).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(200);
@@ -168,11 +169,21 @@ describe.skipIf(EN)('滑的时候轮着念', () => {
 
   it('放不出来才换手机的声音；被下一句打断不算', async () => {
     device.play.mockRejectedValueOnce(Object.assign(new Error(), { name: 'AbortError' })).mockRejectedValueOnce(Object.assign(new Error(), { name: 'NotSupportedError' }));
-    voice.coach('f', 'cradle', voice.turns(null));
+    voice.coach('f', 'cradle', voice.turns(null), mute);
     await vi.advanceTimersByTimeAsync(10);
     expect(device.speak).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(20_000);
     expect(device.speak.mock.calls.flat()).toEqual(linesOf('cradle').slice(1, 2));
+  });
+
+  it('手机不让自己出声：告诉页面，不去换手机的声音，它也一样出不来', async () => {
+    device.play.mockRejectedValueOnce(Object.assign(new Error(), { name: 'NotAllowedError' }));
+    mute.mockReset();
+    const stop = voice.coach('f', 'cradle', voice.turns(null), mute);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(mute).toHaveBeenCalledTimes(1);
+    expect(device.speak).not.toHaveBeenCalled();
+    stop();
   });
 
   it('趁有信号先存：一个接一个，缺一个不耽误后面的', async () => {

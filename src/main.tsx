@@ -17,8 +17,11 @@ if (location.search === '?again') {
 }
 // 从旧域名搬过来的（src/offline.ts），记号用完就去掉
 if (location.search === '?moved') history.replaceState(null, '', location.pathname + location.hash);
+// 有的 App 把链接里的 # 写成 %23，整条就成了不存在的地址。改回来，带着的进度、第几步都还在
+const [page, after] = location.pathname.split(/%23(.*)/);
+if (after) location.replace(`${page}${location.search}#${after}`);
 // GitHub Pages 只认最外层的 404.html，英文版里打错的地址也会到这里。送去英文的那一页
-if (!EN && location.pathname.startsWith(`${ROOT}en/`)) location.replace(`${ROOT}en/404.html`);
+else if (!EN && location.pathname.startsWith(`${ROOT}en/`)) location.replace(`${ROOT}en/404.html`);
 const root = document.getElementById('app')!;
 startRouter();
 if (root.firstElementChild) {

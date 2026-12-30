@@ -1,5 +1,6 @@
-import { t } from './lang';
+import { EN, t } from './lang';
 import { BASE, ROOT, route } from './router';
+import { fromIcon } from './session/device';
 import { backupUrl } from './store/backup';
 import { progress } from './store/progress';
 
@@ -48,7 +49,19 @@ async function lookAround() {
   if (!navigator.onLine || !(await moved())) return;
   // 旧版本里没有这一页，多半是搬家以后才加的：不用问，直接过去
   if (route.peek().name === 'missing') return move();
-  say('update-moved', t('网站换地址了', 'This site has moved'), t('过去', 'Go there'), t('正在过去', 'On the way'), () => void move());
+  const icon = fromIcon() ? t('。过去以后重新添加到主屏幕，旧图标没信号就打不开了', '. Once you’re there, add it to your home screen again. The old icon won’t open without a signal') : '';
+  say('update-moved', t('网站换地址了', 'This site has moved') + icon, t('过去', 'Go there'), t('正在过去', 'On the way'), () => void move());
+}
+
+/** 没信号时换语言：另一种打开过、存下来了，才换得过去。没存过的说一声，不然只剩浏览器的报错页 */
+export async function cross(href: string) {
+  const kept = await caches.keys().catch(() => [] as string[]);
+  // 两种语言的缓存怎么取名，见 scripts/build.mjs
+  if (kept.some((k) => k.startsWith(EN ? 'yitang-' : 'turns-') && !k.endsWith('-voice'))) location.href = href;
+  else {
+    const words = t('没信号，换不过去。英文版要联网打开过一次', 'No signal. Open the Chinese version once while you’re online first');
+    say('update-lang', words, t('知道了', 'Got it'), '', () => document.querySelector('.update-lang')?.remove());
+  }
 }
 
 /** 装好离线缓存。发现新版本时，在页面底部问一句要不要换 */

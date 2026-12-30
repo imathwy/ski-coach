@@ -146,6 +146,10 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
   it('换了域名：用过旧地址的手机会说一声，点一下带着进度过去，以后打开旧地址直接转走', async (t) => {
     const [old, next] = [await serve(), await serve()];
     const { page, ctx, errors } = await open(old.url + 'about/');
+    await ctx.addInitScript(() => {
+      const ask = window.matchMedia;
+      window.matchMedia = (q) => (q.includes('standalone') && sessionStorage.icon ? { matches: true } : ask.call(window, q));
+    });
     await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 15_000 });
     await page.evaluate(() => localStorage.setItem('yitang.progress', '{"v":1,"drills":{"tap":{"last":"2026-12-30","times":2,"runs":["y","y",null]}}}'));
     // 没搬家的时候不出声
@@ -168,6 +172,10 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await page.goto(old.url + 'about/');
     await page.locator('.update', { hasText: '网站换地址了' }).waitFor();
     assert.ok(page.url().startsWith(old.url), '点之前还在旧地址');
+    // 从主屏幕的图标打开的，还要说一声图标得重新加
+    await page.evaluate(() => sessionStorage.setItem('icon', '1'));
+    await page.reload();
+    await page.locator('.update', { hasText: '重新添加到主屏幕' }).waitFor();
     await page.click('.update button');
     await page.waitForURL((u) => u.href.startsWith(`${next.url}about/#p=`));
     assert.match(await text(page, '.keep'), /链接里有一份进度：练过 1 个/);

@@ -41,8 +41,8 @@ export async function stock(who: Who, ids: string[]) {
  */
 export const turns = (step: number | null, first = 0) => (step === null ? [0, 1] : [0, 1, 2].map((i) => 2 + step * 3 + ((first + i) % 3)));
 
-/** 开始念：马上念第一句，以后每 20 秒换一句。返回“停下”的办法 */
-export function coach(who: Who, id: string, order: number[]): () => void {
+/** 开始念：马上念第一句，以后每 20 秒换一句。手机不让自己出声，就叫 mute。返回“停下”的办法 */
+export function coach(who: Who, id: string, order: number[], mute: () => void): () => void {
   let on = true;
   let i = 0;
   const next = async () => {
@@ -54,8 +54,12 @@ export function coach(who: Who, id: string, order: number[]): () => void {
       if (!url) throw new Error('not loaded');
       await play(url);
     } catch (e) {
+      const why = (e as Error).name;
       // 念到一半被停掉、被下一句换掉，不算放不出来
-      if (on && (e as Error).name !== 'AbortError') speak(linesOf(id)[n]);
+      if (!on || why === 'AbortError') return;
+      // 页面重新打开过，要手指再点一下才准出声。手机自己的声音也一样，换它没用
+      if (why === 'NotAllowedError') mute();
+      else speak(linesOf(id)[n]);
     }
   };
   void next();
