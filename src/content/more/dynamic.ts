@@ -431,7 +431,7 @@ export const MORE_DYNAMIC: Drill[] = [
     beats: [[0, '低低过去，换刃'], [0.09, '腿往外伸，撑住'], [0.3, '松开，收腿']],
     cues: [
       { say: '换刃要早', feel: '板子还横着，脚踝已经倾到新的那一边了。', view: 'front', part: 'shins', overlays: ['edge'] },
-      { say: '上身挂在中间', feel: '两条腿在下面左右甩，头走的是一条直线。', view: 'back', part: 'chest' },
+      { say: '上身挂在中间', feel: '两条腿在下面左右甩，上身只管往山下走。', view: 'back', part: 'chest' },
     ],
     mistakes: [
       {

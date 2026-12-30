@@ -130,6 +130,27 @@ describe('字幕说弯腿吃力，人正好最低', () => {
   });
 });
 
+describe('错只出在文字说的那几个弯', () => {
+  const most = (m: Motion, a: number, b: number, f: (c: ReturnType<typeof sampleMotion>) => number) => Math.max(...span(a, b, 80).map((p) => Math.abs(f(sampleMotion(m, p))) / DEG));
+  const skid = (m: Motion, a: number, b: number) => most(m, a, b, (c) => (c.yawL + c.yawR) / 2 - c.dir);
+  const twist = (m: Motion, a: number, b: number) => most(m, a, b, (c) => c.torsoYaw);
+  it('沙漏弯：大弯还是圆的，收小以后才甩板尾', () => {
+    const m = mistakeMotion(drillById('hourglass')!, 0);
+    expect(skid(m, 0, 0.3)).toBeLessThan(18);
+    expect(skid(m, 0.6, 0.7)).toBeGreaterThan(38);
+  });
+  it('换道弯：前一条道里好好的，换过去才甩板尾', () => {
+    const m = mistakeMotion(drillById('lane-change')!, 1);
+    expect(skid(m, 0.12, 0.4)).toBeLessThan(24);
+    expect(skid(m, 0.62, 0.9)).toBeGreaterThan(38);
+  });
+  it('换道弯：斜着换道的时候，肩膀先转过去；小弯里胸口还朝着山下', () => {
+    const m = mistakeMotion(drillById('lane-change')!, 0);
+    for (const a of [0, 0.5]) expect(twist(m, a + 0.02, a + 0.08)).toBeGreaterThan(40);
+    for (const a of [0.25, 0.75]) expect(twist(m, a, a + 0.1)).toBeLessThan(12);
+  });
+});
+
 describe('板子打开多大', () => {
   it('葫芦步最宽跟肩差不多', () => {
     for (const m of [full('swizzle'), step('swizzle', 1)]) {

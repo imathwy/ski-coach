@@ -20,6 +20,10 @@ const HOCKEY_QUICK: ClipSpec = {
 };
 /** 沙漏弯的前半截：从停着开始，收到最小的弯，横过来停住 */
 const SHRINKING: Leg[] = [{ ...HOURGLASS[0], ...REST }, ...HOURGLASS.slice(1, 5), { T: 3, v: 3.6, A: 42, skid: 24, sep: 0.95 }];
+/** 错误动作：这个弯靠甩板尾刹车 */
+const SWISH: Leg = { skid: 44, skidLag: 0.05 };
+/** 错误动作：换到这个弯以前，肩膀先转过去 */
+const LURCH: Leg = { sep: 0, twist: 14 };
 /** 倒过来放大 */
 const GROWING: Leg[] = [{ ...HOURGLASS[5], ...REST, T: 3.6 }, ...HOURGLASS.slice(0, 5).reverse()];
 
@@ -71,7 +75,7 @@ export const MORE_TRANSITION: Drill[] = [
         clip: {
           yaw: [[0, 0], [0.12, 8], [0.34, 116], [0.46, 146], [0.62, 146], [0.86, 10], [1, 0]],
           torso: [[0, 0], [0.12, 6], [0.33, 108], [0.46, 142], [0.62, 142], [0.85, 12], [1, 0]],
-          head: [[0, 0], [0.13, 6], [0.35, 112], [0.47, 146], [0.62, 146], [0.86, 10], [1, 0]], pitch: 0.42,
+          head: [[0, 0], [0.13, 6], [0.35, 112], [0.47, 146], [0.62, 146], [0.86, 10], [1, 0]], nod: [[0, 0], [0.12, 36], [0.8, 36], [0.95, 0]], pitch: 0.36,
         },
       },
     ],
@@ -266,7 +270,7 @@ export const MORE_TRANSITION: Drill[] = [
         why: '用上身去带，板子才跟着走。',
         fix: '胸口还是朝山下，只是晚一点换刃，先斜着滑到旁边那条道。',
         view: 'top', part: 'chest',
-        turn: { sep: 0, twist: 14 },
+        legs: [LURCH, {}, {}, LURCH, {}, {}],
       },
       {
         name: '换过去就刹车',
@@ -274,7 +278,7 @@ export const MORE_TRANSITION: Drill[] = [
         why: '斜着滑的时候加了速，人又没有准备好。',
         fix: '斜着滑时就把腿弯好，第一个弯照样滑圆。',
         view: 'top', part: 'feet',
-        turn: { skid: 44, skidLag: 0.05 },
+        legs: [{}, {}, {}, SWISH, SWISH, SWISH],
       },
     ],
     runs: [
@@ -333,7 +337,7 @@ export const MORE_TRANSITION: Drill[] = [
         why: '来不及转，就一步把板子横过来。',
         fix: '小弯也先让板头朝山下，再横过来。',
         view: 'top', part: 'feet',
-        turn: { skid: 44, skidLag: 0.05 },
+        legs: [{}, {}, {}, SWISH, SWISH, SWISH, SWISH, SWISH, {}, {}],
       },
       {
         name: '上身跟着转',
@@ -341,7 +345,8 @@ export const MORE_TRANSITION: Drill[] = [
         why: '大弯里上身跟着转也来得及，小弯就来不及了。',
         fix: '从第三个弯起，胸口就留在山下。',
         view: 'front', part: 'chest',
-        turn: { sep: 0, twist: 12 },
+        turn: { sep: 0 },
+        legs: HOURGLASS.map((leg) => ({ twist: leg.T! < 5 ? 18 : 2 })),
       },
     ],
     runs: [
