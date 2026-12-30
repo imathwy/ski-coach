@@ -63,10 +63,11 @@ function climb(p: Progress, to: StageId): Progress {
   return no(to) > no(p.stage) ? { ...p, stage: to } : p;
 }
 
-/** 上次最后练的那个，要是还没过关。drills 按最近练的排，最后一个最新 */
+/** 上次最后练的那个，要是还没过关。同一天练的，排在后面的更新；1.2.0 存下的顺序是第一次练的先后，所以先比日期 */
 export function lastOpen(p: Progress): Drill | null {
-  const known = Object.keys(p.drills).filter(drillById);
-  const id = known[known.length - 1];
+  const id = Object.keys(p.drills)
+    .filter(drillById)
+    .reduce((a, b) => (a && p.drills[a].last > p.drills[b].last ? a : b), '');
   return id && !p.drills[id].passed ? drillById(id)! : null;
 }
 

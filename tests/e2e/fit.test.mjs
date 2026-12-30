@@ -26,6 +26,18 @@ async function fits(page, seen, where) {
 const PARTS = !only && availableParallelism() >= 16 ? 3 : 1;
 const JOBS = SIZES.flatMap((size) => Array.from({ length: PARTS }, (_, i) => [...size, ids.filter((_, j) => j % PARTS === i)]));
 describe('矮屏', { concurrency: JOBS.length }, () => {
+  it('首页：小屏、横屏，第一屏就看得到“上雪练”，两个按钮并排', async () => {
+    const { page, ctx } = await open('');
+    for (const [width, height] of [...SIZES, [360, 560], [360, 640], [412, 732], [740, 360], [1024, 600]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(100);
+      const r = await page.evaluate(() => ({ act: document.querySelector('.next-act').getBoundingClientRect(), snow: document.querySelector('.next-act .btn-snow').getBoundingClientRect(), view: document.querySelector('.hero-view').getBoundingClientRect(), wide: document.documentElement.scrollWidth }));
+      assert.ok(r.act.bottom <= height, `${width}×${height}：低了 ${Math.round(r.act.bottom - height)}px`);
+      assert.ok(r.snow.top - r.act.top < 2, `${width}×${height}：按钮折成了两行`);
+      assert.ok(r.view.height >= 100 && r.wide <= width, `${width}×${height}`);
+    }
+    await ctx.close();
+  });
   for (const [width, height, list] of JOBS) {
     it(`${width}×${height}：上雪时要紧的话一眼看全，${list.length} 个练习`, async () => {
       const { page, ctx } = await open('about/', { viewport: { width, height } });

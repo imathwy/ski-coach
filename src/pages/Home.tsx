@@ -34,11 +34,14 @@ function LevelTrace({ seg, h, detail, hair, now, cls }: { seg: number; h: number
   );
 }
 
+/** 停在第几步；-1 是每一步都做到了 */
+const stopped = (d: Drill, run: number) => (run >= 0 ? `停在第 ${run + 1} 步：${d.runs[run].focus}` : '每一步都做到了，只差对一遍过关标准');
+
 /** 没练完的那个：今天滑到一半的，不然就是上次最后练、还没过关的 */
 interface Rest {
   drill: Drill;
-  /** 停在第几步；-1 = 每一步都做到了，还没过关 */
-  run: number;
+  /** 停在哪 */
+  at: string;
   today: boolean;
 }
 function findRest(): Rest | null {
@@ -46,25 +49,33 @@ function findRest(): Rest | null {
   if (s) {
     const drill = drillById(s.drill)!;
     const run = s.step - (s.warm ? 1 : 0);
-    return { drill, run: run < drill.runs.length ? Math.max(0, run) : -1, today: true };
+    // 走到最后，不等于每一步都做到了：也可能是跳过来的
+    return { drill, at: run < drill.runs.length ? stopped(drill, Math.max(0, run)) : s.screen === 'pass' ? '只差对一遍过关标准' : '停在最后一趟：不做练习，正常滑', today: true };
   }
   const drill = lastOpen(progress.peek());
-  return drill && { drill, run: openRun(progress.peek(), drill), today: false };
+  return drill && { drill, at: stopped(drill, openRun(progress.peek(), drill)), today: false };
 }
 
 function Hero() {
   const p = progress.value;
-  const id = p.stage ?? DEFAULT;
-  const level = stageById(id)!;
-  const at = STAGES.indexOf(level);
-  /** 没练完的先接着练。自己换了级别，就只在它那一级提 */
+  const chosen = p.stage ?? DEFAULT;
   const rest = useSignal<Rest | null>(null);
   const picked = useSignal(false);
-  const on = rest.value && (!picked.value || rest.value.drill.stage === id) ? rest.value : null;
+  /** 没练完的先接着练。今天滑到一半的，整页都跟到它那一级；自己换了级别，或者是前几天留下的，就听选的那一级 */
+  const r = rest.value;
+  const on = r && (r.drill.stage === chosen || (r.today && !picked.value)) ? r : null;
+  const id = on ? on.drill.stage : chosen;
+  const level = stageById(id)!;
+  const at = STAGES.indexOf(level);
   const next = on?.drill ?? nextDrill(p, id);
   const [passed, all] = countPassed(p, id);
   const status = statusOf(p, next.id);
-  const left = on ? on.run : status === 'doing' ? openRun(p, next) : -1;
+  /** 练习都过了，过关标准还没对完：下一件事是对标准，不是下一级的练习 */
+  const exam = !on && passed === all && !passedStage(p, id);
+  const examUrl = `${link.stage(id)}#exam`;
+  const above = next.stage === id ? null : stageById(next.stage)!;
+  const shown = useRef(id);
+  shown.current = id;
   const playing = useSignal(false);
   const stage = useRef<Stage | null>(null);
 
@@ -102,7 +113,7 @@ function Hero() {
           onStage={(s) => {
             stage.current = s;
             s.setShift(matchMedia('(min-width: 60rem)').matches ? 0.19 : 0, 0.02);
-            show(s, stageById(progress.peek().stage ?? DEFAULT)!);
+            show(s, stageById(shown.current)!);
           }}
         />
         <button type="button" class="hero-play" onClick={() => (playing.value = !playing.value)} aria-label={playing.value ? '停住小人' : '播放小人'}>
@@ -135,25 +146,62 @@ function Hero() {
           <dd class="goal">{level.goal}</dd>
         </dl>
         <div class="next">
-          <p class="next-how">
-            {on ? (on.today ? '今天没滑完，接着滑' : '上次练到一半，接着练') : status === 'passed' ? '全部过关了，挑一个久没练的复习' : status === 'doing' ? '接着练' : passed ? '下一个练习' : '先练这个'}
-            {!on && status !== 'passed' && passed > 0 && `，这一级已过 ${passed}/${all}`}
-          </p>
-          <a class="next-drill" href={link.drill(next.id)}>
-            <TraceMark drill={next} size={64} />
-            <span>
-              <strong>{next.title}</strong>
-              <span>{left >= 0 ? `停在第 ${left + 1} 步：${next.runs[left].focus}` : on ? '每一步都做到了，只差对一遍过关标准' : next.goal}</span>
-            </span>
-          </a>
-          <div class="next-act">
-            <a class="btn" href={link.stage(id)}>
-              这一级怎么练
-            </a>
-            <a class="btn-snow" href={link.go(next.id)}>
-              {on?.today ? '接着滑' : '上雪练'}
-            </a>
-          </div>
+          {exam ? (
+            <>
+              <p class="next-how">这一级的 {all} 个练习都过了</p>
+              <a class="next-drill" href={examUrl}>
+                <RunSign run={level.run} no={level.no} size={44} />
+                <span>
+                  <strong>对一遍过关标准</strong>
+                  <span>
+                    {level.exam.items.length} 条都做得到，{STAGES[at + 1] ? '就去下一级' : `${STAGES.length} 级就都过了`}
+                  </span>
+                </span>
+              </a>
+              <div class="next-act">
+                <a class="btn" href={examUrl}>
+                  对过关标准
+                </a>
+                <a class="btn-line" href={link.stage(id)}>
+                  这一级怎么练
+                </a>
+              </div>
+            </>
+          ) : (
+            <>
+              <p class="next-how">
+                {on
+                  ? on.today
+                    ? '今天没滑完，接着滑'
+                    : '上次练到一半，接着练'
+                  : status === 'passed'
+                    ? '全部过关了，挑一个久没练的复习'
+                    : above
+                      ? `这一级过关了，往上练“${above.name}”`
+                      : status === 'doing'
+                        ? '接着练'
+                        : passed
+                          ? '下一个练习'
+                          : '先练这个'}
+                {!on && !above && status !== 'passed' && passed > 0 && `，这一级已过 ${passed}/${all}`}
+              </p>
+              <a class="next-drill" href={link.drill(next.id)}>
+                <TraceMark drill={next} size={64} />
+                <span>
+                  <strong>{next.title}</strong>
+                  <span>{on ? on.at : status === 'doing' ? stopped(next, openRun(p, next)) : next.goal}</span>
+                </span>
+              </a>
+              <div class="next-act">
+                <a class="btn" href={link.stage(next.stage)}>
+                  {above ? above.short : '这一级'}怎么练
+                </a>
+                <a class="btn-snow" href={link.go(next.id)}>
+                  {on?.today ? '接着滑' : '上雪练'}
+                </a>
+              </div>
+            </>
+          )}
           <InstallTip />
         </div>
       </div>

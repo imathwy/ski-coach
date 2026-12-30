@@ -16,8 +16,9 @@
   margin-top: 0.75rem;
 }
 .hero-view .viewer > * {
-  -webkit-mask-image: linear-gradient(transparent, #000 4rem, #000 calc(100% - 4rem), transparent);
-  mask-image: linear-gradient(transparent, #000 4rem, #000 calc(100% - 4rem), transparent);
+  --fade: min(4rem, 22%);
+  -webkit-mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+  mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
 }
 .hero-play {
   position: absolute;
@@ -144,8 +145,10 @@
   .hero-info .goal {
     display: none;
   }
+  /* 除了小人，别的加起来不到 29rem：屏幕矮，就让小人矮一点 */
   .hero-view {
-    height: clamp(11rem, 31 * var(--vh), 24rem);
+    --h: clamp(6.5rem, min(31 * var(--vh), 100 * var(--vh) - 28.75rem), 24rem);
+    height: var(--h);
     margin-top: 0.25rem;
   }
   .hero-info {
@@ -378,6 +381,62 @@
   padding: 0.75rem 0;
 }
 
+/* 又矮又宽的画面：3D 还没好时的静态图按高度放，人才和 3D 里一样大，头也不会被切掉。图有 1.6 倍宽，两边淡出去 */
+@media (max-width: 59.99rem) and (max-height: 40rem) {
+  .hero-view .viewer > img {
+    --in: calc(50% - 0.8 * var(--h));
+    --on: calc(50% - 0.5 * var(--h));
+    object-fit: contain;
+    -webkit-mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent),
+      linear-gradient(90deg, transparent var(--in), #000 var(--on), #000 calc(100% - var(--on)), transparent calc(100% - var(--in)));
+    mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent),
+      linear-gradient(90deg, transparent var(--in), #000 var(--on), #000 calc(100% - var(--on)), transparent calc(100% - var(--in)));
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  }
+}
+/* 手机横过来：小人和级别在左，该练什么在右 */
+@media (min-width: 36rem) and (max-width: 59.99rem) and (max-height: 32rem) {
+  .hero {
+    display: grid;
+    grid-template: auto auto 1fr / minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .hero-ask h1 {
+    font-size: var(--h2);
+  }
+  .hero-view {
+    --h: clamp(6.5rem, 100 * var(--vh) - 13.5rem, 16rem);
+  }
+  .hero-ask,
+  .hero-view,
+  .levels {
+    grid-column: 1;
+  }
+  .levels {
+    align-self: start;
+  }
+  .hero-info {
+    grid-area: 1 / 2 / -1;
+    padding-left: 0;
+  }
+}
+/* 窄的地方，两个按钮也要并排 */
+@media (max-width: 22rem), (min-width: 36rem) and (max-width: 48rem) and (max-height: 32rem) {
+  .next-act {
+    gap: 0.5rem;
+  }
+  .next-act > * {
+    flex-basis: 0;
+    padding-left: 0.75rem;
+    font-size: 1.2rem;
+  }
+  .next-act > .btn {
+    padding-right: 0.75rem;
+  }
+  .next-act > .btn-snow {
+    padding-right: 2rem;
+  }
+}
 @media (min-width: 60rem) {
   .hero {
     display: grid;
