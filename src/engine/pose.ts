@@ -162,8 +162,6 @@ function pelvisRoll(lean: number, torso: number, liftL: number, liftR: number): 
 const LEG_MAX = (BODY.shank + BODY.thigh) * 0.992;
 /** 踩着的腿一定要够得着雪；刚离地时也一样，抬高以后就不用整个人去迁就它了 */
 const reach = (lift: number) => LEG_MAX + 3 * Math.max(0, lift - 0.02);
-/** 板头或板尾翘着的脚，小腿也不能脱开板子 */
-const loose = (ankle: V3, knee: V3, ski: SkiPose) => Math.abs(dot(sub(knee, ankle), ski.frame.lat)) > 1e-3;
 
 function placeSki(ch: Channels, side: Side, mid: V3, f: V3, l: V3, edge: number): SkiPose {
   const isL = side === 'L';
@@ -367,13 +365,9 @@ export function solvePose(ch: Channels): Pose {
     const dl = clamp(off / gain, -0.35, 0.35);
     [off0, dl0] = [off, dl];
     lean = clamp(lean + dl, -1.25, 1.25);
-    // 腿够不出这么大的立刃时，以腿为准
-    const eL = shankEdge(aL, kL, ch.yawL);
-    const eR = shankEdge(aR, kR, ch.yawR);
-    if (ch.pitchL === 0) edgeL = lerp(edgeL, eL, 0.9) + dl * ch.follow;
-    else if (iter > 3 && loose(aL, kL, skiL)) edgeL = eL;
-    if (ch.pitchR === 0) edgeR = lerp(edgeR, eR, 0.9) + dl * ch.follow;
-    else if (iter > 3 && loose(aR, kR, skiR)) edgeR = eR;
+    // 腿够不出这么大的立刃时，以腿为准。抬着的那块板也一样，才跟踩着的那块平行
+    edgeL = lerp(edgeL, shankEdge(aL, kL, ch.yawL), 0.9) + dl * ch.follow;
+    edgeR = lerp(edgeR, shankEdge(aR, kR, ch.yawR), 0.9) + dl * ch.follow;
   }
   holdPoles(ch, pose.arm, armFrame, pose.ski, pose.leg);
   return ch.air > 0 ? raise(pose, ch.air) : pose;

@@ -241,27 +241,37 @@ function poleInLeg(p: Pose): number {
   return deep;
 }
 
-describe('雪杖：点下去就钉在雪上，收回来不翻跟头，不穿过腿', () => {
-  const FRAME = 1 / 30;
-  const held = right.filter((x) => x.motion.poles && x.motion.at(0).armL.pole.mode !== 'bar');
-  it.each(held.map((x) => [x.name, x.motion] as const))('%s', (_, m) => {
-    const n = Math.ceil(m.T / FRAME) - 1;
-    const all = Array.from({ length: n + 1 }, (_, i) => solvePose(sampleMotion(m, (i * FRAME) / m.T)));
-    // 坐在雪上站起来的那一段，杖本来就压在腿下面
-    const cut = all.filter((p) => p.pelvis[1] > 0.4 && poleInLeg(p) > 0.01).length;
-    expect(cut / all.length).toBeLessThan(0.03);
-    for (const s of SIDES) {
-      const pin = (i: number) => (s === 'L' ? all[i].ch.armL : all[i].ch.armR).pin;
-      const tip = (i: number) => all[i].arm[s].poleTip;
-      const own = (i: number) => sub(tip(i), [all[i].ch.x, 0, all[i].ch.z]);
-      for (let i = 1; i <= n; i++) {
-        // 杖尖相对人，一帧里最多走这么远。以前翻身的时候，一帧走一米多
-        expect(dist(own(i), own(i - 1))).toBeLessThan(0.36);
-        // 刚碰到雪的那一小会儿，杖尖在雪上一动不动
-        if (i > 3 && pin(i) === 1 && pin(i - 1) === 1 && pin(i - 3) < 1 && all[i].ch.air === 0) expect(dist(tip(i), tip(i - 1))).toBeLessThan(0.05);
-      }
-    }
+const FRAME = 1 / 30;
+describe.each(right.map((x) => [x.name, x.motion, x.def] as const))('一帧一帧地看，%s', (_, m, def) => {
+  const n = Math.ceil(m.T / FRAME) - 1;
+  const all = Array.from({ length: n + 1 }, (_, i) => solvePose(sampleMotion(m, (i * FRAME) / m.T)));
+  const steps = Array.from({ length: n }, (_, i) => [all[i], all[i + 1]] as const);
+
+  it('抬脚、放脚的时候，膝盖不往旁边跳', () => {
+    // 膝盖在靴子的哪一边、偏出多少
+    const aside = (p: Pose, s: Side) => dot(sub(p.leg[s].knee, p.leg[s].ankle), headingLeft(p.yaw));
+    // 滑冰步、踏步，腿本来就要快快地换
+    const most = 'steps' in def.spec && def.spec.steps ? 0.09 : 0.05;
+    for (const [a, b] of steps) for (const s of SIDES) expect(Math.abs(aside(b, s) - aside(a, s))).toBeLessThan(most);
   });
+
+  if (m.poles && m.at(0).armL.pole.mode !== 'bar')
+    it('杖点下去就钉在雪上，收回来不翻跟头，不穿过腿', () => {
+      // 坐在雪上站起来的那一段，杖本来就压在腿下面
+      const cut = all.filter((p) => p.pelvis[1] > 0.4 && poleInLeg(p) > 0.01).length;
+      expect(cut / all.length).toBeLessThan(0.03);
+      for (const s of SIDES) {
+        const pin = (i: number) => (s === 'L' ? all[i].ch.armL : all[i].ch.armR).pin;
+        const tip = (i: number) => all[i].arm[s].poleTip;
+        const own = (i: number) => sub(tip(i), [all[i].ch.x, 0, all[i].ch.z]);
+        for (let i = 1; i <= n; i++) {
+          // 杖尖相对人，一帧里最多走这么远。以前翻身的时候，一帧走一米多
+          expect(dist(own(i), own(i - 1))).toBeLessThan(0.36);
+          // 刚碰到雪的那一小会儿，杖尖在雪上一动不动
+          if (i > 3 && pin(i) === 1 && pin(i - 1) === 1 && pin(i - 3) < 1 && all[i].ch.air === 0) expect(dist(tip(i), tip(i - 1))).toBeLessThan(0.05);
+        }
+      }
+    });
 });
 
 describe('倒着滑，眼睛看得到山下', () => {
