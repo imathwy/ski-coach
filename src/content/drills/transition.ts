@@ -279,7 +279,7 @@ export const TRANSITION: Drill[] = [
     runs: [
       {
         focus: '目标在框里', how: '先用中弯找感觉。',
-        dose: '2 趟', check: '目标一次都没有跑出去？',
+        dose: '2 趟', check: '目标从头到尾都在框里？',
         stuck: { why: '上身跟着板头转，框就扫走了。', fix: '目标选远一点，眼睛别离开它。', see: 0 },
         demo: { turn: { T: 6.2, v: 4.3, A: 52, skid: 15, flexA: 0.46, flexT: 0.24 }, beats: [[0, '看着框里的目标'], [0.12, '转腿'], [0.24, '压外脚'], [0.38, '框还在原地']] },
       },

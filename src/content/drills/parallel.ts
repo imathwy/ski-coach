@@ -67,7 +67,7 @@ export const PARALLEL: Drill[] = [
     runs: [
       {
         focus: '站高，放平，再滚', how: '换弯时特意站高，感到板子平了再进弯。',
-        dose: '4 趟', check: '没有一次先推出去一只板？',
+        dose: '4 趟', check: '每次都是两只板一起转？',
         stuck: { why: '还没放平就急着转，只好先推出去一只脚。', fix: '换弯时先站高，说一声“平”，再滚脚踝。', see: 0 },
       },
       {
