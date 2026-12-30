@@ -1,7 +1,7 @@
 /* 离线缓存。版本号和文件清单由 scripts/build.mjs 写入 */
 const CACHE = 'yitang-__VERSION__';
 const BASE = '__BASE__';
-const SHELL = BASE + 'shell.html';
+const SHELL = BASE + '__SHELL__';
 const FILES = __FILES__;
 const BLANK = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="750"/>';
 
@@ -13,11 +13,21 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     (async () => {
-      for (const k of await caches.keys()) if (k.startsWith('yitang-') && k !== CACHE) await caches.delete(k);
+      const old = (await caches.keys()).filter((k) => k.startsWith('yitang-') && k !== CACHE);
+      await Promise.all(old.map((k) => caches.delete(k)));
+      const open = old.length ? await self.clients.matchAll({ type: 'window', includeUncontrolled: true }) : [];
       await self.clients.claim();
+      void reopen(open); // 不等它：激活没完成以前，页面的请求都要排队
     })(),
   );
 });
+
+/** 别的标签页可能还开着旧版。页面自己会换过来，1.2.0 和更早的不会，就替它们重新打开，不然它们一保存，新版记的进度就没了 */
+async function reopen(open) {
+  await new Promise((done) => setTimeout(done, 1500));
+  const still = new Set((await self.clients.matchAll({ type: 'window' })).map((c) => c.id));
+  for (const c of open) if (still.has(c.id)) await c.navigate(c.url.split('#')[0]).catch(() => {});
+}
 
 self.addEventListener('message', (e) => {
   if (e.data === 'skip') self.skipWaiting();

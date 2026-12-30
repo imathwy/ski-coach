@@ -10,17 +10,14 @@ const OUT = 'dist';
 const SSR = '.work/ssr';
 
 await import('./font.mjs');
-await build({ logLevel: 'warn', build: { outDir: OUT, emptyOutDir: true, manifest: '.work-manifest.json' } });
+await build({ logLevel: 'warn', build: { outDir: OUT, emptyOutDir: true } });
 await build({ logLevel: 'warn', build: { ssr: 'src/entry-server.tsx', outDir: SSR, emptyOutDir: true, copyPublicDir: false } });
 
 const { render, ALL_PATHS, BASE } = await import(pathToFileURL(join(SSR, 'entry-server.js')).href);
 const template = await readFile(join(OUT, 'index.html'), 'utf8');
-const manifest = JSON.parse(await readFile(join(OUT, '.work-manifest.json'), 'utf8'));
-await rm(join(OUT, '.work-manifest.json'));
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const font = (await readdir(join(OUT, 'assets'))).find((f) => f.endsWith('.woff2'));
-const stage = manifest['src/engine/stage.ts'].file;
 
 const CSP = [
   "default-src 'self'",
@@ -39,14 +36,10 @@ const common = `
     <link rel="manifest" href="${BASE}manifest.webmanifest" />
     <link rel="preload" href="${BASE}assets/${font}" as="font" type="font/woff2" crossorigin />`;
 
-/** 有 3D 小人的页面，提前下载引擎和第一帧 */
+/** 有 3D 小人的页面，提前下载第一帧。不提前下载引擎：网慢时它会和主脚本抢，按钮要晚好几秒才能点 */
 function hints(html) {
   const poster = /<div class="viewer[^>]*><img src="([^"]+)"/.exec(html)?.[1];
-  return poster
-    ? `
-    <link rel="modulepreload" href="${BASE}${stage}" />
-    <link rel="preload" href="${poster}" as="image" />`
-    : '';
+  return poster ? `\n    <link rel="preload" href="${poster}" as="image" />` : '';
 }
 
 function page(path, { html, meta }, o = {}) {
@@ -77,8 +70,10 @@ for (const path of ALL_PATHS) {
   await writeFile(file, page(path, render(path), { index: !path.startsWith('go/') }));
 }
 await writeFile(join(OUT, '404.html'), page('404', render('404/'), { index: false }));
-// 离线外壳：没有预渲染内容，由脚本按地址渲染
-await writeFile(join(OUT, 'shell.html'), template.replace('<!--head-->', () => common.trim()).replace('<!--app-->', ''));
+// 离线外壳：没有预渲染内容，由脚本按地址渲染。文件名跟着内容变：刚发版时 CDN 可能还给旧文件，新的离线脚本要是装进旧外壳，就再也打不开了
+const shell = template.replace('<!--head-->', () => common.trim()).replace('<!--app-->', '');
+const shellFile = `shell-${createHash('sha256').update(shell).digest('hex').slice(0, 8)}.html`;
+await writeFile(join(OUT, shellFile), shell);
 
 const icons = [
   { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
@@ -119,7 +114,7 @@ async function* walk(dir) {
     else yield p;
   }
 }
-const files = ['shell.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png'];
+const files = [shellFile, 'manifest.webmanifest', 'icon.svg', 'icon-192.png'];
 for await (const f of walk(join(OUT, 'assets'))) files.push(relative(OUT, f).replaceAll('\\', '/'));
 files.sort();
 const hash = createHash('sha256');
@@ -129,7 +124,7 @@ for (const f of files) {
   bytes += buf.length;
   hash.update(f).update(buf);
 }
-const fill = { __VERSION__: hash.digest('hex').slice(0, 12), __BASE__: BASE, __FILES__: JSON.stringify(files) };
+const fill = { __VERSION__: hash.digest('hex').slice(0, 12), __BASE__: BASE, __SHELL__: shellFile, __FILES__: JSON.stringify(files) };
 const sw = (await readFile('scripts/sw.js', 'utf8')).replace(/__[A-Z]+__/g, (key) => {
   if (!(key in fill)) throw new Error(`sw.js 里有没定义的占位符 ${key}`);
   return fill[key];

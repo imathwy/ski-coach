@@ -163,7 +163,7 @@ export function StagePage({ s }: { s: Level }) {
 
   return (
     <article class="drill">
-      <div class="learn">
+      <div class="learn learn-slim">
         <header class="drill-head">
           <a class="crumb" href={`${link.home()}#${s.id}`}>
             <Back size={18} />

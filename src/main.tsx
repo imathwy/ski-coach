@@ -6,6 +6,7 @@ import { loadProgress, watchProgress } from './store/progress';
 import { reuseTraces } from './ui/marks';
 import './styles/index.css';
 
+document.getElementById('waiting')?.remove();
 const root = document.getElementById('app')!;
 startRouter();
 if (root.firstElementChild) {

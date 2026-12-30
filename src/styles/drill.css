@@ -22,11 +22,11 @@
 
 /* 看动作：小人贴在屏幕上方，要领在下面换。--view 是画面高度，--ctl 是控制条高度 */
 .learn {
-  --view: max(15rem, min(41svh, 100vw));
+  --view: max(15rem, min(41 * var(--vh), 100vw));
   --ctl: 7.25rem;
 }
-.learn:has(.is-slim) {
-  --view: max(12.5rem, min(35svh, 100vw));
+.learn-slim {
+  --view: max(12.5rem, min(35 * var(--vh), 100vw));
   --ctl: 4.25rem;
 }
 .learn-stage {
@@ -39,7 +39,7 @@
   height: var(--view);
 }
 .fault-stage .viewer {
-  height: max(15rem, min(41svh, 100vw));
+  height: max(15rem, min(41 * var(--vh), 100vw));
 }
 .tabs {
   display: flex;
@@ -604,7 +604,7 @@ li:not(.on) > .extra-name:hover {
   .fault-stage .player {
     display: flex;
     flex-direction: column;
-    height: min(100svh - 7rem, 52rem);
+    height: min(100 * var(--vh) - 7rem, 52rem);
   }
   .learn-stage .viewer,
   .fault-stage .viewer {
@@ -634,7 +634,7 @@ li:not(.on) > .extra-name:hover {
 @media (orientation: landscape) and (max-height: 32rem) {
   .learn-stage .player,
   .fault-stage .player {
-    height: 100svh;
+    height: calc(100 * var(--vh));
     min-height: 18rem;
   }
   .controls,

@@ -9,6 +9,7 @@ import { Home } from './pages/Home';
 import { MovesPage } from './pages/Moves';
 import { StagePage } from './pages/Stage';
 import { link, route } from './router';
+import { NoSave } from './ui/NoSave';
 
 declare const __VERSION__: string;
 
@@ -79,6 +80,7 @@ export function App() {
           </p>
         </footer>
       )}
+      <NoSave />
     </>
   );
 }

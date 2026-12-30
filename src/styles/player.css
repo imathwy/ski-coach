@@ -41,6 +41,13 @@
   font-size: var(--small);
   line-height: 1.5;
 }
+.viewer-note button {
+  min-height: 2.75rem;
+  margin: -0.5rem 0;
+  padding: 0 0.625rem;
+  text-decoration: underline;
+  text-underline-offset: 0.24em;
+}
 
 .caption {
   position: absolute;
@@ -256,6 +263,13 @@
   outline: 3px solid var(--pine);
   outline-offset: 2px;
   border-radius: 4px;
+}
+@supports not selector(:has(a)) {
+  .rail:focus-within {
+    outline: 3px solid var(--pine);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
 }
 .views {
   grid-area: views;

@@ -1,6 +1,6 @@
-/** 条件不好的时候：断网、没有 WebGL、没有脚本、减弱动态效果 */
+/** 条件不好的时候：断网、网慢、旧标签页没关、存不了、没有 WebGL、没有脚本、减弱动态效果 */
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { serve } from '../../scripts/serve.mjs';
 import { env, open, ready, setup, text } from './browser.mjs';
@@ -39,7 +39,8 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     mkdirSync('.work', { recursive: true });
     const dir = mkdtempSync('.work/e2e-');
     cpSync('dist', dir, { recursive: true });
-    const edit = (f, a, b) => writeFileSync(`${dir}/${f}`, readFileSync(`${dir}/${f}`, 'utf8').replace(a, b));
+    const shell = readdirSync(dir).find((f) => /^shell-/.test(f));
+    const copy = (from, to, edit) => writeFileSync(`${dir}/${to}`, edit(readFileSync(`${dir}/${from}`, 'utf8')));
     const site = await serve({ dir });
     // 中途失败也要关，不然整个测试进程不会退出
     t.after(() => {
@@ -49,8 +50,8 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     const { page, ctx } = await open(site.url + 'about/');
     await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 15_000 });
     assert.equal((await page.evaluate(() => caches.keys())).length, 1);
-    edit('shell.html', '<title>', '<meta name="release" content="next" /><title>');
-    edit('sw.js', /yitang-[0-9a-f]+/, 'yitang-next');
+    copy(shell, 'shell-next.html', (s) => s.replace('<title>', '<meta name="release" content="next" /><title>'));
+    copy('sw.js', 'sw.js', (s) => s.replace(/yitang-[0-9a-f]+/, 'yitang-next').replaceAll(shell, 'shell-next.html'));
     return { page, ctx, site };
   }
 
@@ -83,6 +84,83 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await page.goto(`${site.url}s/moguls/`);
     await page.waitForSelector('meta[name="release"]', { state: 'attached' });
     assert.equal(await page.locator('.update').count(), 0);
+    await ctx.close();
+  });
+
+  it('别的标签页点了更新：没关的旧页面也换过去，不会拿旧内容盖掉进度', async (t) => {
+    const { page, ctx, site } = await released(t);
+    // 1.2.0 和更早的页面自己不会换，要靠新的离线脚本替它打开
+    const old = await ctx.newPage();
+    await old.addInitScript(() => {
+      const listen = ServiceWorkerContainer.prototype.addEventListener;
+      ServiceWorkerContainer.prototype.addEventListener = function (name, ...rest) {
+        if (name !== 'controllerchange') listen.call(this, name, ...rest);
+      };
+    });
+    const now = await ctx.newPage();
+    for (const p of [old, now]) await p.goto(`${site.url}s/wedge/`);
+    await page.reload();
+    await page.locator('.update button', { hasText: '更新' }).click();
+    for (const p of [page, old, now]) await p.waitForSelector('meta[name="release"]', { state: 'attached' });
+    await ctx.close();
+  });
+
+  it('3D 引擎没下载下来：说清楚是网的问题，再试一次就有了', async () => {
+    const { page, ctx } = await open('about/', { serviceWorkers: 'block' });
+    await page.route('**/stage-*.js', (r) => r.abort());
+    await page.goto(`${env.site.url}d/cradle/`);
+    await page.waitForSelector('.viewer.is-cut');
+    assert.match(await text(page, '.viewer-note'), /没下载下来/);
+    await page.unroute('**/stage-*.js');
+    await page.click('.viewer-note button');
+    await ready(page);
+    assert.equal(await page.locator('.viewer-note').count(), 0);
+    await ctx.close();
+  });
+
+  it('脚本一直没到：过几秒说一声，给出重新打开的路；正常时不出现', async () => {
+    const { page, ctx } = await open('d/cradle/', { serviceWorkers: 'block' });
+    assert.equal(await page.locator('#waiting').count(), 0);
+    await page.route('**/index-*.js', (r) => r.abort());
+    await page.goto(`${env.site.url}s/wedge/`);
+    assert.equal(await page.locator('#waiting').isVisible(), false);
+    await page.addStyleTag({ content: '.waiting { animation-delay: 0.1s !important; }' });
+    await page.locator('#waiting', { hasText: '重新打开' }).waitFor();
+    await page.unroute('**/index-*.js');
+    await page.click('#waiting a');
+    await page.waitForSelector('#waiting', { state: 'detached' });
+    await ctx.close();
+  });
+
+  it('停着的时候显存被系统收走：先露出静态图，还回来以后画面还在', async () => {
+    const { page, ctx } = await open('d/cradle/', { reducedMotion: 'reduce' });
+    await ready(page);
+    const shot = async () => (await page.locator('.viewer').screenshot()).length;
+    const full = await shot();
+    await page.evaluate(() => (window.gone = document.querySelector('.viewer canvas').getContext('webgl2').getExtension('WEBGL_lose_context')).loseContext());
+    await page.locator('.viewer.is-loading img').waitFor(); // 看得见才算
+    await page.evaluate(() => window.gone.restoreContext());
+    await ready(page);
+    assert.ok((await shot()) > full * 0.8, '恢复以后画面是空的');
+    await ctx.close();
+  });
+
+  it('浏览器不让存：第一次没存进去就说，并入进度时也不说“并好了”', async () => {
+    const { page, ctx } = await open('icon.svg');
+    await ctx.addInitScript(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException('满了', 'QuotaExceededError');
+      };
+    });
+    await page.goto(`${env.site.url}s/wedge/`);
+    await page.click('.exam li label');
+    await page.locator('.update', { hasText: '不让保存' }).waitFor();
+    await page.click('.update button');
+    assert.equal(await page.locator('.update').count(), 0);
+    await page.goto(`${env.site.url}about/#p=1~wedge~glide.20270109.1.yyyy.20270109`);
+    await page.reload();
+    await page.click('button:text-is("并进来")');
+    assert.match(await text(page, '.keep'), /关掉页面就没了/);
     await ctx.close();
   });
 

@@ -12,7 +12,7 @@
 }
 .hero-view {
   position: relative;
-  height: clamp(15rem, 38svh, 26rem);
+  height: clamp(15rem, 38 * var(--vh), 26rem);
   margin-top: 0.75rem;
 }
 .hero-view .viewer > * {
@@ -350,11 +350,11 @@
   .hero {
     display: grid;
     grid-template: 'ask' auto 'info' 1fr 'levels' auto / minmax(0, 30rem);
-    min-height: min(100svh - 3.75rem, 56rem);
+    min-height: min(100 * var(--vh) - 3.75rem, 56rem);
   }
   .hero-ask {
     grid-area: ask;
-    padding-top: clamp(0.5rem, 3svh, 2.5rem);
+    padding-top: clamp(0.5rem, 3 * var(--vh), 2.5rem);
   }
   .hero-ask > * {
     text-wrap: nowrap;
@@ -376,7 +376,7 @@
   }
   .hero-info {
     grid-area: info;
-    padding-top: clamp(0.75rem, 2.5svh, 2rem);
+    padding-top: clamp(0.75rem, 2.5 * var(--vh), 2rem);
   }
   .levels {
     grid-area: levels;
@@ -452,7 +452,7 @@
   }
   .peek img {
     position: sticky;
-    top: calc(50svh - 9rem);
+    top: calc(50 * var(--vh) - 9rem);
     width: 100%;
     height: 18rem;
     object-fit: cover;

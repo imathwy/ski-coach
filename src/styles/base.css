@@ -324,6 +324,7 @@ a:hover {
   align-items: center;
   gap: 1rem;
   width: max-content;
+  max-width: calc(100vw - 2rem);
   padding: 0.375rem 0.375rem 0.375rem 1.25rem;
   border-radius: var(--radius);
   background: var(--pine);
@@ -331,6 +332,7 @@ a:hover {
   transform: translateX(-50%);
 }
 .update button {
+  flex: none;
   min-height: 3rem;
   padding: 0 1.25rem;
   border-radius: 0.4rem;
@@ -338,8 +340,24 @@ a:hover {
   color: var(--pine);
 }
 
+/* 脚本迟迟没到，按钮都点不动：等久了说一声。脚本一跑起来就把它删掉（src/main.tsx） */
+.waiting {
+  visibility: hidden;
+  animation: say-so 0s 8s forwards;
+}
+.waiting a {
+  flex: none;
+  padding: 0.75rem;
+  color: var(--snow);
+}
+@keyframes say-so {
+  to {
+    visibility: visible;
+  }
+}
+
 /* 上雪时不打扰：提示会盖住底部的大按钮，离开这一页再出现 */
-body:has(.go) .update {
+html[data-tone] .update {
   display: none;
 }
 

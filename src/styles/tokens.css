@@ -33,4 +33,12 @@
   --wide: 90rem;
   --radius: 0.625rem;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* 屏幕高度的百分之一，不算会收起来的地址栏。旧浏览器没有 svh，直接写会让整条高度失效，所以都走这里 */
+  --vh: 0.9vh;
+}
+@supports (height: 1svh) {
+  :root {
+    --vh: 1svh;
+  }
 }
