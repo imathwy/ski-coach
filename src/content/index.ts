@@ -40,6 +40,8 @@ export const AIMS: { id: Aim; name: string }[] = [
 export const aimName = (d: Drill) => AIMS.find((a) => a.id === d.aim)!.name;
 
 const byId = new Map(ALL.map((d) => [d.id, d]));
+/** 文字里用引号提到的那个动作 */
+export const drillIn = (text: string): Drill | undefined => ALL.find((d) => text.includes(`“${d.title}”`));
 export const drillById = (id: string) => byId.get(id);
 export const drillsOf = (stage: StageId) => DRILLS.filter((d) => d.stage === stage);
 export const extrasOf = (stage: StageId) => EXTRAS.filter((d) => d.stage === stage);

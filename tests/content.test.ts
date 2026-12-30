@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { AIMS, ALL, DRILLS, EXTRAS, STAGES, beatAt, beatsOf, doneWhen, drillById, drillMotion, drillsOf, extrasOf, mistakeMotion, nextOf, prevOf, runMotion, rungsOf } from '../src/content';
+import { AIMS, ALL, DRILLS, EXTRAS, STAGES, beatAt, beatsOf, doneWhen, drillById, drillIn, drillMotion, drillsOf, extrasOf, mistakeMotion, nextOf, prevOf, runMotion, rungsOf } from '../src/content';
 import { FAULTS } from '../src/content/faults';
 import { RULES, TERMS } from '../src/content/guide';
 import { SOURCES, sourceById } from '../src/content/sources';
@@ -140,6 +140,19 @@ describe('安全', () => {
   });
 });
 
+describe('改法里提到别的动作', () => {
+  /** 上雪时，改法叫人先去练另一个动作，底下要有去那里的按钮。名字加了引号才认得出来 */
+  const fixes = ALL.flatMap((d) => [...d.runs.map((r) => ({ d, fix: r.stuck.fix })), ...d.mistakes.map((m) => ({ d, fix: m.fix }))]);
+  it('名字都加了引号，而且不会叫人去练正在练的这一个', () => {
+    for (const { d, fix } of fixes) {
+      const plain = ALL.filter((x) => x !== d && x.title.length > 2 && fix.includes(x.title) && !fix.includes(`“${x.title}”`));
+      expect(plain.map((x) => `${d.id}：${x.title}`)).toEqual([]);
+      expect(drillIn(fix)?.id, fix).not.toBe(d.id);
+    }
+    expect(fixes.filter((x) => drillIn(x.fix)).length).toBeGreaterThan(3);
+  });
+});
+
 describe('查毛病', () => {
   it.each(FAULTS)('$symptom', (f) => {
     const show = drillById(f.show.drill)!;
@@ -151,6 +164,10 @@ describe('查毛病', () => {
     for (const id of f.drills) expect(drillById(id), id).toBeDefined();
   });
   it('id 不重复', () => expect(new Set(FAULTS.map((f) => f.id)).size).toBe(FAULTS.length));
+  it.each(FAULTS)('“$symptom”从低级别的练习排到高级别的', (f) => {
+    const no = f.drills.map((id) => STAGES.findIndex((s) => s.id === drillById(id)!.stage));
+    expect(no).toEqual([...no].sort((a, b) => a - b));
+  });
 });
 
 describe('真人示范', () => {

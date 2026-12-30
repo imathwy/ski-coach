@@ -98,6 +98,8 @@ export interface Drill {
   view: ViewName;
   /** 画幅倍率：举着杖等动作需要拉远一点 */
   reach?: number;
+  /** “力踩在哪”按山上脚、山下脚叫。还没换弯就先换脚的动作，叫外脚、内脚会反着来 */
+  byHill?: boolean;
   /** 从哪一刻开始放，静态图也停在这里；不填就按动作类型定 */
   start?: number;
   /** 一直开着的标注 */

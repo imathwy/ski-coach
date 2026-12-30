@@ -1,5 +1,5 @@
 import { useSignal } from '@preact/signals';
-import { drillById } from '../content';
+import { drillById, stageOf } from '../content';
 import type { Fault } from '../content';
 import { FAULTS } from '../content/faults';
 import { link } from '../router';
@@ -85,7 +85,9 @@ export function FaultPage({ f }: { f: Fault }) {
                   <TraceMark drill={d} size={64} />
                   <span>
                     <strong>{d.title}</strong>
-                    <span>{d.goal}</span>
+                    <span>
+                      第 {stageOf(d).no} 级，{stageOf(d).name}。{d.goal}
+                    </span>
                   </span>
                   <StatusTag s={statusOf(progress.value, id)} />
                 </a>

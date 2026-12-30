@@ -209,7 +209,7 @@ export const MORE_STORK: Drill[] = [
       {
         focus: '从正下方开始点', how: '板头一朝山下就开始点，点到弯尾。',
         dose: '3 趟', check: '左弯和右弯，点的次数一样多？',
-        stuck: { why: '不顺手的那只外脚撑不住，内脚只好早点落下来。', fix: '那一边先滑两趟普通鹤弯，再来点。', see: 0 },
+        stuck: { why: '不顺手的那只外脚撑不住，内脚只好早点落下来。', fix: '那一边先滑两趟“鹤弯”，再来点。', see: 0 },
         demo: { turn: { inside: { lift: 0.1, tail: 9, taps: 3, from: 0.4, to: 0.96 } }, beats: [[0, '踩实外脚'], [0.2, '点三下'], [0.47, '换脚']] },
       },
       {
@@ -304,6 +304,7 @@ export const MORE_STORK: Drill[] = [
     terrain: { run: 'green', note: '平整的宽绿道' },
     motion: { kind: 'turns', spec: { ...demo, T: 8.4, inside: { lift: 0.11, tail: 8, from: -0.2, to: 0.76 } } },
     view: 'front',
+    byHill: true,
     overlays: ['load'],
     steps: [
       '弯尾斜着滑，先用山下脚站两个板长。',
@@ -553,7 +554,7 @@ export const MORE_STORK: Drill[] = [
       {
         focus: '往两边转', how: '大一点的弯，往内刃转一个，往外刃转一个。',
         dose: '每只脚 2 趟', check: '往外刃那边转，也转得过去？',
-        stuck: { why: '外刃用得少，脚踝不敢往那边倾。', fix: '先在斜滑降里只用这只脚的外刃走直线，再转。', see: 0 },
+        stuck: { why: '外刃用得少，脚踝不敢往那边倾。', fix: '先在“斜滑降”里只用这只脚的外刃走直线，再转。', see: 0 },
       },
     ],
     pass: ['每只脚都能连续滑 4 个弯', '悬着的脚全程没有碰雪'],

@@ -26,7 +26,7 @@ export const STORK: Drill[] = [
     aim: 'stand',
     goal: '左右任何一只脚，都能独自撑住你。',
     act: '先在平地单脚站，再单脚直滑，再横穿雪道时抬起山上脚。',
-    back: 'traverse',
+    back: 'glide',
     why: '鹤弯就是用一只脚站着转弯。直着滑都站不住，转起来一定倒。先把“站”和“转”分开练。',
     terrain: { run: 'green', note: '平地，然后是最缓的绿道' },
     motion: { kind: 'clip', spec: ONE_FOOT },
@@ -257,7 +257,7 @@ export const STORK: Drill[] = [
       {
         focus: '一直贴着，不踩', how: '正常节奏滑中弯，内脚贴着雪走，随时抬得起来。',
         dose: '4 趟', check: '随便哪一刻，内脚都抬得起来？',
-        stuck: { why: '速度一快，又变回两只脚一起踩。', fix: '滑半趟鹤弯，找回全部重量站在外脚的感觉，再放下内脚。', see: 0 },
+        stuck: { why: '速度一快，又变回两只脚一起踩。', fix: '滑半趟“鹤弯”，找回全部重量站在外脚的感觉，再放下内脚。', see: 0 },
         demo: { turn: { inside: undefined }, beats: [[0, '两板放平，换脚'], [0.09, '踩住外脚'], [0.2, '内脚贴着雪，不踩'], [0.4, '松开，准备换']] },
       },
     ],
