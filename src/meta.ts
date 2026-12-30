@@ -3,6 +3,8 @@ import { FAULTS, faultById } from './content/faults';
 import { t } from './lang';
 import type { Route } from './router';
 
+/** 反馈问题的地方 */
+export const ISSUES = 'https://github.com/imathwy/ski-coach/issues';
 export const SITE = t('逐弯', 'Turn by Turn');
 export const SLOGAN = t('往下滑，往上练。', 'Drill down. Level up.');
 

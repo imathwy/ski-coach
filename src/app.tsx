@@ -1,7 +1,7 @@
 import { drillById, stageById } from './content';
 import { faultById } from './content/faults';
 import { t } from './lang';
-import { SITE } from './meta';
+import { ISSUES, SITE } from './meta';
 import { About } from './pages/About';
 import { DrillPage } from './pages/Drill';
 import { FaultPage, FaultsPage } from './pages/Fix';
@@ -94,7 +94,7 @@ export function App() {
           <p>
             <a href={`${link.about()}#safe`}>{t('雪道安全', 'Trail safety')}</a>
             <a href={`${link.about()}#sources`}>{t('资料出处', 'Sources')}</a>
-            <a href="https://github.com/imathwy/ski-coach/issues">{t('到 GitHub 反馈问题', 'Report a problem on GitHub')}</a>
+            <a href={ISSUES}>{t('到 GitHub 反馈问题', 'Report a problem on GitHub')}</a>
             <span>{t(<>版本 {__VERSION__}</>, <>Version {__VERSION__}</>)}</span>
           </p>
         </footer>

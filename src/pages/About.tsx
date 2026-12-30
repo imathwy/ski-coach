@@ -2,6 +2,7 @@ import { drillById } from '../content';
 import { RULES, RULES_SOURCE, TERMS } from '../content/guide';
 import { CREDITS, FILMS, SOURCES } from '../content/sources';
 import { EN, t } from '../lang';
+import { ISSUES } from '../meta';
 import { ROOT, link } from '../router';
 import { Keep } from './Keep';
 
@@ -76,6 +77,12 @@ export function About() {
       <section aria-labelledby="sources">
         <h2 id="sources">{t('教学资料', 'Teaching sources')}</h2>
         <p>{t('练习的做法和要点参考了下面这些公开资料，用自己的话重新整理。每个练习的页面底部都写了出处。', 'How the drills work and what to look for comes from the public material below, rewritten in our own words. Each drill page lists its sources at the bottom.')}</p>
+        <p>
+          <strong>{t('还没有请持证教练逐条审过。', 'No certified instructor has checked every line yet. ')}</strong>
+          {t('发现教得不对，请', 'If something is taught wrong, please ')}
+          <a href={ISSUES}>{t('到 GitHub 上说一声', 'tell us on GitHub')}</a>
+          {t('。', '.')}
+        </p>
         <p>
           {FILMS.note}
           {t('还想多看几个，可以翻', ' Want more? Browse ')}
