@@ -16,16 +16,31 @@ interface SheetOpts {
   near?: [number, number];
 }
 const grid = document.getElementById('g')!;
-const canvas = document.createElement('canvas');
-canvas.style.cssText = 'position:fixed;left:-9999px;top:0';
-document.body.append(canvas);
-
-/** 连着拍几张大图时，用同一个画面，省掉重新编译着色器的时间 */
-let kept: Stage | null = null;
+let canvas: HTMLCanvasElement;
+let kept: { st: Stage; zoom?: number } | null = null;
+/** 连着拍几张大图时，用同一个画面，省掉重新编译着色器的时间。远近不同才另开一块：关掉的画布不能再用 */
+const open = (w: number, h: number, zoom?: number) => {
+  if (kept && kept.zoom !== zoom) {
+    kept.st.dispose();
+    canvas.remove();
+    kept = null;
+  }
+  if (!kept) {
+    canvas = document.createElement('canvas');
+    canvas.style.cssText = 'position:fixed;left:-9999px;top:0';
+    document.body.append(canvas);
+  }
+  canvas.style.width = `${w}px`;
+  canvas.style.height = `${h}px`;
+  kept ??= { st: new Stage(canvas, { orbit: false, zoom }), zoom };
+  kept.st.setFocus(null);
+  kept.st.setOverlays([]);
+  kept.st.resize();
+  return kept.st;
+};
 window.sheet = async (o) => {
   grid.replaceChildren();
   const w = o.w ?? 300, h = o.h ?? 300;
-  canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
   let m: Motion;
   let bad: Motion | null = null;
   if (o.drill) {
@@ -40,15 +55,14 @@ window.sheet = async (o) => {
     m = Array.isArray(x) ? line(o.turn ?? {}, x) : clip({ ...x, ...o.clip });
   } else m = o.clip ? clip(o.clip) : o.seq ? line(o.turn ?? {}, o.seq) : turns(o.turn ?? {});
   if (o.wrong) bad = turns({ ...o.turn, ...o.wrong });
-  const st = o.near || o.zoom ? new Stage(canvas, { orbit: false, zoom: o.zoom }) : (kept ??= new Stage(canvas, { orbit: false }));
-  st.resize();
+  const st = open(w, h, o.zoom);
   st.setMotion(m, { run: 'blue' });
   if (bad) st.setWrong(bad);
   st.setOverlays(o.overlays ?? []);
   const { near } = o;
+  const s = st as unknown as { goal?: () => { y: number; r: number } };
   if (near) {
-    const s = st as unknown as { goal: () => { y: number; r: number } };
-    const goal = s.goal.bind(st);
+    const goal = s.goal!.bind(st);
     s.goal = () => {
       const g = goal();
       return { ...g, y: near[0], r: g.r * near[1] };
@@ -61,15 +75,13 @@ window.sheet = async (o) => {
     const f = document.createElement('figure'); f.append(img);
     const c = document.createElement('figcaption'); c.textContent = `${o.title ?? ''} ${v} ${p.toFixed(2)}`; f.append(c); grid.append(f);
   }
-  if (st !== kept) st.dispose();
+  if (near) delete s.goal;
 };
 
 /** 每个错误动作一行：左边三格是正确动作，右边三格是错误动作 */
 window.mistakes = async (ids, w) => {
   const { drillMotion, mistakeMotion, drillById } = await import('../src/content/index');
-  canvas.style.width = canvas.style.height = w + 'px';
-  const st = new Stage(canvas, { orbit: false });
-  st.resize();
+  const st = open(w, w);
   grid.style.gridTemplateColumns = `repeat(6, ${w}px)`;
   for (const id of ids) {
     const d = drillById(id)!;
@@ -89,16 +101,11 @@ window.mistakes = async (ids, w) => {
       }
     }
   }
-  st.dispose();
 };
 /** 每一步单独的示范一行：六个时刻，配上那一刻的口令 */
 window.runs = async (ids, w) => {
   const { runMotion, drillMotion, drillById, beatsOf, beatAt, kindOf } = await import('../src/content/index');
-  const h = Math.round(w * 0.86);
-  canvas.style.width = w + 'px';
-  canvas.style.height = h + 'px';
-  const st = new Stage(canvas, { orbit: false });
-  st.resize();
+  const st = open(w, Math.round(w * 0.86));
   grid.style.gridTemplateColumns = `repeat(6, ${w}px)`;
   for (const id of ids) {
     const d = drillById(id)!;
@@ -116,6 +123,5 @@ window.runs = async (ids, w) => {
       }
     }
   }
-  st.dispose();
 };
 window.ready = true;
