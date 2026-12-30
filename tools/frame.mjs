@@ -1,10 +1,11 @@
 // 量每帧的脚本用时，不含显卡：node tools/frame.mjs [练习…]。需要先起开发服务器：npm run dev -- --port 5199
+// 别的地址用 AT 指定，例如 AT=http://localhost:5300/ski-coach/
 import { chromium } from 'playwright-core';
 
 const ids = process.argv.length > 2 ? process.argv.slice(2) : ['stork', 'short-turn', 'gs-carve'];
 const b = await chromium.launch({ ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : { channel: 'chrome' }), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const p = await b.newPage();
-await p.goto('http://127.0.0.1:5199/ski-coach/tools/sheet.html');
+await p.goto(`${process.env.AT ?? 'http://localhost:5199/ski-coach/'}tools/sheet.html`);
 for (const id of [...ids, '首页'])
   console.log(
     await p.evaluate(async (id) => {
