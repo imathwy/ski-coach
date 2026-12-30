@@ -85,8 +85,17 @@ async function visit(name, viewport, mobile) {
   await ctx.close();
   return lines;
 }
+/* 有的 App 把链接里的 # 写成 %23：要靠 GitHub 给的 404 页改回来 */
+async function repair(page) {
+  const p = await (await b.newContext()).newPage();
+  await p.goto(`${url}${page}%23install`);
+  const pass = await p.waitForURL(`${url}${page}#install`, { timeout: 15_000 }).then(() => p.waitForSelector('#install'), () => null);
+  ok(`/${page}%23install 改回 #install`, !!pass, p.url());
+  await p.context().close();
+}
 const both = [['手机', { width: 390, height: 844 }, true], ['桌面', { width: 1440, height: 900 }, false]];
-out.push(...(await Promise.all(both.map((one) => visit(...one)))).flat());
+const [phone, desktop] = await Promise.all([...both.map((one) => visit(...one)), repair('about/'), repair('en/about/')]);
+out.push(...phone, ...desktop);
 await b.close();
 for (const [pass, name, more] of out) console.log(pass ? '✔' : '✖', name, more);
 if (out.some(([pass]) => !pass)) process.exit(1);
