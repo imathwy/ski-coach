@@ -282,6 +282,21 @@ describe('发亮的腿、图钉、立刃的扇形，指的都是讲到的那一�
   });
 });
 
+describe('只穿一只板：没穿板的脚收在旁边，刚刚离雪', () => {
+  const one = right.filter((x) => x.def.kind !== 'clip' && x.motion.at(0).bare);
+  it('在里面', () => expect(one.length).toBeGreaterThan(0));
+  it.each(one.map((x) => [x.name, x.motion] as const))('%s', (_, m) => {
+    for (const p of poses(m)) {
+      const { origin, frame } = p.ski[p.ch.bare!];
+      const sole = Math.min(...[-0.13, 0.13].map((d) => mad(origin, frame.fwd, d)[1]));
+      expect(sole).toBeGreaterThan(0.03);
+      expect(sole).toBeLessThan(0.1);
+      expect(dist(p.leg.L.ankle, p.leg.R.ankle)).toBeLessThan(0.3);
+      expect(dist(p.leg.L.knee, p.leg.R.knee)).toBeGreaterThan(0.14);
+    }
+  });
+});
+
 describe('要抬脚，重量先移走', () => {
   const lifted = right.filter((x) => poses(x.motion).some((p) => p.ch.liftL > 0.01 || p.ch.liftR > 0.01));
   it.each(lifted.map((x) => [x.name, x.motion] as const))('%s：脚离雪以后，那只脚上不到一成重量', (_, m) => {

@@ -389,11 +389,11 @@ export function turnChannels(s: Timed, p: number, beat?: Beat): Channels {
 
   let lagL = 0;
   let lagR = 0;
-  if (s.bare) [idleL, idleR] = s.bare === 'L' ? [1, 0] : [0, 1];
-  if (s.bare === 'L') {
-    [liftL, pitchL, loadR, lagL] = [0.17, 7 * DEG, 1, -0.1];
-  } else if (s.bare === 'R') {
-    [liftR, pitchR, loadR, lagR] = [0.17, 7 * DEG, 0, -0.1];
+  if (s.bare) {
+    // 没穿板的脚收在另一只靴子旁边，刚刚离雪。在弯里侧，小腿跟着另一条腿一起倾，不然两个膝盖会撞上；到了弯外侧就自然垂着
+    const hang = (mine: Side) => E * lerp(0.3, 0.85, ramp(mine === 'L' ? rel : -rel, -0.4, 0.4));
+    if (s.bare === 'L') [liftL, pitchL, loadR, lagL, idleL, edgeL] = [0.07, 6 * DEG, 1, -0.05, 1, hang('L')];
+    else [liftR, pitchR, loadR, lagR, idleR, edgeR] = [0.07, 6 * DEG, 0, -0.05, 1, hang('R')];
   }
   if (s.shuffle) lagL = 0.13 * Math.sin(TAU * s.shuffle * P);
   if (s.shuffle) lagR = -lagL;
