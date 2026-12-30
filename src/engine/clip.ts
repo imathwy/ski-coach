@@ -1,5 +1,5 @@
 /** 单段动作：每个量各写一串关键帧。两块板各走各的动作（爬坡、蹬冰、葫芦步）也在这里 */
-import { ArmSpec, arm, pushing } from './arms';
+import { ArmSpec, Tap, arm, pushing, tapping, touchSpot } from './arms';
 import { DEG, Key, V3, clamp, headingFwd, headingLeft, keys, mod, smooth } from './math';
 import type { Loop, Motion, Prop } from './motion';
 import { G, Hop, N, hopping, integrate, leap, sample, wedgeStance } from './path';
@@ -69,6 +69,8 @@ export interface ClipSpec {
   /** 每个循环的点杖时刻（秒占比），右手 / 左手 */
   plantR?: number;
   plantL?: number;
+  /** 杖尖点在手的外侧、前方多远（米），按住几秒。不写就是换弯时那样，往前轻轻一点 */
+  tap?: { out?: number; fwd?: number; stay?: number };
   /** 手臂用的转弯信号 */
   turn?: Track;
   /** 双杖撑滑：0 = 手在前插杖，1 = 推到身后 */
@@ -311,69 +313,98 @@ export function clip(c: ClipSpec): Motion {
   const hop = hopping(c.hops, c.T, c.loop === 'cycle');
   /** 站着不滑，板子才会在雪上印出一格一格 */
   const prints = !!feet && c.speed === 0;
-  const near = (at: number | undefined, p: number) => {
-    if (at === undefined) return null;
-    const span = 0.55 / c.T;
-    const d = per ? mod(p - at + 0.5, 1) - 0.5 : p - at;
-    return Math.abs(d) < span ? d / span : null;
+
+  /** 点杖要提前几秒把杖荡出去 */
+  const LEAD = 0.55;
+  const hasPoles = c.poles ?? true;
+  const drift = (feet ?? path!).drift;
+  /** 点一下杖：碰到雪的时候杖尖在哪，后来就一直在哪，直到收起来 */
+  const tapper = (side: Side, at: number | undefined): ((p: number, x: number, z: number) => Tap | null) => {
+    if (at === undefined || !hasPoles) return () => null;
+    const then = body(at);
+    const spot = touchSpot(then, side, arms === 'double' ? 'near' : 'one', c.tap);
+    const [wx, wz] = [then.x + spot[0], then.z + spot[1]];
+    const round = c.tap?.fwd === undefined ? undefined : Math.atan2(c.tap.out ?? 0.2, c.tap.fwd) / DEG;
+    return (p, x, z) => {
+      const lead = LEAD / c.T;
+      const dp = per ? mod(p - at + lead, 1) - lead : p - at;
+      const beat = tapping(dp * c.T, LEAD, c.tap?.stay, 0.7);
+      if (!beat) return null;
+      // 这一下是上个循环点的，还是下个循环要点的
+      const lap = Math.round(p - at - dp);
+      return { ...beat, round, spot: dp <= 0 ? spot : [wx + drift[0] * lap - x, wz + drift[1] * lap - z] };
+    };
   };
+  const tapL = tapper('L', c.plantL);
+  const tapR = tapper('R', c.plantR);
 
   return {
     T: c.T,
     loop: c.loop,
     slope: c.slope,
-    poles: c.poles ?? true,
+    poles: hasPoles,
     props: c.props,
     prints,
     face: c.face,
-    drift: (feet ?? path!).drift,
+    drift,
     at(p) {
-      const w = wedge(p) * DEG;
-      const we = wedgeEdge(p) * DEG * clamp(w / (15 * DEG), 0, 1.6) + inner(p) * DEG;
-      const y = yaw(p) * DEG;
-      const e = edge(p) * DEG;
+      const b = body(p);
       const sig = turn(p);
-      const [plantL, plantR] = [near(c.plantL, p), near(c.plantR, p)];
-      const tl = tipLead(p) / 2;
-      const d = dir(p) * DEG;
-      const at = path
-        ? { x: path.x(p), z: path.z(p), yawL: y - w, yawR: y + w, stance: wedgeStance(w, stance(p)), leadL: tl, leadR: -tl, dirL: d, dirR: d, liftL: 0, liftR: 0, printL: -1, printR: -1 }
-        : place(p, y);
-      return leap(
-        {
-          ...at,
-          dir: d,
-          speed: speed(p),
-          air: 0,
-          bare: c.bare,
-          yawL: at.yawL - crossL(p) * DEG,
-          yawR: at.yawR + crossR(p) * DEG,
-          edgeL: e - we + soloL(p) * DEG,
-          edgeR: e + we + soloR(p) * DEG,
-          liftL: at.liftL + liftL(p),
-          liftR: at.liftR + liftR(p),
-          pitchL: tailL(p) * DEG,
-          pitchR: tailR(p) * DEG,
-          loadR: loadR(p),
-          flex: flex(p),
-          lean: Math.atan(force.gx(p) * Math.cos(y) - force.gz(p) * Math.sin(y)),
-          torsoLean: torsoLean(p) * DEG,
-          torsoYaw: torso(p) * DEG,
-          headYaw: head(p) * DEG,
-          fore: fore(p),
-          pitch: pitch(p),
-          gx: force.gx(p) + sit(p) * Math.cos(y),
-          gz: force.gz(p) - sit(p) * Math.sin(y),
-          bias: bias(p),
-          follow: 0,
-          armL: push ? pushing(push(p)) : arm(arms, 'L', { turn: sig, plant: plantL, other: plantR }),
-          armR: push ? pushing(push(p)) : arm(arms, 'R', { turn: sig, plant: plantR, other: plantL }),
-        },
-        hop,
-        p,
-      );
+      const [tL, tR] = [tapL(p, b.x, b.z), tapR(p, b.x, b.z)];
+      const k = push ? push(p) : 0;
+      return {
+        ...b,
+        armL: { ...(push ? pushing(k, tL) : arm(arms, 'L', { turn: sig, tap: tL })), empty: !hasPoles },
+        armR: { ...(push ? pushing(k, tR) : arm(arms, 'R', { turn: sig, tap: tR })), empty: !hasPoles },
+      };
     },
   };
+
+  /** 除了手臂，这一刻身体的全部通道 */
+  function body(p: number): Channels {
+    const w = wedge(p) * DEG;
+    const we = wedgeEdge(p) * DEG * clamp(w / (15 * DEG), 0, 1.6) + inner(p) * DEG;
+    const y = yaw(p) * DEG;
+    const e = edge(p) * DEG;
+    const tl = tipLead(p) / 2;
+    const d = dir(p) * DEG;
+    const at = path
+      ? { x: path.x(p), z: path.z(p), yawL: y - w, yawR: y + w, stance: wedgeStance(w, stance(p)), leadL: tl, leadR: -tl, dirL: d, dirR: d, liftL: 0, liftR: 0, printL: -1, printR: -1 }
+      : place(p, y);
+    return leap(
+      {
+        ...at,
+        dir: d,
+        speed: speed(p),
+        air: 0,
+        bare: c.bare,
+        yawL: at.yawL - crossL(p) * DEG,
+        yawR: at.yawR + crossR(p) * DEG,
+        edgeL: e - we + soloL(p) * DEG,
+        edgeR: e + we + soloR(p) * DEG,
+        liftL: at.liftL + liftL(p),
+        liftR: at.liftR + liftR(p),
+        pitchL: tailL(p) * DEG,
+        pitchR: tailR(p) * DEG,
+        loadR: loadR(p),
+        flex: flex(p),
+        lean: Math.atan(force.gx(p) * Math.cos(y) - force.gz(p) * Math.sin(y)),
+        torsoLean: torsoLean(p) * DEG,
+        torsoYaw: torso(p) * DEG,
+        headYaw: head(p) * DEG,
+        fore: fore(p),
+        pitch: pitch(p),
+        gx: force.gx(p) + sit(p) * Math.cos(y),
+        gz: force.gz(p) - sit(p) * Math.sin(y),
+        bias: bias(p),
+        follow: 0,
+        armL: arm('ready', 'L', { turn: 0 }),
+        armR: arm('ready', 'R', { turn: 0 }),
+      },
+      hop,
+      p,
+    );
+  }
 
   /** 两只脚的实际位置，换算成“中点 + 站宽 + 前后错开” */
   function place(p: number, y: number): Pick<Channels, 'x' | 'z' | 'yawL' | 'yawR' | 'stance' | 'leadL' | 'leadR' | 'dirL' | 'dirR' | 'liftL' | 'liftR' | 'printL' | 'printR'> {

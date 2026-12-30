@@ -225,6 +225,45 @@ describe('弯里骨盆是平的：角度从胯里折出来，内侧的胯不往�
   });
 });
 
+/** 杖穿进裤腿多深（米）。腿有多粗，按画出来的算 */
+function poleInLeg(p: Pose): number {
+  let deep = 0;
+  for (const { poleGrip, poleTip } of SIDES.map((s) => p.arm[s]))
+    for (const { hip, knee, ankle } of SIDES.map((s) => p.leg[s]))
+      for (const [a, b, ra, rb] of [[ankle, knee, 0.06, 0.068], [knee, hip, 0.068, 0.088]] as const) {
+        const ab = sub(b, a);
+        for (let k = 0.05; k < 1; k += 0.05) {
+          const q = mad(poleGrip, sub(poleTip, poleGrip), k);
+          const t = Math.min(1, Math.max(0, dot(sub(q, a), ab) / dot(ab, ab)));
+          deep = Math.max(deep, lerp(ra, rb, t) - dist(q, mad(a, ab, t)));
+        }
+      }
+  return deep;
+}
+
+describe('雪杖：点下去就钉在雪上，收回来不翻跟头，不穿过腿', () => {
+  const FRAME = 1 / 30;
+  const held = right.filter((x) => x.motion.poles && x.motion.at(0).armL.pole.mode !== 'bar');
+  it.each(held.map((x) => [x.name, x.motion] as const))('%s', (_, m) => {
+    const n = Math.ceil(m.T / FRAME) - 1;
+    const all = Array.from({ length: n + 1 }, (_, i) => solvePose(sampleMotion(m, (i * FRAME) / m.T)));
+    // 坐在雪上站起来的那一段，杖本来就压在腿下面
+    const cut = all.filter((p) => p.pelvis[1] > 0.4 && poleInLeg(p) > 0.01).length;
+    expect(cut / all.length).toBeLessThan(0.03);
+    for (const s of SIDES) {
+      const pin = (i: number) => (s === 'L' ? all[i].ch.armL : all[i].ch.armR).pin;
+      const tip = (i: number) => all[i].arm[s].poleTip;
+      const own = (i: number) => sub(tip(i), [all[i].ch.x, 0, all[i].ch.z]);
+      for (let i = 1; i <= n; i++) {
+        // 杖尖相对人，一帧里最多走这么远。以前翻身的时候，一帧走一米多
+        expect(dist(own(i), own(i - 1))).toBeLessThan(0.36);
+        // 刚碰到雪的那一小会儿，杖尖在雪上一动不动
+        if (i > 3 && pin(i) === 1 && pin(i - 1) === 1 && pin(i - 3) < 1 && all[i].ch.air === 0) expect(dist(tip(i), tip(i - 1))).toBeLessThan(0.05);
+      }
+    }
+  });
+});
+
 describe('倒着滑，眼睛看得到山下', () => {
   const back = right.filter(({ motion }) => PHASES.every((p) => Math.cos(motion.at(p).yawL) < -0.8) && motion.at(0.3).speed > 0);
   it('倒滑八字在里面', () => expect(back.length).toBeGreaterThan(1));

@@ -7,7 +7,7 @@
  *   p = 0.5  换弯（板头朝左坡），接着向右转
  *   p = 0.75 右弯弯中
  */
-import { ArmSpec, arm } from './arms';
+import { ArmSpec, Tap, arm, tapping, touchSpot } from './arms';
 import { DEG, TAU, clamp, fract, keys, lerp, mod, plateau, ramp } from './math';
 import type { Motion } from './motion';
 import { G, Hop, flight, hopping, integrate, leap, wedgeStance } from './path';
@@ -173,8 +173,59 @@ function tiltAt(s: TurnSpec, p: number): number {
   return Math.atan(f.gx * Math.cos(f.dir) - f.gz * Math.sin(f.dir));
 }
 
-/** 把一个完整循环的相位与参数，变成姿态通道（不含路径位置） */
-export function turnChannels(s: TurnSpec, p: number): Channels {
+/** 从 from 起再过 span 个循环，人往 x、往 z 各走了多远 */
+function moved(s: TurnSpec, from: number, span: number): [number, number] {
+  let [x, z] = [0, 0];
+  for (let i = 0; i <= 4; i++) {
+    const p = from + (span * i) / 4;
+    const d = -s.A * DEG * Math.cos(TAU * warpOf(s.hold, p));
+    const v = pace(s, p) * (i % 4 === 0 ? 1 : i % 2 ? 4 : 2);
+    x += Math.sin(d) * v;
+    z += Math.cos(d) * v;
+  }
+  const h = (span * s.T) / 12;
+  return [x * h, z * h];
+}
+
+/** 第几个弯，它开始了几秒，离下一个弯还有几秒（负数） */
+interface Beat {
+  i: number;
+  now: number;
+  next: number;
+}
+
+/** 两根一起点时，伸到另一边去的那只手碰一下就抬起来，几秒 */
+const FAR = 0.05;
+
+/** 点杖：每个弯开始的那一下，弯里侧的杖尖碰到雪。提前把杖荡出去，碰到以后杖尖不动，人从旁边滑过去 */
+function taps(s: TurnSpec, p: number, beat?: Beat): Record<Side, Tap | null> {
+  const out: Record<Side, Tap | null> = { L: null, R: null };
+  if (!s.plant || !s.poles) return out;
+  const half = (beat ? beat.i % 2 : mod(p, 1) < 0.5 ? 0 : 1) / 2;
+  const now = beat ? beat.now : (mod(p, 1) - half) * s.T;
+  const next = beat ? beat.next : now - s.T / 2;
+  for (const [start, t] of [[half, now], [half + 0.5, next]]) {
+    const near: Side = start % 1 ? 'R' : 'L';
+    const both = s.arms === 'double';
+    const lead = clamp(0.13 * s.T, 0.5, 0.8);
+    const [a, b] = [tapping(t, lead), both ? tapping(t, lead, FAR, 0.8) : null];
+    if (!a && !b) continue;
+    const then = turnChannels({ ...s, plant: false }, start);
+    const at = (side: Side, kind: 'one' | 'near' | 'far'): [number, number] => {
+      const q = touchSpot(then, side, kind);
+      const after = kind === 'far' ? Math.min(t, FAR) : t;
+      const [x, z] = after > 0 ? moved(s, start, after / s.T) : [0, 0];
+      return [q[0] - x, q[1] - z];
+    };
+    if (a) out[near] = { ...a, spot: at(near, both ? 'near' : 'one') };
+    const far = near === 'L' ? 'R' : 'L';
+    if (b) out[far] = { ...b, spot: at(far, 'far'), far: true };
+  }
+  return out;
+}
+
+/** 把一个完整循环的相位与参数，变成姿态通道（不含路径位置）。beat 只有大小一路在变的弯才要写 */
+export function turnChannels(s: TurnSpec, p: number, beat?: Beat): Channels {
   const W = warpOf(s.hold, p);
   const s0 = Math.sin(TAU * W);
   const sig = Math.sign(s0) * Math.pow(Math.abs(s0), s.sharp);
@@ -271,14 +322,7 @@ export function turnChannels(s: TurnSpec, p: number): Channels {
   // 眼睛先到：头总是比板子早一点转向要去的地方
   const ahead = -s.A * DEG * Math.cos(TAU * warpOf(s.hold, p + 0.07));
 
-  // 点杖：左弯快结束时点右杖（p=0.5），右弯快结束时点左杖（p=0）
-  const span = 0.13;
-  const near = (c: number) => {
-    const d = mod(P - c + 0.5, 1) - 0.5;
-    return Math.abs(d) < span ? d / span : null;
-  };
-  const plantR = s.plant ? near(0.5) : null;
-  const plantL = s.plant ? near(0) : null;
+  const tap = taps(s, p, beat);
   const flat = 1 - clamp(w / (12 * DEG), 0, 1);
 
   return {
@@ -315,8 +359,8 @@ export function turnChannels(s: TurnSpec, p: number): Channels {
     gz,
     bias: bias < 0 ? loadR : bias,
     follow: 1,
-    armL: arm(s.arms, 'L', { turn: sig, plant: plantL, other: plantR }),
-    armR: arm(s.arms, 'R', { turn: sig, plant: plantR, other: plantL }),
+    armL: { ...arm(s.arms, 'L', { turn: sig, tap: tap.L }), empty: !s.poles },
+    armR: { ...arm(s.arms, 'R', { turn: sig, tap: tap.R }), empty: !s.poles },
   };
 }
 
@@ -399,7 +443,8 @@ export function line(spec: Partial<TurnSpec>, seq: readonly Leg[], over: Partial
       const [x, y] = [from[n], to[n]];
       if (typeof x === 'number' && typeof y === 'number') s[n] = lerp(x, y, near);
     }
-    return { s, i, q, P: (i % 2) / 2 + q / 2 };
+    const now = t - starts[i] - a.wait;
+    return { s, i, q, P: (i % 2) / 2 + q / 2, beat: { i, now, next: now - a.T / 2 - b.wait } };
   };
   const dir = (p: number) => {
     const { s, P } = state(p);
@@ -424,8 +469,8 @@ export function line(spec: Partial<TurnSpec>, seq: readonly Leg[], over: Partial
       return { i, q };
     },
     at(p) {
-      const { s, P } = state(p);
-      const c = turnChannels(s, P);
+      const { s, P, beat } = state(p);
+      const c = turnChannels(s, P, beat);
       // 弯型一直在变，受的力从实际走的路线上量
       const h = 0.025 / T;
       const [a, b, va, vb] = [dir(p - h), dir(p + h), speed(p - h), speed(p + h)];

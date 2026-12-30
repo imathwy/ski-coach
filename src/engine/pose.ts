@@ -13,11 +13,13 @@ import { BODY, MASS, SKI } from './body';
 import {
   DEG, UP, V3, Frame, add, clamp, cross, dot, frameFrom, headingFwd, headingLeft, len, lerp, mad, mix3, mul, norm, ramp, sub, toWorld,
 } from './math';
+import { holdPoles, reachArm } from './poles';
 
 export type Side = 'L' | 'R';
 
 export type PoleMode =
-  | { mode: 'free'; dir: V3 }
+  /** 杖朝哪，相对胸口：[向外, 向上, 向前]。swing = 正在荡杖，0..1：杖尖离开雪，手别太低 */
+  | { mode: 'free'; dir: V3; swing?: number }
   /** 两根雪杖横着，双手一起端住 */
   | { mode: 'bar'; row: number }
   /** 杖尖拖在雪面上：side = 离靴子多远，back = 落在身后多少 */
@@ -37,6 +39,12 @@ export interface ArmChannels {
   /** 手贴在膝盖的哪一侧：1 = 外侧，-1 = 内侧，0 = 正上方 */
   press: number;
   pole: PoleMode;
+  /** 0..1：杖尖在雪上钉得多牢。点杖时从 0 到 1，人滑过去再到 0 */
+  pin: number;
+  /** 杖尖钉在哪：从人站的地方往 x、往 z 各多少米 */
+  spot: readonly [x: number, z: number];
+  /** 手里没有杖 */
+  empty?: boolean;
 }
 
 export interface Channels {
@@ -226,19 +234,6 @@ function shankEdge(ankle: V3, knee: V3, yaw: number): number {
   return Math.atan2(dot(s, headingLeft(yaw)), s[1]);
 }
 
-function solveArm(shoulder: V3, target: V3, pole: V3): { elbow: V3; hand: V3 } {
-  const { upperArm: U, foreArm: F } = BODY;
-  const d0 = sub(target, shoulder);
-  const d = clamp(len(d0), 0.1, (U + F) * 0.985);
-  const n = norm(d0);
-  const hand = mad(shoulder, n, d);
-  const a = (U * U - F * F + d * d) / (2 * d);
-  const r = Math.sqrt(Math.max(0, U * U - a * a));
-  let p = mad(pole, n, -dot(pole, n));
-  p = norm(p);
-  return { elbow: add(mad(shoulder, n, a), mul(p, r)), hand };
-}
-
 export function solvePose(ch: Channels): Pose {
   const yaw = (ch.yawL + ch.yawR) / 2;
   const f = headingFwd(yaw);
@@ -268,6 +263,7 @@ export function solvePose(ch: Channels): Pose {
   /** 上一次离合力线多远、改了多少倾斜：两次一比，就知道该再倾多少，几步就收敛 */
   let [off0, dl0] = [0, 0];
   let pose!: Pose;
+  let armFrame!: Frame;
 
   for (let iter = 0; iter < 7; iter++) {
     const pl = Math.tan(clamp(pelvisRoll(lean, ch.torsoLean, ch.liftL, ch.liftR), -1.1, 1.1));
@@ -315,7 +311,7 @@ export function solvePose(ch: Channels): Pose {
     const arms = {} as Record<Side, ArmPose>;
     // 手的参考系：跟着胸口转，但高度方向更接近竖直，这样双手端平
     const armUp = norm(mix3(UP, upS, 0.45));
-    const armFrame = frameFrom(armUp, tf);
+    armFrame = frameFrom(armUp, tf);
     const shoulderMid = mad(neck, upS, -BODY.shoulderDrop);
     (['L', 'R'] as Side[]).forEach((s) => {
       const sg = s === 'L' ? 1 : -1;
@@ -334,11 +330,8 @@ export function solvePose(ch: Channels): Pose {
         target = mix3(target, add(mad(mad(knee, ski.frame.lat, sg * a.press * 0.105), UP, 0.03 + 0.055 * side), mul(ski.frame.fwd, 0.02 + 0.05 * side)), a.toKnee);
       }
       if (a.toBack > 0) target = mix3(target, toWorld(waist, chestFrame, sg * 0.23, 0.01, -0.15), a.toBack);
-      const elbowHint = norm(add(add(mul(UP, -0.6), mul(armFrame.lat, sg * 0.75)), mul(armFrame.fwd, -0.35)));
-      const { elbow, hand } = solveArm(sh, target, elbowHint);
-      arms[s] = { shoulder: sh, elbow, hand, poleGrip: hand, poleTip: hand };
+      arms[s] = reachArm(sh, target, armFrame, sg);
     });
-    placePoles(ch, arms, armFrame, { L: skiL, R: skiR }, f, l);
 
     const com = centreOfMass({ L: { ankle: aL, knee: kL, hip: hipL }, R: { ankle: aR, knee: kR, hip: hipR } }, arms, pelvis, waist, neck, head);
     const support = add(mul([gL[0], 0, gL[2]], wL), mul([gR[0], 0, gR[2]], wR));
@@ -379,6 +372,7 @@ export function solvePose(ch: Channels): Pose {
     if (ch.pitchR === 0) edgeR = lerp(edgeR, eR, 0.9) + dl * ch.follow;
     else if (iter > 3 && loose(aR, kR, skiR)) edgeR = eR;
   }
+  holdPoles(ch, pose.arm, armFrame, pose.ski, pose.leg);
   return ch.air > 0 ? raise(pose, ch.air) : pose;
 }
 
@@ -400,61 +394,6 @@ function raise(p: Pose, h: number): Pose {
     head: up(p.head),
     com: up(p.com),
   };
-}
-
-function placePoles(
-  ch: Channels,
-  arms: Record<Side, ArmPose>,
-  armFrame: Frame,
-  skis: Record<Side, SkiPose>,
-  f: V3,
-  l: V3,
-) {
-  const bar = ch.armL.pole.mode === 'bar' && ch.armR.pole.mode === 'bar';
-  if (bar) {
-    // 两根杖并在一起横在胸前，双手一起端住
-    const c = mix3(arms.L.hand, arms.R.hand, 0.5);
-    const axis = norm(sub(arms.L.hand, arms.R.hand));
-    (['L', 'R'] as Side[]).forEach((s, i) => {
-      const p = (s === 'L' ? ch.armL.pole : ch.armR.pole) as { row: number };
-      const o = mad(mad(c, armFrame.up, p.row * 0.034), armFrame.fwd, 0.02);
-      const sgn = i === 0 ? 1 : -1;
-      arms[s].poleGrip = mad(o, axis, sgn * BODY.pole * 0.5);
-      arms[s].poleTip = mad(o, axis, -sgn * BODY.pole * 0.5);
-    });
-    return;
-  }
-  (['L', 'R'] as Side[]).forEach((s) => {
-    const sg = s === 'L' ? 1 : -1;
-    const spec = s === 'L' ? ch.armL.pole : ch.armR.pole;
-    const hand = arms[s].hand;
-    let dir: V3;
-    if (spec.mode === 'free') {
-      dir = norm(toWorld([0, 0, 0], armFrame, sg * spec.dir[0], spec.dir[1], spec.dir[2]));
-    } else if (spec.mode === 'drag') {
-      const o = skis[s].origin;
-      const goal: V3 = add([o[0], 0.01, o[2]], add(mul(l, sg * spec.side), mul(f, -spec.back)));
-      dir = norm(sub(goal, hand));
-      // 杖长固定：保持杖尖落在雪面上
-      const drop = clamp(hand[1] / BODY.pole, 0.05, 0.98);
-      const flat = norm([dir[0], 0, dir[2]]);
-      const hor = Math.sqrt(1 - drop * drop);
-      dir = [flat[0] * hor, -drop, flat[2] * hor];
-    } else {
-      dir = [0, -1, 0];
-    }
-    arms[s].poleGrip = hand;
-    let tip = mad(hand, dir, BODY.pole);
-    if (tip[1] < 0.0) {
-      // 杖尖不穿进雪里：绕着手往后让
-      const drop = clamp(hand[1] / BODY.pole, 0, 0.999);
-      const h2: V3 = [dir[0], 0, dir[2]];
-      const flat = len(h2) > 1e-4 ? norm(h2) : mul(f, -1);
-      const hor = Math.sqrt(1 - drop * drop);
-      tip = add(hand, mul([flat[0] * hor, -drop, flat[2] * hor], BODY.pole));
-    }
-    arms[s].poleTip = tip;
-  });
 }
 
 function centreOfMass(leg: Record<Side, LegPose>, arm: Record<Side, ArmPose>, pelvis: V3, waist: V3, neck: V3, head: V3): V3 {
@@ -495,8 +434,21 @@ export function mixChannels(a: Channels, b: Channels, t: number): Channels {
 
 function mixArm(a: ArmChannels, b: ArmChannels, t: number): ArmChannels {
   let pole: PoleMode = t < 0.5 ? a.pole : b.pole;
-  if (a.pole.mode === 'free' && b.pole.mode === 'free') pole = { mode: 'free', dir: norm(mix3(a.pole.dir, b.pole.dir, t)) };
+  if (a.pole.mode === 'free' && b.pole.mode === 'free') pole = { mode: 'free', dir: norm(mix3(a.pole.dir, b.pole.dir, t)), swing: lerp(a.pole.swing ?? 0, b.pole.swing ?? 0, t) };
   else if (a.pole.mode === 'drag' && b.pole.mode === 'drag')
     pole = { mode: 'drag', side: lerp(a.pole.side, b.pole.side, t), back: lerp(a.pole.back, b.pole.back, t) };
-  return { hand: mix3(a.hand, b.hand, t), toBoot: lerp(a.toBoot, b.toBoot, t), toKnee: lerp(a.toKnee, b.toKnee, t), toBack: lerp(a.toBack, b.toBack, t), press: lerp(a.press, b.press, t), pole };
+  // 一边点杖、一边不点：杖尖还是那个杖尖，只是慢慢松开
+  const pin = lerp(a.pin, b.pin, t);
+  const k = pin > 0 ? (b.pin * t) / pin : 0;
+  return {
+    hand: mix3(a.hand, b.hand, t),
+    toBoot: lerp(a.toBoot, b.toBoot, t),
+    toKnee: lerp(a.toKnee, b.toKnee, t),
+    toBack: lerp(a.toBack, b.toBack, t),
+    press: lerp(a.press, b.press, t),
+    pole,
+    pin,
+    spot: [lerp(a.spot[0], b.spot[0], k), lerp(a.spot[1], b.spot[1], k)],
+    empty: t < 0.5 ? a.empty : b.empty,
+  };
 }
