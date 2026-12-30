@@ -153,27 +153,29 @@ export const TWO_PLANTS: ClipSpec = { T: 2, loop: 'cycle', slope: 6, dir: 0, spe
 /** 直滑着前后搓脚 */
 export const SCUFF: ClipSpec = { T: 1.6, loop: 'cycle', slope: 6, dir: 0, speed: 2.8, tipLead: [[0, 0.26], [0.5, -0.26]], flex: 0.36, torso: 0 };
 
-/** 跳转：两板同时离开雪面，在空中转到另一边 */
-export const hopTurn = (T: number, h: number, yaw: number, speed: number, slope: number): ClipSpec => {
+/** 跳转：横着站住，两板同时离开雪面，在空中转到另一边，落地就咬住。只在空中往山下走，down = 走多快（米/秒） */
+export const hopTurn = (T: number, h: number, yaw: number, down: number, slope: number): ClipSpec => {
   const air = (2 * Math.sqrt((2 * h) / 9.81)) / T;
   const [a, b] = [0.2, 0.7];
+  // 蹬出去的那一下，人才开始往山下走；板子一落地，十分之一秒里就停住
+  const go = (at: number): [number, number][] => [[at - 0.12 / T, 0], [at, down], [at + air, down], [at + air + 0.1 / T, 0]];
   return {
-    T, loop: 'cycle', slope, dir: 0, speed, hops: [[a, h], [b, h]],
+    T, loop: 'cycle', slope, dir: 0, speed: [...go(a), ...go(b)], hops: [[a, h], [b, h]],
     yaw: [[0, -yaw], [a - 0.02, -yaw], [a + air * 0.94, yaw], [b - 0.02, yaw], [b + air * 0.94, -yaw]],
-    edge: [[0, -13], [a - 0.02, -13], [a + air * 0.9, 13], [b - 0.02, 13], [b + air * 0.9, -13]],
+    edge: [[0, -22], [a - 0.02, -20], [a + air * 0.9, 22], [b - 0.02, 20], [b + air * 0.9, -22]],
     torso: [[0, -9], [a, -5], [0.5, 9], [b, 5]], torsoLean: [[0, 7], [a, 5], [0.5, -7], [b, -5]],
     loadR: [[0, 0.32], [a, 0.36], [a + air, 0.62], [0.5, 0.68], [b, 0.64], [b + air, 0.38]],
     tipLead: [[0, -0.07], [a, -0.07], [a + air, 0.07], [b, 0.07], [b + air, -0.07]],
     flex: 0.36, plantL: a - 0.01, plantR: b - 0.01,
   };
 };
-export const HOP_TURN = hopTurn(3, 0.16, 70, 1.7, 17);
+export const HOP_TURN = hopTurn(3, 0.16, 70, 1.2, 17);
 /** 横着站在坡上，跳起来，落回原处 */
 export const HOP_ACROSS: ClipSpec = {
   T: 2.4, loop: 'cycle', slope: 15, dir: 0, speed: 0, yaw: 84, edge: 13, loadR: 0.66, torso: 22, torsoLean: -7, tipLead: 0.08, flex: 0.34, hops: [[0.4, 0.13]], plantR: 0.38,
 };
 /** 跳一下，站住三秒，再跳回来 */
-export const HOP_HOLD: ClipSpec = { ...hopTurn(6.6, 0.16, 70, 1, 17), speed: [[0, 0], [0.18, 0], [0.23, 1.7], [0.31, 0.7], [0.39, 0], [0.68, 0], [0.73, 1.7], [0.81, 0.7], [0.89, 0]] };
+export const HOP_HOLD: ClipSpec = hopTurn(6.6, 0.16, 70, 1.2, 17);
 
 /* -------------------------------------------------------------- 平地 */
 
@@ -384,12 +386,16 @@ export const SWITCH_FOOT: ClipSpec = {
   flex: [[0, 0.32], [0.42, 0.24], [0.6, 0.36], [1, 0.32]],
 };
 
-/** 原地倾内脚：站在一只脚上，另一只脚抬一点，往小脚趾那一侧倾 */
+/** 原地倾内脚：站在一只脚上，另一只脚提起一点，往小脚趾那一侧倾。倾的是脚踝：膝盖留在原处，脚往站着的那只靴子收 */
 export const TIP_FOOT: ClipSpec = {
-  T: 6, loop: 'cycle', slope: 0, dir: 0, speed: 0, yaw: 0, stance: 0.2, flex: 0.36, torso: 0,
-  loadR: [[0, 0.5], [0.08, 1], [0.4, 1], [0.5, 0.5], [0.58, 0], [0.9, 0]],
-  liftL: [[0, 0], [0.08, 0], [0.16, 0.055], [0.36, 0.055], [0.44, 0]], edgeL: [[0, 0], [0.14, 0], [0.24, 24], [0.34, 24], [0.42, 0]],
-  liftR: [[0, 0], [0.58, 0], [0.66, 0.055], [0.86, 0.055], [0.94, 0]], edgeR: [[0, 0], [0.64, 0], [0.74, -24], [0.84, -24], [0.92, 0]],
+  T: 6, loop: 'cycle', slope: 0, dir: 0, speed: 0, yawL: 0, yawR: 0, stance: 0.27, flex: 0.36, torso: 0,
+  loadR: [[0, 0.5], [0.08, 1], [0.42, 1], [0.5, 0.5], [0.58, 0], [0.92, 0]],
+  steps: [
+    { foot: 'L', from: 0.13, to: 0.23, side: 0.175, lift: 0 }, { foot: 'L', from: 0.34, to: 0.42, side: 0.27, lift: 0 },
+    { foot: 'R', from: 0.63, to: 0.73, side: 0.175, lift: 0 }, { foot: 'R', from: 0.84, to: 0.92, side: 0.27, lift: 0 },
+  ],
+  liftL: [[0, 0], [0.09, 0], [0.17, 0.05], [0.36, 0.05], [0.44, 0]], edgeL: [[0, 0], [0.13, 0], [0.23, 10], [0.34, 10], [0.42, 0]],
+  liftR: [[0, 0], [0.59, 0], [0.67, 0.05], [0.86, 0.05], [0.94, 0]], edgeR: [[0, 0], [0.63, 0], [0.73, -10], [0.84, -10], [0.92, 0]],
 };
 
 /** 摔倒在山上侧，把板子收到身体下面，撑着站起来 */

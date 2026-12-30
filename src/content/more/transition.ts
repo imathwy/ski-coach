@@ -1,7 +1,7 @@
 import type { Leg } from '../../engine/motion';
 import type { Drill } from '../types';
 import { PIVOT } from '../drills/transition';
-import { HALF_SPIN, HOCKEY_LINK, HOCKEY_SAME, HOP_ACROSS, HOP_HOLD, HOP_TURN, HOURGLASS, LANES, QUARTER_SPIN, SLIP_TURN, SPIN, TRAVERSE_HOP, TWO_PLANTS } from '../moves';
+import { HALF_SPIN, HOCKEY_LINK, HOCKEY_SAME, HOP_ACROSS, HOP_HOLD, HOP_TURN, HOURGLASS, LANES, QUARTER_SPIN, SLIP_TURN, SPIN, TRAVERSE_HOP, TWO_PLANTS, hopTurn } from '../moves';
 import { BACKSEAT } from '../presets';
 import { stageById } from '../stages';
 
@@ -546,6 +546,7 @@ export const MORE_TRANSITION: Drill[] = [
         focus: '连着跳', how: '一落地就借力跳下一个，连跳 15 个。',
         dose: '3 趟', check: '最后几下，板头板尾还是一起落地？',
         stuck: { why: '腿没力了，就只甩板尾。', fix: '跳到第几个开始乱，就先只跳那么多。', see: 0 },
+        demo: { clip: hopTurn(2, 0.15, 70, 1.2, 17), beats: [[0, '蹲住，点杖'], [0.18, '跳过去'], [0.37, '咬住，马上再跳'], [0.68, '跳回来'], [0.87, '咬住，马上再跳']] },
       },
     ],
     pass: ['连跳 15 个，左右偏出不到一个板长', '每次落地都只有一声，不往下滑'],
