@@ -258,6 +258,30 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await ctx.close();
   });
 
+  /** 两张截图差在哪：几个点、在哪一块、头一个点的颜色。一样就是空的 */
+  const differ = (page, ...pair) =>
+    page.evaluate(
+      async (both) => {
+        const [a, b] = await Promise.all(
+          both.map(async (s) => {
+            const img = await createImageBitmap(new Blob([Uint8Array.from(atob(s), (c) => c.charCodeAt(0))]));
+            const g = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d');
+            g.drawImage(img, 0, 0);
+            return g.getImageData(0, 0, img.width, img.height);
+          }),
+        );
+        if (a.width !== b.width || a.height !== b.height) return `大小不同：${a.width}×${a.height}，${b.width}×${b.height}`;
+        const off = [];
+        for (let i = 0; i < a.data.length; i += 4) if ([0, 1, 2].some((k) => a.data[i + k] !== b.data[i + k])) off.push(i / 4);
+        if (!off.length) return '';
+        const [xs, ys] = [off.map((i) => i % a.width), off.map((i) => Math.floor(i / a.width))];
+        const rgb = (d) => d.data.slice(off[0] * 4, off[0] * 4 + 3).join();
+        const [lo, hi] = [(v) => v.reduce((m, x) => Math.min(m, x)), (v) => v.reduce((m, x) => Math.max(m, x))];
+        return `${off.length} 个点，横 ${lo(xs)}–${hi(xs)}、竖 ${lo(ys)}–${hi(ys)}，头一个 ${rgb(a)} → ${rgb(b)}`;
+      },
+      pair.map((s) => s.toString('base64')),
+    );
+
   it('手机开着夜间模式，浏览器还要强行反色：颜色一点不变，雪上看得清', async () => {
     const shots = [];
     for (const dark of [false, true]) {
@@ -274,10 +298,11 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
           await page.locator('.keep-field textarea').blur();
         }
         (shots[i] ??= []).push(await page.screenshot());
+        if (dark) shots[i] = `${path} ${await differ(page, ...shots[i])}`.trim();
       }
       await ctx.close();
     }
-    for (const [light, dark] of shots) assert.ok(light.equals(dark), '夜间模式下颜色变了');
+    assert.deepEqual(shots, ['go/stork/', 'about/'], '夜间模式下颜色变了');
   });
 
   it('浏览器的字号调到最大：页面不撑宽，菜单不拆字', { skip: SAFARI && '只有 Chrome 能在测试里调字号' }, async () => {
