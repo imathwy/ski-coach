@@ -3,6 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { beatAt, beatsOf, drillMotion, kindOf, mistakeMotion, runMotion } from '../content';
 import type { Drill } from '../content';
+import { clamp } from '../engine/math';
 import type { Motion } from '../engine/motion';
 import type { Pose, Side } from '../engine/pose';
 import type { Overlay } from '../engine/scene';
@@ -86,10 +87,12 @@ interface Props {
   freeze?: number | null;
   /** 手机上只留播放、进度和慢放，把地方让给下面的文字 */
   slim?: boolean;
+  /** 错的、对的可以来回换着看 */
+  onWrong?: (on: boolean) => void;
   children?: ComponentChildren;
 }
 
-export function Player({ drill, look, playing, freeze = null, slim = false, children }: Props) {
+export function Player({ drill, look, playing, freeze = null, slim = false, onWrong, children }: Props) {
   const stage = useRef<Stage | null>(null);
   const shown = useRef<Motion | null>(null);
   const dot = useRef<HTMLSpanElement>(null);
@@ -123,8 +126,10 @@ export function Player({ drill, look, playing, freeze = null, slim = false, chil
       shown.current = motion;
       s.setMotion(motion, { run: drill.terrain.run, phase: freeze ?? now, reach: drill.reach });
     }
-    // 下面留给字幕；俯视看朝向时再多留一点，箭头才不会出画面
-    s.setShift(0, look.view === 'top' && marks.includes('facing') ? 0.16 : 0.07);
+    // 下面留给字幕；俯视看朝向时再多留一点，箭头才不会出画面。小屏上“错的、对的”也在下面，比字幕高，再让开一点，板头才露得出来
+    const signs = pin.current?.parentElement;
+    const under = onWrong && signs && signs.offsetTop > signs.offsetHeight;
+    s.setShift(0, look.view === 'top' && marks.includes('facing') ? 0.16 : under ? 0.1 : 0.07);
     s.setOverlays(marks);
     s.setTuning(look.tuning ?? NO_TUNING);
     s.setWrong(reroute ? null : bad);
@@ -168,14 +173,16 @@ export function Player({ drill, look, playing, freeze = null, slim = false, chil
         row.classList.toggle('off', lift > 0.03);
       });
     }
-    // 标签不动，线头跟着身体走
+    // 标签不动，线头跟着身体走。线从标签离身体最近的地方出发，标签放在哪个角都不会从字上穿过去
     const [a, svg] = [pin.current, leader.current];
     if (!svg) return;
     svg.style.display = a && anchor.on ? '' : 'none';
     if (a && anchor.on) {
       const [ln, end] = svg.children;
-      ln.setAttribute('x1', String(a.offsetLeft + a.offsetWidth));
-      ln.setAttribute('y1', String(a.offsetTop + a.offsetHeight));
+      const box = a.parentElement!;
+      const [x, y] = [box.offsetLeft + a.offsetLeft, box.offsetTop + a.offsetTop];
+      ln.setAttribute('x1', clamp(anchor.x, x, x + a.offsetWidth).toFixed(1));
+      ln.setAttribute('y1', clamp(anchor.y, y, y + a.offsetHeight).toFixed(1));
       ln.setAttribute('x2', anchor.x.toFixed(1));
       ln.setAttribute('y2', anchor.y.toFixed(1));
       end.setAttribute('cx', anchor.x.toFixed(1));
@@ -212,8 +219,20 @@ export function Player({ drill, look, playing, freeze = null, slim = false, chil
         </svg>
         {children}
         {look.pin && (
-          <div class={`pin ${look.tone === 'wrong' ? 'pin-wrong' : ''}`} ref={pin} aria-hidden="true">
-            {look.pin}
+          <div class={`signs ${onWrong ? 'signs-both' : ''}`}>
+            {onWrong && (
+              <div class="compare" role="group" aria-label="对比">
+                <button type="button" aria-pressed={look.tone === 'wrong'} onClick={() => onWrong(true)}>
+                  错的
+                </button>
+                <button type="button" aria-pressed={look.tone !== 'wrong'} onClick={() => onWrong(false)}>
+                  对的
+                </button>
+              </div>
+            )}
+            <div class={`pin ${look.tone === 'wrong' ? 'pin-wrong' : ''}`} ref={pin} aria-hidden="true">
+              {look.pin}
+            </div>
           </div>
         )}
         {caption && <p class="caption">{caption}</p>}

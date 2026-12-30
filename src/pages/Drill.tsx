@@ -126,22 +126,18 @@ function Learn({ d }: { d: Drill }) {
       </header>
 
       <div class="learn-stage">
-        <Player drill={d} look={look} playing={playing} freeze={tab.value === 'tune' ? (d.motion.kind === 'turns' ? 0.26 : 0.55) : null}>
+        <Player
+          drill={d}
+          look={look}
+          playing={playing}
+          freeze={tab.value === 'tune' ? (d.motion.kind === 'turns' ? 0.26 : 0.55) : null}
+          onWrong={tab.value === 'wrong' ? (on) => (showWrong.value = on) : undefined}
+        >
           {tab.value === 'how' && run.value !== null && !runWrong.value && (
             <p class="now" aria-hidden="true">
               <b>{run.value + 1}</b>
               <span>{d.runs[run.value].focus}</span>
             </p>
-          )}
-          {tab.value === 'wrong' && (
-            <div class="compare" role="group" aria-label="对比">
-              <button type="button" aria-pressed={showWrong.value} onClick={() => (showWrong.value = true)}>
-                错的
-              </button>
-              <button type="button" aria-pressed={!showWrong.value} onClick={() => (showWrong.value = false)}>
-                对的
-              </button>
-            </div>
           )}
         </Player>
       </div>

@@ -59,16 +59,7 @@ export function FaultPage({ f }: { f: Fault }) {
         </h1>
       </header>
       <div class="fault-stage">
-        <Player drill={drill} look={look} playing={playing}>
-          <div class="compare" role="group" aria-label="对比">
-            <button type="button" aria-pressed={wrong.value} onClick={() => (wrong.value = true)}>
-              错的
-            </button>
-            <button type="button" aria-pressed={!wrong.value} onClick={() => (wrong.value = false)}>
-              对的
-            </button>
-          </div>
-        </Player>
+        <Player drill={drill} look={look} playing={playing} onWrong={(on) => (wrong.value = on)} />
       </div>
       <div class="fault-text">
         <h2>为什么</h2>

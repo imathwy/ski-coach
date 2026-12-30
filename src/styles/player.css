@@ -137,17 +137,22 @@
   stroke: var(--pine);
   stroke-width: 2.5;
 }
-.pin {
+/* “错的、对的”按钮和名字，在左上角叠成两行。小屏放到下面两角，见最后 */
+.signs {
   position: absolute;
+  z-index: 1;
   top: 0.75rem;
   left: 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  pointer-events: none;
+}
+.pin {
   padding: 0.35rem 0.75rem 0.4rem;
   background: var(--yellow);
   font: 400 clamp(1.35rem, 1.2rem + 0.7vw, 1.7rem) / 1.1 var(--display);
-  pointer-events: none;
-}
-.compare ~ .pin {
-  top: 4.25rem;
 }
 /* 正在演第几步 */
 .now {
@@ -175,14 +180,11 @@
   color: #fff;
 }
 .compare {
-  position: absolute;
-  z-index: 1;
-  top: 0.75rem;
-  left: 1rem;
   display: flex;
   border-radius: var(--radius);
   background: var(--snow);
   overflow: hidden;
+  pointer-events: auto;
 }
 .compare button {
   min-width: 4rem;
@@ -304,8 +306,9 @@
   display: none;
 }
 
-/* 竖着拿手机，画面矮，写字的牌子会压住头和板子。步子只留号码，名字就在下面那一行；力踩在哪收成一行 */
-@media (max-width: 40rem) {
+/* 拿着手机看，竖着、横着画面都矮，人占满了上面大半，写字的牌子会压住头和板子 */
+@media (max-width: 40rem), (orientation: landscape) and (max-height: 32rem) {
+  /* 步子只留号码，名字就在步子那一行；力踩在哪收成一行 */
   .now {
     padding: 0;
   }
@@ -318,9 +321,6 @@
     right: 0.5rem;
     padding: 0 0.5rem;
   }
-  .legend.low {
-    bottom: 0.25rem;
-  }
   .gauge {
     padding: 0;
   }
@@ -331,6 +331,30 @@
   }
   .gauge i {
     width: 2.5rem;
+  }
+  /* 名字和按钮放到下面两角：它们在的时候没有字幕，头也到不了那里。按钮在右手拇指边上；没有按钮时名字靠右，侧面看的板头都朝左 */
+  .signs {
+    inset: auto 0.5rem 0.25rem;
+    flex-flow: row-reverse wrap-reverse;
+    justify-content: space-between;
+    gap: 0.25rem 0.5rem;
+  }
+  /* 下面的雪和没选中的那个一样白，描一圈才看得出是按钮 */
+  .compare {
+    box-shadow: inset 0 0 0 2px var(--pine);
+  }
+  /* 图例跟着让：没有按钮就占左下角，有按钮就去右上角，收成窄窄两行 */
+  .signs ~ .legend {
+    inset: auto auto 0.25rem 0.5rem;
+  }
+  .signs-both ~ .legend {
+    inset: 0.25rem 0.5rem auto auto;
+  }
+  .signs ~ .legend .gauge > div {
+    display: block;
+  }
+  .signs ~ .viewer-note {
+    bottom: 3.5rem;
   }
 }
 @media (max-width: 23rem) {
