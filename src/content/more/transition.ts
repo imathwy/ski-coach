@@ -1,4 +1,4 @@
-import type { Leg } from '../../engine/motion';
+import type { ClipSpec, Leg } from '../../engine/motion';
 import type { Drill } from '../types';
 import { PIVOT } from '../drills/transition';
 import { HALF_SPIN, HOCKEY_LINK, HOCKEY_SAME, HOP_ACROSS, HOP_HOLD, HOP_TURN, HOURGLASS, LANES, QUARTER_SPIN, REST, SLIP_TURN, SPIN, TRAVERSE_HOP, TWO_PLANTS, hopTurn } from '../moves';
@@ -9,6 +9,15 @@ const mid = { ...stageById('parallel')!.demo, T: 5.8, v: 4, A: 52, skid: 14, sep
 const short = stageById('transition')!.demo;
 /** 杖一点就跳：起跳时板子刚放平，在空中换刃，落地已经踩在新的外脚上 */
 const LEAP = { ...mid, T: 4.8, lead: 0.05, hop: { n: 2, h: 0.12, at: 0.04 } };
+/** 连环急停，中间不直滑：一放开就转向另一边 */
+const HOCKEY_QUICK: ClipSpec = {
+  ...HOCKEY_LINK, T: 4.4, speed: [[0.02, 3.6], [0.24, 1.7], [0.3, 1.7], [0.52, 3.6], [0.74, 1.7], [0.8, 1.7]],
+  yaw: [[0.16, 76], [0.28, 80], [0.66, -76], [0.78, -80]], torso: [[0.2, 15], [0.28, 15], [0.7, -15], [0.78, -15]],
+  edge: [[0.08, 0], [0.14, 9], [0.22, 24], [0.29, 14], [0.36, 0], [0.58, 0], [0.64, -9], [0.72, -24], [0.79, -14], [0.86, 0]],
+  loadR: [[0.06, 0.5], [0.21, 0.76], [0.28, 0.72], [0.4, 0.5], [0.56, 0.5], [0.71, 0.24], [0.78, 0.28], [0.9, 0.5]],
+  torsoLean: [[0.04, 0], [0.13, 1], [0.23, -5], [0.36, 0], [0.54, 0], [0.63, -1], [0.73, 5], [0.86, 0]], tipLead: [[0.2, 0.09], [0.3, 0.07], [0.7, -0.09], [0.8, -0.07]],
+  flex: [[0.21, 0.52], [0.36, 0.22], [0.48, 0.14], [0.71, 0.52], [0.86, 0.22], [0.98, 0.14]],
+};
 /** 沙漏弯的前半截：从停着开始，收到最小的弯，横过来停住 */
 const SHRINKING: Leg[] = [{ ...HOURGLASS[0], ...REST }, ...HOURGLASS.slice(1, 5), { T: 3, v: 3.6, A: 42, skid: 24, sep: 0.95 }];
 /** 倒过来放大 */
@@ -217,7 +226,7 @@ export const MORE_TRANSITION: Drill[] = [
         focus: '中间不停，直接换边', how: '放开以后马上往另一边转，越连越紧。',
         dose: '4 趟', check: '换得快了，胸口还是朝着山下？',
         stuck: { why: '腿还没转完，上身就先甩过去帮忙。', fix: '慢半拍，先把腿转完再立刃。', see: 0 },
-        demo: { clip: { ...HOCKEY_LINK, T: 4.4 } },
+        demo: { clip: HOCKEY_QUICK, beats: [[0, '放开，直接转'], [0.14, '立刃，刹一下'], [0.3, '放开，直接转到另一边'], [0.64, '立刃，刹一下'], [0.8, '放开，直接转到另一边']] },
       },
     ],
     pass: ['一趟连续刹 6 下，一直在一条直线上', '左右两边声音一样短'],
