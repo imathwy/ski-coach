@@ -248,7 +248,7 @@ describe('功能', { concurrency: 4 }, () => {
   });
 
   it('动作页：地址里写着第几步，就翻到那一步，小人演那一步；退回来还在那一步', async () => {
-    const { page, ctx, errors } = await open('s/dynamic/#one-ski-1');
+    const { page, ctx, errors } = await open('s/stem/#sideslip-1');
     /** 展开的是这一步，标题在小人下面、看得见 */
     const at = async (id) => {
       await page.locator(`#${id}.on`).waitFor();
@@ -260,20 +260,20 @@ describe('功能', { concurrency: 4 }, () => {
       assert.equal(await page.evaluate(() => location.hash), `#${id}`);
       assert.equal(await text(page, '.now b'), id.split('-').pop());
     };
-    // 单脚刻滑第 1 步不行，退回更多动作里的一步
-    await page.locator('#one-ski-1 .step-back').last().click();
-    await page.waitForFunction(() => location.pathname.endsWith('/d/one-j/'));
-    await at('one-j-3');
+    // 横滑降第 1 步不行，退回更多动作里的一步
+    await page.locator('#sideslip-1 .step-back').last().click();
+    await page.waitForFunction(() => location.pathname.endsWith('/d/side-step/'));
+    await at('side-step-1');
     await page.reload();
-    await at('one-j-3');
+    await at('side-step-1');
 
     // 换一步也记着：上雪看一眼再退回来，还在这一步。收起来就不记了
-    await page.click('#one-j-2 .run-name');
+    await page.click('#side-step-2 .run-name');
     await page.click('.btn-snow-big');
     await page.waitForSelector('.go');
     await page.goBack();
-    await at('one-j-2');
-    await page.click('#one-j-2 .run-name');
+    await at('side-step-2');
+    await page.click('#side-step-2 .run-name');
     assert.equal(await page.evaluate(() => location.hash), '');
     assert.equal(await page.locator('.runs > .on').count(), 0);
     assert.deepEqual(errors, []);
@@ -733,7 +733,6 @@ describe('功能', { concurrency: 4 }, () => {
       localStorage.setItem('yitang.progress', JSON.stringify(p));
       window.dispatchEvent(new StorageEvent('storage', { key: 'yitang.progress' }));
     });
-    const tomorrow = new Date(Date.now() + 86_400_000);
     await page.evaluate(() => {
       const Real = Date;
       const ahead = 86_400_000;
@@ -744,13 +743,17 @@ describe('功能', { concurrency: 4 }, () => {
         static now = () => Real.now() + ahead;
       };
     });
+    // 按浏览器的时区算：和跑测试的机器不一定在同一个时区
+    const tomorrow = await page.evaluate(() => {
+      const [d, two] = [new Date(), (n) => String(n).padStart(2, '0')];
+      return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+    });
     await page.click('.go-side'); // 先往下练
     await page.click('.go-main');
     await hold(page);
     await page.click('.go-main');
     await page.waitForSelector('.go-ready');
-    const two = (n) => String(n).padStart(2, '0');
-    assert.deepEqual(await saved(), { last: `${tomorrow.getFullYear()}-${two(tomorrow.getMonth() + 1)}-${two(tomorrow.getDate())}`, times: 2, runs: ['y', 'y', null, null] });
+    assert.deepEqual(await saved(), { last: tomorrow, times: 2, runs: ['y', 'y', null, null] });
     await ctx.close();
   });
 

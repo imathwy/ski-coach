@@ -49,7 +49,7 @@ async function lookAround() {
   if (!navigator.onLine || !(await moved())) return;
   // 旧版本里没有这一页，多半是搬家以后才加的：不用问，直接过去
   if (route.peek().name === 'missing') return move();
-  const icon = fromIcon() ? t('。过去以后重新添加到主屏幕，旧图标没信号就打不开了', '. Once you’re there, add it to your home screen again. The old icon won’t open without a signal') : '';
+  const icon = fromIcon() ? t('。过去以后，重新添加到主屏幕', '. Once you’re there, add it to your home screen again') : '';
   say('update-moved', t('网站换地址了', 'This site has moved') + icon, t('过去', 'Go there'), t('正在过去', 'On the way'), () => void move());
 }
 
