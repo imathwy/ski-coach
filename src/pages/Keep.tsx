@@ -35,9 +35,14 @@ export function Keep() {
   useEffect(() => {
     const read = () => {
       if (!location.hash.startsWith('#p=')) return;
-      incoming.value = unpack(location.hash);
-      bad.value = !incoming.value;
-      mode.value = incoming.value ? 'incoming' : 'paste';
+      const got = unpack(location.hash);
+      // 从旧地址搬过来的（src/offline.ts），是自己的进度，不用再问一次
+      if (got?.whole && location.search === '?moved') take(got.from);
+      else {
+        incoming.value = got;
+        bad.value = !got;
+        mode.value = got ? 'incoming' : 'paste';
+      }
       document.getElementById('data')?.scrollIntoView();
     };
     read();
@@ -59,7 +64,7 @@ export function Keep() {
   };
   const leave = (to: Mode) => {
     // 在别的 App 里并进来的，链接留着：再选“在浏览器打开”，进度还能跟过去
-    if (location.hash.startsWith('#p=') && !(to === 'done' && inApp())) history.replaceState(history.state, '', `${location.pathname}#data`);
+    if (location.hash.startsWith('#p=')) history.replaceState(history.state, '', location.pathname + (to === 'done' && inApp() ? location.hash : '#data'));
     mode.value = to;
   };
   const take = (p: Progress) => {

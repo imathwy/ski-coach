@@ -145,7 +145,7 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await ctx.close();
   });
 
-  it('换了域名：新网站能用了才说，连不上就不走，带着进度过去；没并进来，回旧地址还能再带一次', async (t) => {
+  it('换了域名：新网站能用了才说，连不上就不走，过去以后进度自动并好；旧地址还打得开，还能再带一次', async (t) => {
     mkdirSync('.work', { recursive: true });
     const dir = mkdtempSync('.work/e2e-');
     const [key, cert] = [`${dir}/key.pem`, `${dir}/cert.pem`];
@@ -153,6 +153,8 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     const tls = { key: readFileSync(key), cert: readFileSync(cert) };
     const [old, plain, next] = [await serve(), await serve(), await serve({ tls })];
     const servers = [old, plain, next];
+    // 新网站要用另一个主机名，和真的一样：主机名相同时，Safari 不再打开旧网站离线存着的那一份
+    const there = next.url.replace('127.0.0.1', 'localhost');
     // 中途失败也要关，不然整个测试进程不会退出
     t.after(() => {
       for (const s of servers) s.close();
@@ -200,7 +202,7 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     to = `https://127.0.0.1:${stale.address().port}`;
     await quiet('新网站还没重新生成，页面是坏的');
 
-    to = next.url;
+    to = there;
     await back();
     await bar('网站换地址了');
     // 提示出来以后没信号了：人留在这里，不会撞上报错页
@@ -209,20 +211,19 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await bar('还连不上');
     await ctx.setOffline(false);
     await page.click('.update button');
-    await page.waitForURL((u) => u.href.startsWith(`${next.url}about/#p=`));
-    const offered = page.locator('.keep', { hasText: '链接里有一份进度：练过 1 个' });
-    await offered.waitFor();
-    // 没并进来就走了：旧地址还打得开，还能再带一次
-    await page.click('button:text-is("取消")');
+    /** 到了新网站，进度已经并好，地址里不留搬家的记号：转发给别人，不能一打开就并进去 */
+    const arrived = async () => {
+      await page.waitForURL(`${there}about/#data`);
+      await page.locator('.keep', { hasText: '并好了。现在练过 1 个' }).waitFor();
+      const { drills } = await page.evaluate(() => JSON.parse(localStorage.getItem('yitang.progress')));
+      assert.deepEqual(drills.tap.runs, ['y', 'y', null]);
+    };
+    await arrived();
     await back('d/tap/');
     await ready(page);
     await bar('网站换地址了');
     await page.click('.update button');
-    await offered.waitFor();
-    await page.click('button:text-is("并进来")');
-    await page.locator('.keep', { hasText: '并好了' }).waitFor();
-    const { drills } = await page.evaluate(() => JSON.parse(localStorage.getItem('yitang.progress')));
-    assert.deepEqual(drills.tap.runs, ['y', 'y', null]);
+    await arrived();
 
     // 从主屏幕的图标打开的：安卓过去以后重新加一个图标；iPhone 的图标各存各的，要把进度复制过去
     await back();
@@ -233,7 +234,7 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await back();
     await page.click('.update button:text-is("怎么搬")');
     await bar('新地址复制好了，带着进度');
-    assert.ok((await page.evaluate(() => window.copied)).startsWith(`${next.url}about/#p=1~~.`));
+    assert.ok((await page.evaluate(() => window.copied)).startsWith(`${there}about/#p=1~~.`));
     await page.click('.update button');
     assert.equal(await page.locator('.update').count(), 0);
     await ctx.close();

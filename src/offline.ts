@@ -47,18 +47,18 @@ async function moved(): Promise<string> {
 
 /** 新网站上的这一页 */
 const there = (home: string) => home + location.pathname.slice(BASE.length) + location.hash;
-/** 有练习进度的，去新网站的说明页，进度放在链接里，到了那边点一下并进去 */
-function withProgress(home: string) {
+/** 有练习进度的，去新网站的说明页，进度放在链接里。带着 ?moved，到了那边直接并好（src/pages/Keep.tsx），不带的先问一句 */
+function withProgress(home: string, mark = '') {
   const p = progress.peek();
-  return Object.keys(p.drills).length || p.exams ? `${home}about/#p=${pack(p)}` : there(home);
+  return Object.keys(p.drills).length || p.exams ? `${home}about/${mark}#p=${pack(p)}` : there(home);
 }
 
-/** 问要不要过去。离线存着的这一份不撤：路上没信号，或者到了那边没点“并进来”，回来还在，能再带一次 */
+/** 问要不要过去。离线存着的这一份不撤：路上没信号，回来还在 */
 const ask = (words: string): void =>
   say('update-moved', words, t('过去', 'Go there'), t('正在过去', 'On the way'), async () => {
     const home = await moved();
     if (!home) return ask(t('还连不上，过一会儿再点', 'Can’t reach it yet. Try again in a bit'));
-    location.href = withProgress(home);
+    location.href = withProgress(home, '?moved');
     setTimeout(ask, 5000, words); // 按“返回”回到这一页的，还能再点
   });
 

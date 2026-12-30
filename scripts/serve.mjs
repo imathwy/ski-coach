@@ -32,7 +32,12 @@ export function serve({ dir = 'dist', base = process.env.BASE_PATH ?? '/ski-coac
     return send(join(dir, '404.html'), 404);
   };
   const server = tls ? createSecure(tls, answer) : createServer(answer);
-  return new Promise((done) => server.listen(port, '127.0.0.1', () => done({ url: `http${tls ? 's' : ''}://127.0.0.1:${server.address().port}${base}`, close: () => server.close() })));
+  // 只叫 close，还没断的连接会接着回答，测试里“关掉”的旧网站就还活着
+  const close = () => {
+    server.close();
+    server.closeAllConnections();
+  };
+  return new Promise((done) => server.listen(port, '127.0.0.1', () => done({ url: `http${tls ? 's' : ''}://127.0.0.1:${server.address().port}${base}`, close })));
 }
 
 if (process.argv[1]?.endsWith('serve.mjs')) console.log((await serve({ port: Number(process.env.PORT ?? 4173) })).url);
