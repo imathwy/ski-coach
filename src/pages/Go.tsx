@@ -195,8 +195,9 @@ export function GoPage({ d }: { d: Drill }) {
   );
   const at = (
     <p class="go-at">
+      {only && `“${d.title}”`}
       {step.kind === 'warm' ? '热身' : step.kind === 'free' ? '最后一趟' : `第 ${runNo} 步`}
-      {runNo > 0 && <span class="go-of">，共 {d.runs.length} 步</span>}
+      {runNo > 0 && !only && <span class="go-of">，共 {d.runs.length} 步</span>}
       {screen === 'ride' && '，正在滑'}
     </p>
   );
@@ -211,7 +212,7 @@ export function GoPage({ d }: { d: Drill }) {
   let body: ComponentChildren;
   let foot: ComponentChildren;
   /** 底下一共三个按钮：开始滑、上一步、跳过 */
-  const three = screen === 'ready' && s.value.step > 0;
+  const three = screen === 'ready' && s.value.step > 0 && !only;
 
   if (screen === 'start') {
     const from = openRun(progress.value, d);
@@ -530,7 +531,7 @@ export function GoPage({ d }: { d: Drill }) {
           <a href={link.drill(base.id)} class="go-close" aria-label="结束，回到动作页">
             <Close size={28} />
           </a>
-          {screen !== 'start' && screen !== 'end' && (
+          {screen !== 'start' && screen !== 'end' && !only && (
             <div class="go-bar" aria-hidden="true">
               {steps.map((_, i) => (
                 <i class={i < s.value.step || screen === 'pass' ? 'past' : i === s.value.step ? 'on' : ''} />
