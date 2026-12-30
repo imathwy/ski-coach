@@ -1,7 +1,55 @@
 import { t } from './lang';
-import { BASE, route } from './router';
+import { BASE, ROOT, route } from './router';
+import { backupUrl } from './store/backup';
+import { progress } from './store/progress';
 
 const HOUR = 3_600_000;
+
+/** 页面底部的一条提示：一句话，一个按钮 */
+function say(name: string, words: string, act: string, busy: string, go: () => void) {
+  if (document.querySelector(`.${name}`)) return;
+  const bar = document.createElement('div');
+  bar.className = `update ${name}`;
+  bar.setAttribute('role', 'status');
+  const text = document.createElement('span');
+  text.textContent = words;
+  const yes = document.createElement('button');
+  yes.type = 'button';
+  yes.textContent = act;
+  yes.onclick = () => {
+    yes.disabled = true;
+    yes.textContent = busy;
+    go();
+  };
+  bar.append(text, yes);
+  document.body.append(bar);
+}
+
+/**
+ * 换了域名以后，GitHub 会把旧地址整个转到新地址。可用过旧地址的设备，打开的是离线存着的旧版，转不过去，也再等不到更新。
+ * 所以自己去问一句：离线脚本这个文件被转走了，就是搬家了。没信号问不到，下次再问
+ */
+async function moved(): Promise<boolean> {
+  const res = await fetch(`${BASE}sw.js`, { method: 'HEAD', redirect: 'manual', cache: 'no-store' }).catch(() => null);
+  return res?.type === 'opaqueredirect';
+}
+
+/** 搬过去，练习进度放在链接里一起带走。撤掉旧的离线脚本，以后再打开旧地址就直接转走了 */
+async function move() {
+  const p = progress.peek();
+  const to = Object.keys(p.drills).length || p.exams ? backupUrl(p) : location.pathname + location.hash;
+  const all = await navigator.serviceWorker.getRegistrations().catch(() => []);
+  await Promise.all(all.filter((r) => r.scope.startsWith(location.origin + ROOT)).map((r) => r.unregister().catch(() => false)));
+  // 带上 ?moved：离线脚本还没撤干净也会放行；人正好在这一页时，只改 # 后面的，浏览器不会真的去打开
+  location.href = to.replace(/(?=#|$)/, '?moved');
+}
+
+async function lookAround() {
+  if (!navigator.onLine || !(await moved())) return;
+  // 旧版本里没有这一页，多半是搬家以后才加的：不用问，直接过去
+  if (route.peek().name === 'missing') return move();
+  say('update-moved', t('网站换地址了', 'This site has moved'), t('过去', 'Go there'), t('正在过去', 'On the way'), () => void move());
+}
 
 /** 装好离线缓存。发现新版本时，在页面底部问一句要不要换 */
 export async function register() {
@@ -21,24 +69,9 @@ export async function register() {
   // 提示出来以后可能又发了一版，要换就换最新的那个
   const swap = () => (reg.waiting ? reg.waiting.postMessage('skip') : location.reload());
   const offer = () => {
-    if (document.querySelector('.update-new')) return;
     // 这个地址旧版本里没有，多半是新版本加的页面：不用问，直接换
     if (route.peek().name === 'missing') return swap();
-    const bar = document.createElement('div');
-    bar.className = 'update update-new';
-    bar.setAttribute('role', 'status');
-    const text = document.createElement('span');
-    text.textContent = t('有新版本', 'New version available');
-    const yes = document.createElement('button');
-    yes.type = 'button';
-    yes.textContent = t('更新', 'Update');
-    yes.onclick = () => {
-      yes.disabled = true;
-      yes.textContent = t('正在换', 'Updating');
-      swap();
-    };
-    bar.append(text, yes);
-    document.body.append(bar);
+    say('update-new', t('有新版本', 'New version available'), t('更新', 'Update'), t('正在换', 'Updating'), swap);
   };
   // 已经有一版在用，后来的才算新版本。不能看 controller：第一次装好时，Safari 可能先让页面归它管，再报“装好了”
   const watch = (w: ServiceWorker | null) => {
@@ -57,5 +90,7 @@ export async function register() {
     if (document.visibilityState !== 'visible' || Date.now() - asked < HOUR) return;
     asked = Date.now();
     reg.update().catch(() => {}); // 没信号，下次再看
+    void lookAround();
   });
+  void lookAround();
 }

@@ -1,6 +1,7 @@
 /** 条件不好的时候：断网、网慢、旧标签页没关、存不了、夜间模式、字号调大、没有 WebGL、没有脚本、减弱动态效果 */
 import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { describe, it } from 'node:test';
 import { serve } from '../../scripts/serve.mjs';
 import { SAFARI, env, hear, hold, launch, open, ready, settled, setup, text } from './browser.mjs';
@@ -139,6 +140,45 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     // 三个 3D 页面同时开着，机器忙的时候新版本要多装一会儿
     await page.locator('.update button', { hasText: '更新' }).click({ timeout: 30_000 });
     for (const p of [page, old, now]) await p.waitForSelector('meta[name="release"]', { state: 'attached' });
+    await ctx.close();
+  });
+
+  it('换了域名：用过旧地址的手机会说一声，点一下带着进度过去，以后打开旧地址直接转走', async (t) => {
+    const [old, next] = [await serve(), await serve()];
+    const { page, ctx, errors } = await open(old.url + 'about/');
+    await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 15_000 });
+    await page.evaluate(() => localStorage.setItem('yitang.progress', '{"v":1,"drills":{"tap":{"last":"2026-12-30","times":2,"runs":["y","y",null]}}}'));
+    // 没搬家的时候不出声
+    await page.reload();
+    await page.waitForSelector('#waiting', { state: 'detached' });
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator('.update').count(), 0);
+
+    // 绑了域名以后，GitHub 把旧地址整个转走，路径和参数原样带着
+    await page.goto('about:blank');
+    old.close();
+    const hop = createServer((req, res) => res.writeHead(301, { location: new URL(req.url, next.url).href }).end());
+    await new Promise((done) => hop.listen(new URL(old.url).port, '127.0.0.1', done));
+    t.after(() => {
+      hop.close();
+      next.close();
+    });
+
+    // 正好开着说明页：进度也放在这一页的链接里，别只换了 # 后面的
+    await page.goto(old.url + 'about/');
+    await page.locator('.update', { hasText: '网站换地址了' }).waitFor();
+    assert.ok(page.url().startsWith(old.url), '点之前还在旧地址');
+    await page.click('.update button');
+    await page.waitForURL((u) => u.href.startsWith(`${next.url}about/#p=`));
+    assert.match(await text(page, '.keep'), /链接里有一份进度：练过 1 个/);
+    await page.click('button:text-is("并进来")');
+    await page.locator('.keep', { hasText: '并好了' }).waitFor();
+    const { drills } = await page.evaluate(() => JSON.parse(localStorage.getItem('yitang.progress')));
+    assert.deepEqual(drills.tap.runs, ['y', 'y', null]);
+
+    await page.goto(old.url + 'd/tap/');
+    assert.equal(page.url(), `${next.url}d/tap/`);
+    assert.deepEqual(errors, []);
     await ctx.close();
   });
 

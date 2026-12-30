@@ -15,6 +15,8 @@ if (location.search === '?again') {
   const was = nav?.entries()[nav.currentEntry!.index - 1]?.url;
   history.replaceState(null, '', was ?? location.pathname);
 }
+// 从旧域名搬过来的（src/offline.ts），记号用完就去掉
+if (location.search === '?moved') history.replaceState(null, '', location.pathname + location.hash);
 // GitHub Pages 只认最外层的 404.html，英文版里打错的地址也会到这里。送去英文的那一页
 if (!EN && location.pathname.startsWith(`${ROOT}en/`)) location.replace(`${ROOT}en/404.html`);
 const root = document.getElementById('app')!;

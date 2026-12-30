@@ -129,7 +129,7 @@ A push to `main` is checked and published to GitHub Pages automatically. To rele
 2. Enter the domain in the repository's Pages settings.
 3. In Actions, run Site once by hand. The addresses inside every page have to be made again, and until the run finishes the pages on the new domain are broken.
 
-The old address then redirects to the new domain. But a device that has opened the old address keeps using the old version it saved for offline use, and its progress doesn't move by itself. First copy your progress on the About page at the old address, then paste it at the new domain. The more people use the site, the harder this gets, so switch early if you plan to.
+The old address then redirects to the new domain. A device that has opened the old address uses the version it saved for offline use, so the page says "This site has moved", and one tap takes the skier there with their progress. Versions up to 1.4.1 don't say this, so such a device has to open a newer version at the old address first. A home screen icon still points to the old address and has to be added again.
 
 ## Sources and license
 

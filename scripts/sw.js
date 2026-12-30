@@ -64,6 +64,8 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(request.url);
   const poster = url.pathname.startsWith(POSTERS);
   if (request.method !== 'GET' || url.origin !== location.origin || !(poster || mine(url.pathname))) return;
+  // 换了域名，页面要搬过去（src/offline.ts）：放它去网上，那边会把它转到新地址
+  if (request.mode === 'navigate' && url.search === '?moved') return;
   // 打开页面：直接用缓存里的外壳，缆车上没信号也能开
   if (request.mode === 'navigate' && !/\.[a-z0-9]+$/i.test(url.pathname)) {
     e.respondWith(caches.match(SHELL).then((r) => r ?? fetch(request)));

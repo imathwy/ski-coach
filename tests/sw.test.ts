@@ -39,11 +39,12 @@ function worker({ started = false, channel = true, src = ZH } = {}) {
   const clients = { claim: async () => {}, matchAll: async () => [] };
   const self = { clients, addEventListener: (name: string, f: Handler) => (on[name] = f), skipWaiting: vi.fn(), ...(channel ? { BroadcastChannel: Channel } : {}) };
   new Function('self', 'caches', 'fetch', 'location', src)(self, caches, fetch, { origin: ORIGIN });
-  /** 页面要一个文件：给页面的回答，还有没做完的事 */
-  const ask = (path: string) => {
+  /** 页面要一个文件，或者打开一页（open）：给页面的回答，还有没做完的事 */
+  const ask = (path: string, open = false) => {
     let answer!: Promise<Response>;
     const work: Promise<unknown>[] = [];
-    on.fetch({ request: new Request(`${ORIGIN}/ski-coach/${path}`), respondWith: (p: Promise<Response>) => (answer = p), waitUntil: (p: Promise<unknown>) => work.push(p) });
+    const url = `${ORIGIN}/ski-coach/${path}`;
+    on.fetch({ request: open ? { url, method: 'GET', mode: 'navigate' } : new Request(url), respondWith: (p: Promise<Response>) => (answer = p), waitUntil: (p: Promise<unknown>) => work.push(p) });
     return { answer, work };
   };
   const activate = () => new Promise((done) => on.activate({ waitUntil: done }));
@@ -105,6 +106,13 @@ it('Safari 15.4 以前没有频道：停不了，别的照旧', async () => {
   expect(await settled(ask('posters/cradle.webp').answer)).toBe(false);
   skip();
   expect(self.skipWaiting).toHaveBeenCalled();
+});
+
+it('换了域名：带着 ?moved 来的不拿缓存顶，让它去网上转到新地址', () => {
+  const { ask } = worker();
+  expect(ask('about/', true).answer).toBeDefined();
+  expect(ask('about/?from=singlemessage', true).answer, '聊天软件加的参数不算').toBeDefined();
+  expect(ask('about/?moved', true).answer).toBeUndefined();
 });
 
 it('两种语言各管各的：清缓存只清自己的，也不去接对方的网页', async () => {
