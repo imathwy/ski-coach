@@ -1,7 +1,7 @@
 /** 主要流程：选级别、看动作、上雪练、前进后退 */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { hold, open, ready, SAFARI, settled, setup, text } from './browser.mjs';
+import { env, hold, open, ready, SAFARI, settled, setup, text } from './browser.mjs';
 
 setup();
 
@@ -424,6 +424,52 @@ describe('功能', { concurrency: 4 }, () => {
     await ctx.close();
   });
 
+  it('首页：标题、小人、卡片说的总是同一级；练习都过了，就去对过关标准', async () => {
+    const { page, ctx, errors } = await open('go/stork/');
+    const seen = async () => ({ level: await text(page, '.hero-info h2'), at: await page.locator('.levels input').inputValue(), card: await text(page, '.next-drill strong'), go: await page.locator('.next-act .btn').getAttribute('href') });
+    const keep = (p) => page.evaluate((p) => localStorage.setItem('yitang.progress', JSON.stringify(p)), p);
+    const log = (last, runs, passed) => ({ last, times: 1, runs, ...(passed ? { passed: last } : {}) });
+
+    // 选的是平行式，今天却在练鹤弯：整页都到鹤弯
+    await page.click('.go-main');
+    await keep({ v: 1, stage: 'parallel', drills: {} });
+    await page.goto(env.site.url);
+    await page.waitForSelector('.next-how:has-text("今天没滑完")');
+    assert.deepEqual(await seen(), { level: '鹤弯', at: '4', card: '鹤弯', go: '/ski-coach/s/stork/' });
+    // 自己拨到别的级别，就听自己的
+    await page.locator('.levels input').focus();
+    await page.keyboard.press('ArrowRight');
+    assert.deepEqual(await seen(), { level: '换弯与小弯', at: '5', card: '换弯平板一拍', go: '/ski-coach/s/transition/' });
+
+    // 前几天练的：最近的那个看日期，不看存在哪
+    await page.evaluate(() => localStorage.removeItem('yitang.session'));
+    await keep({ v: 1, stage: 'stork', drills: { stork: log('2026-01-09', ['y', null, null, null]), 'one-foot': log('2026-01-02', ['y', null, null]), glide: log('2026-01-03', ['y', null, null, null]) } });
+    await page.reload();
+    await page.waitForSelector('.next-how:has-text("上次练到一半")');
+    assert.deepEqual(await seen(), { level: '鹤弯', at: '4', card: '鹤弯', go: '/ski-coach/s/stork/' });
+
+    // 四个练习都过了，标准还没对：先对标准，不推下一级的练习
+    const done = Object.fromEntries(['parallel', 'cradle', 'thousand-steps', 'hockey-stop'].map((id) => [id, log('2026-01-09', ['y', 'y', 'y', 'y'], true)]));
+    await keep({ v: 1, stage: 'parallel', drills: done });
+    await page.reload();
+    await page.waitForSelector('.next-how:has-text("都过了")');
+    assert.deepEqual(await seen(), { level: '平行式', at: '3', card: '对一遍过关标准', go: '/ski-coach/s/parallel/#exam' });
+    await page.click('.next-act .btn');
+    await page.waitForSelector('#exam');
+    // 标准也对完了：首页跟着到下一级。再拨回来，会说这一级过关了，往上练哪一级
+    for (const box of await page.locator('.ticks input').all()) await box.check();
+    await page.goto(env.site.url);
+    await page.waitForSelector('.next-how:has-text("先练这个")');
+    const up = { card: '单脚直滑', go: '/ski-coach/s/stork/' };
+    assert.deepEqual(await seen(), { level: '鹤弯', at: '4', ...up });
+    await page.locator('.levels input').focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForSelector('.next-how:has-text("这一级过关了，往上练“鹤弯”")');
+    assert.deepEqual(await seen(), { level: '平行式', at: '3', ...up });
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
   it('上雪点错了：连点两下不会跳过，上一步能回去改；按住时碰到第二根手指不算滑完', async () => {
     const { page, ctx } = await open('go/cradle/');
     await page.waitForTimeout(500);
@@ -433,6 +479,24 @@ describe('功能', { concurrency: 4 }, () => {
     await page.waitForSelector('.go-ready:not(.is-settling)');
     assert.match(await text(page, '.go-at'), /第 1 步/);
     assert.equal(await page.locator('.go-prev').count(), 0, '第一步没有上一步');
+    await page.evaluate(() => localStorage.removeItem('yitang.session'));
+    await page.reload();
+    await page.waitForSelector('.go-start');
+    await settled(page);
+    if (SAFARI) await page.click('.go-main');
+    else {
+      // 第二下按下去就换了屏，过一会儿才抬手：手指是冲着上一屏去的，还是不算
+      const cdp = await ctx.newCDPSession(page);
+      const finger = (type) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchStart' ? [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] : [] });
+      await finger('touchStart');
+      await finger('touchEnd');
+      await page.waitForTimeout(80);
+      await finger('touchStart');
+      await page.waitForTimeout(380);
+      await finger('touchEnd');
+      await page.waitForTimeout(300);
+    }
+    assert.equal(await page.locator('.go-ready').count(), 1, '第二下跳过了一屏');
 
     // 两根手指同时碰一下，不到一秒就抬起来
     await page.click('.go-main');
@@ -470,7 +534,16 @@ describe('功能', { concurrency: 4 }, () => {
       window.dispatchEvent(new StorageEvent('storage', { key: 'yitang.progress' }));
     });
     const tomorrow = new Date(Date.now() + 86_400_000);
-    await page.clock.setSystemTime(tomorrow);
+    await page.evaluate(() => {
+      const Real = Date;
+      const ahead = 86_400_000;
+      globalThis.Date = class extends Real {
+        constructor(...a) {
+          super(...(a.length ? a : [Real.now() + ahead]));
+        }
+        static now = () => Real.now() + ahead;
+      };
+    });
     await page.click('.go-side'); // 先往下练
     await page.click('.go-main');
     await hold(page);
@@ -503,24 +576,32 @@ describe('功能', { concurrency: 4 }, () => {
     await miss(page);
     await page.click('.go-main');
     await miss(page);
-    assert.equal(await text(page, '.go-foot .go-main'), '先练“单脚直滑”');
+    // 只退到缺的那一步，不热身，直接站上去
+    assert.equal(await text(page, '.go-foot .go-main'), '先练“横穿时抬山上脚”');
     await page.click('.go-foot .go-main');
     await page.waitForFunction(() => location.pathname.endsWith('/go/one-foot/'));
-    // 练完那个，回来接着滑这一个
-    await page.click('.go-start .go-main');
-    for (;;) {
-      await page.waitForSelector('.go-ready:not(.is-settling), .go-pass:not(.is-settling)');
-      if (await page.locator('.go-pass').count()) break;
-      await page.click('.go-main');
-      await hold(page);
-      await page.waitForSelector('.go:not(.go-ride):not(.is-settling)');
-      if (await page.locator('.go-check').count()) await page.click('.go-main');
-    }
-    for (const box of await page.locator('.go-ticks input').all()) await box.check();
+    await page.waitForSelector('.go-ready');
+    assert.match(await text(page, '.go-at'), /第 3 步/);
+    assert.match(await text(page, '.go-back'), /回去滑“鹤弯”/);
+    // 做到了就回去，接着刚才没做到的那一步
+    await settled(page);
+    await page.click('.go-main');
+    await hold(page);
     await page.click('.go-main');
     assert.equal(await text(page, '.go-end .go-main'), '回去滑“鹤弯”');
     await page.click('.go-end .go-main');
     await page.waitForFunction(() => location.pathname.endsWith('/go/stork/'));
+    await page.waitForSelector('.go-ready');
+    assert.match(await text(page, '.go-at'), /第 1 步/);
+    // 说不准：只再滑一趟，只盯自查的那一条
+    await settled(page);
+    await page.click('.go-main');
+    await hold(page);
+    const asked = await text(page, '.go h1');
+    await page.click('.go-side:has-text("说不准")');
+    await page.click('.go-side:has-text("再滑这一步")');
+    await page.waitForSelector('.go-ready');
+    assert.ok((await text(page, '.go .lead')).includes(asked));
     await ctx.close();
 
     const first = await open('go/glide/');

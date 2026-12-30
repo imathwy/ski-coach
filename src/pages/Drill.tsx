@@ -1,6 +1,6 @@
 import { Signal, useSignal } from '@preact/signals';
 import { useMemo } from 'preact/hooks';
-import { ALL, aimName, drillById, drillMotion, drillsOf, nextOf, prevOf, stageOf, videosOf } from '../content';
+import { ALL, aimName, drillById, drillMotion, drillsOf, easierThan, nextOf, prevOf, stageOf, videosOf } from '../content';
 import type { Drill } from '../content';
 import { faultsFor } from '../content/faults';
 import { sourceById } from '../content/sources';
@@ -52,7 +52,8 @@ function Learn({ d }: { d: Drill }) {
   const s = stageOf(d);
   const log = progress.value.drills[d.id];
   const from = openRun(progress.value, d);
-  const easier = d.back ? drillById(d.back) : undefined;
+  const easier = easierThan(d);
+  const back = d.back ? drillById(d.back) : undefined;
   const videos = videosOf(d);
   const tab = useSignal<Tab>('how');
   /** 正在看第几步；null = 看完整动作 */
@@ -192,8 +193,8 @@ function Learn({ d }: { d: Drill }) {
                     </button>
                   ) : (
                     easier && (
-                      <a class="step-back" href={link.drill(easier.id)}>
-                        还是不行，退回“{easier.title}”
+                      <a class="step-back" href={link.easier(easier)}>
+                        还是不行，退回“{easier.name}”
                       </a>
                     )
                   )
@@ -208,9 +209,9 @@ function Learn({ d }: { d: Drill }) {
           {tab.value === 'wrong' && (
             <>
               <Rows name="常见错误" at={err} items={d.mistakes.map((x) => ({ title: x.name, text: x.looks, why: x.why, fix: x.fix }))} />
-              {easier && (
+              {back && (
                 <p class="easier">
-                  改了还是不行，先退回去练<a href={link.drill(easier.id)}>{easier.title}</a>。
+                  改了还是不行，先退回去练<a href={link.drill(back.id)}>{back.title}</a>。
                 </p>
               )}
             </>

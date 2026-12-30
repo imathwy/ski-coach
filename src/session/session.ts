@@ -12,6 +12,9 @@ export type Step = { kind: 'warm'; drill: Drill } | { kind: 'run'; index: number
 
 export type Screen = 'start' | 'ready' | 'ride' | 'check' | 'unsure' | 'which' | 'fix' | 'pass' | 'end';
 
+/** 欠着的：哪个练习的第几步，是不是也只练那一步 */
+export type Owed = { drill: string; run: number; only?: number };
+
 export interface Session {
   drill: string;
   /** 热身用的练习，没有就是空 */
@@ -26,8 +29,12 @@ export interface Session {
   ticks: boolean[];
   passed: boolean;
   day: string;
-  /** 从哪个练习退过来的。练完这个，好回去接着滑 */
-  after?: string;
+  /** 从哪里退过来的，练完这个，好回去接着滑。退了不止一层，最近的排在前面 */
+  after?: Owed[];
+  /** 退过来只练这一步（从 0 数），做到了就回去 */
+  only?: number;
+  /** 刚才说不准：这一趟只盯住自查的那一条 */
+  watch?: boolean;
 }
 
 export type Action =
@@ -64,8 +71,11 @@ export function stepsOf(d: Drill, warm: Drill | null): Step[] {
 
 export function reduce(s: Session, a: Action, steps: Step[]): Session {
   const step = steps[s.step];
-  const advance = (): Session =>
-    s.step + 1 < steps.length ? { ...s, step: s.step + 1, screen: 'ready', mistake: null, misses: 0 } : { ...s, screen: 'pass', mistake: null, misses: 0 };
+  const fresh = { mistake: null, misses: 0, watch: false };
+  const advance = (): Session => {
+    if (step.kind === 'run' && s.only !== undefined && step.index >= s.only) return { ...s, ...fresh, screen: 'end' };
+    return s.step + 1 < steps.length ? { ...s, ...fresh, step: s.step + 1, screen: 'ready' } : { ...s, ...fresh, screen: 'pass' };
+  };
 
   switch (a.t) {
     case 'begin':
@@ -90,13 +100,13 @@ export function reduce(s: Session, a: Action, steps: Step[]): Session {
     case 'back': {
       const prev = steps[s.step - 1];
       // 没做到，退一步重新滑
-      if (s.screen === 'fix' && prev?.kind === 'run') return { ...s, step: s.step - 1, screen: 'ready', mistake: null, misses: 0 };
+      if (s.screen === 'fix' && prev?.kind === 'run') return { ...s, ...fresh, step: s.step - 1, screen: 'ready' };
       // 点错了，往回走。上一步答过的，回到自查那一屏，马上能改
-      if (s.screen === 'ready' && prev) return { ...s, step: s.step - 1, screen: prev.kind === 'run' && s.answers[prev.index] ? 'check' : 'ready', mistake: null, misses: 0 };
+      if (s.screen === 'ready' && prev) return { ...s, ...fresh, step: s.step - 1, screen: prev.kind === 'run' && s.answers[prev.index] ? 'check' : 'ready' };
       return s;
     }
     case 'again':
-      return s.screen === 'fix' || s.screen === 'unsure' ? { ...s, screen: 'ready' } : s;
+      return s.screen === 'fix' || s.screen === 'unsure' ? { ...s, screen: 'ready', watch: s.screen === 'unsure' } : s;
     case 'next':
       return s.screen === 'ready' || s.screen === 'fix' ? advance() : s;
     case 'tick':
@@ -106,6 +116,25 @@ export function reduce(s: Session, a: Action, steps: Step[]): Session {
   }
 }
 
+/** 直接站到第 run 步的起点，不热身 */
+const at = (d: Drill, day: string, run: number, only: number | undefined, after: Owed[]): Session => ({
+  ...startSession(d, null, day, run),
+  screen: 'ready',
+  ...(only === undefined ? {} : { only }),
+  ...(after.length ? { after } : {}),
+});
+/** 从第 run 步退出来，先去练另一个。only 是只练其中一步，不给就从头练 */
+export function detour(from: Session, run: number, other: Drill, day: string, only?: number): Session {
+  const after = [{ drill: from.drill, run, ...(from.only === undefined ? {} : { only: from.only }) }, ...(from.after ?? [])].filter((o) => o.drill !== other.id);
+  return only === undefined ? { ...startSession(other, null, day), after } : at(other, day, only, only, after);
+}
+/** 练完了，回到退出来的那一步。再往前还欠着的，也带上 */
+export function comeBack(from: Session, day: string): Session | null {
+  const [owed, ...rest] = from.after ?? [];
+  const d = owed && drillById(owed.drill);
+  return d ? at(d, day, owed.run, owed.only, rest) : null;
+}
+
 const KEY = 'yitang.session';
 /** 存不进本机时，放在这里 */
 let spare: string | null = null;
@@ -113,7 +142,8 @@ let spare: string | null = null;
 export const half = {
   get: () => {
     try {
-      return localStorage.getItem(KEY) ?? spare;
+      // 有 spare，说明最近一次没存进去：它比本机里的新
+      return spare ?? localStorage.getItem(KEY);
     } catch {
       return spare;
     }
@@ -130,24 +160,32 @@ export const half = {
   },
 };
 
-/** 手机可能在口袋里被系统关掉页面：同一天回来，接着上次的地方 */
+const SCREENS: Screen[] = ['start', 'ready', 'ride', 'check', 'unsure', 'which', 'fix', 'pass'];
+/** 这几屏问的都是某一步，热身和最后一趟没有 */
+const ABOUT_RUN: Screen[] = ['check', 'unsure', 'which', 'fix'];
+
+/** 手机可能在口袋里被系统关掉页面：同一天回来，接着上次的地方。写坏的不收 */
 export function restore(raw: string | null, d: Drill, day: string): Session | null {
   if (!raw) return null;
   try {
-    const s = JSON.parse(raw) as Session;
+    const { after: from, ...s } = JSON.parse(raw) as Session;
+    const after = Array.isArray(from) ? from.filter((o) => drillById(o?.drill)?.runs[o.run]) : [];
+    const step = stepsOf(d, (s.warm && drillById(s.warm)) || null)[s.step];
     const ok =
       s.drill === d.id &&
       s.day === day &&
-      ['start', 'ready', 'ride', 'check', 'unsure', 'which', 'fix', 'pass'].includes(s.screen) &&
+      SCREENS.includes(s.screen) &&
+      (s.screen !== 'start' || after.length > 0) &&
+      (s.warm === null || !!drillById(s.warm)) &&
+      !!step &&
+      (step.kind === 'run' || !ABOUT_RUN.includes(s.screen)) &&
       Array.isArray(s.answers) &&
       s.answers.length === d.runs.length &&
       Array.isArray(s.ticks) &&
       s.ticks.length === d.pass.length &&
       (s.mistake === null || s.mistake === 'run' || !!d.mistakes[s.mistake]) &&
-      Number.isInteger(s.step) &&
-      s.step >= 0 &&
-      s.step < d.runs.length + (s.warm ? 2 : 1);
-    return ok && (s.screen !== 'start' || drillById(s.after ?? '')) ? s : null;
+      (s.only === undefined || !!d.runs[s.only]);
+    return ok ? { ...s, ...(after.length ? { after } : {}) } : null;
   } catch {
     return null;
   }

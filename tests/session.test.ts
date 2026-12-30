@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { ALL, DRILLS, drillById, stageById } from '../src/content';
+import { ALL, DRILLS, drillById, easierThan, stageById } from '../src/content';
 import { ALL_PATHS, metaOf } from '../src/meta';
 import { parse } from '../src/router';
-import { Action, Session, reduce, restore, startSession, stepsOf } from '../src/session/session';
+import { Action, Session, comeBack, detour, half, reduce, restore, startSession, stepsOf, unfinished } from '../src/session/session';
 import { EMPTY, Progress, countPassed, lastOpen, logSession, markRun, nextDrill, openRun, parseProgress, passedStage, statusOf, tickExam, today } from '../src/store/progress';
 
 const cradle = drillById('cradle')!;
@@ -70,6 +70,38 @@ describe('上雪流程', () => {
     const s = play(startSession(cradle, null, DAY), null, { t: 'begin' }, { t: 'ride' }, { t: 'stop' }, { t: 'answer', a: 'u' });
     expect(s).toMatchObject({ screen: 'unsure', step: 0 });
     expect(play(s, null, { t: 'answer', a: 'u' })).toMatchObject({ screen: 'ready', step: 1, answers: ['u', null, null, null] });
+    // 再滑一趟：只盯自查的那一条，答完就不盯了
+    const again = play(s, null, { t: 'again' });
+    expect(again).toMatchObject({ screen: 'ready', step: 0, watch: true });
+    expect(play(again, null, { t: 'ride' }, { t: 'stop' }, { t: 'answer', a: 'y' })).toMatchObject({ step: 1, watch: false });
+  });
+
+  it('第 1 步连着做不到：只退到缺的那一步，做到了就回到原来那一步；一退再退也找得到路', () => {
+    const no: Action[] = [{ t: 'ride' }, { t: 'stop' }, { t: 'answer', a: 'n' }];
+    const yes: Action[] = [{ t: 'ride' }, { t: 'stop' }, { t: 'answer', a: 'y' }];
+    const stork = drillById('stork')!;
+    const stuck = play(startSession(stork, null, DAY), null, { t: 'begin' }, ...no, { t: 'again' }, ...no);
+    const to = easierThan(stork)!;
+    const one = detour(stuck, 0, to.drill, DAY, to.run);
+    expect(one).toMatchObject({ drill: 'one-foot', step: 2, only: 2, screen: 'ready', after: [{ drill: 'stork', run: 0 }] });
+    // 关掉页面再打开，还在这一步，也还记得回哪
+    expect(restore(JSON.stringify(one), to.drill, DAY)).toEqual(one);
+    expect(comeBack(play(one, null, ...yes), DAY)).toMatchObject({ drill: 'stork', step: 0, screen: 'ready' });
+    expect(play(one, null, ...yes)).toMatchObject({ screen: 'end', passed: false, answers: [null, null, 'y'] });
+
+    // 这一步也做不到：退回它的上一步，做到了还要再练这一步
+    const lower = play(one, null, ...no, { t: 'again' }, ...no, { t: 'back' });
+    expect(lower).toMatchObject({ step: 1, screen: 'ready' });
+    expect(play(lower, null, ...yes)).toMatchObject({ step: 2, screen: 'ready' });
+
+    // 半路又去练第三个：先回第二个的那一步，再回第一个
+    const two = detour(one, 2, drillById('traverse')!, DAY);
+    expect(two).toMatchObject({ drill: 'traverse', screen: 'start', after: [{ drill: 'one-foot', run: 2, only: 2 }, { drill: 'stork', run: 0 }] });
+    const back = comeBack(two, DAY)!;
+    expect(back).toMatchObject({ drill: 'one-foot', step: 2, only: 2, screen: 'ready', after: [{ drill: 'stork', run: 0 }] });
+    expect(comeBack(back, DAY)).toMatchObject({ drill: 'stork', step: 0 });
+    // 绕回原来那个，就不再欠它
+    expect(detour(one, 2, stork, DAY).after).toEqual([{ drill: 'one-foot', run: 2, only: 2 }]);
   });
 
   it('过关标准差一条，就不算过关', () => {
@@ -101,6 +133,24 @@ describe('上雪流程', () => {
     expect(restore(JSON.stringify({ ...s, step: 99 }), cradle, DAY)).toBeNull();
     expect(restore(JSON.stringify({ ...s, screen: 'fix', mistake: 'run' }), cradle, DAY)).toMatchObject({ mistake: 'run' });
     expect(restore(JSON.stringify({ ...s, screen: 'fix', mistake: 9 }), cradle, DAY)).toBeNull();
+    // 写坏的：热身的动作不认识，停在一步都没有的地方，欠着的写错了
+    for (const bad of [{ warm: 'x' }, { step: -1 }, { step: 0.5 }, { step: 4, screen: 'check' }, { only: 9 }, { screen: 'start', after: [{ drill: 'x', run: 0 }] }])
+      expect(restore(JSON.stringify({ ...s, ...bad }), cradle, DAY), JSON.stringify(bad)).toBeNull();
+    for (const after of ['stork', [null], [{ drill: 'stork', run: 99 }]]) expect(restore(JSON.stringify({ ...s, after }), cradle, DAY)).toEqual(s);
+  });
+
+  it('滑到一半，浏览器忽然存不下了：以刚才的为准，不拿早先存下的', () => {
+    const old = { getItem: () => JSON.stringify(startSession(cradle, null, DAY, 1)), setItem: () => { throw new Error('满了'); }, removeItem: () => {} };
+    const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', { value: old, configurable: true });
+    try {
+      half.set({ ...startSession(cradle, null, DAY, 3), screen: 'ready' });
+      expect(unfinished(DAY)?.step).toBe(3);
+    } finally {
+      half.set(null);
+      if (had) Object.defineProperty(globalThis, 'localStorage', had);
+      else delete (globalThis as { localStorage?: unknown }).localStorage;
+    }
   });
 });
 
@@ -114,6 +164,9 @@ describe('进度', () => {
     p = logSession(p, drillById('tap')!, ['y'], false, DAY);
     expect(lastOpen(p)?.id).toBe('tap');
     expect(lastOpen(logSession(p, cradle, [], true, DAY))).toBeNull();
+    // 1.2.0 存下的，按第一次练的先后排：看日期，不看排在哪
+    const old: Progress = { ...EMPTY, drills: { stork: { last: '2027-01-08', times: 2, runs: ['y', null, null, null] }, tap: { last: '2027-01-02', times: 1, runs: [null, null, null] } } };
+    expect(lastOpen(old)?.id).toBe('stork');
     // 更新的版本加的动作，这里不认识，跳过去
     expect(lastOpen({ ...p, drills: { ...p.drills, 'new-move': p.drills.tap } })?.id).toBe('tap');
   });

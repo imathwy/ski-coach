@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
 import { drillById, stageById } from './content';
 import { faultById } from './content/faults';
-import type { Aim, Drill, StageId } from './content';
+import type { Aim, Drill, Easier, StageId } from './content';
 import { metaOf } from './meta';
 
 /** 站点根路径，结尾带斜杠 */
@@ -25,6 +25,8 @@ export const link = {
   more: (id: StageId, d?: Drill) => `${BASE}s/${id}/#${d?.id ?? 'more'}`,
   moves: (aim?: Aim) => `${BASE}moves/${aim ? `#${aim}` : ''}`,
   drill: (id: string) => `${BASE}d/${id}/`,
+  /** 退回去练：整个练习，或者它的那一步。主线的在级别页上，更多动作的在动作页上 */
+  easier: ({ drill: d, run }: Easier) => (run === undefined ? link.drill(d.id) : `${d.extra ? link.drill(d.id) : link.stage(d.stage)}#${d.id}-${run + 1}`),
   go: (id: string) => `${BASE}go/${id}/`,
   faults: () => `${BASE}fix/`,
   fault: (id: string) => `${BASE}fix/${id}/`,

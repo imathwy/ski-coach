@@ -1,6 +1,6 @@
 import { useSignal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
-import { STAGES, aimName, drillById, drillsOf, extrasOf, rungsOf } from '../content';
+import { STAGES, aimName, drillById, drillsOf, easierThan, extrasOf, rungsOf } from '../content';
 import type { Drill, Stage as Level } from '../content';
 import { link } from '../router';
 import { markRun, passedStage, progress, saveProgress, statusOf, tickExam, today } from '../store/progress';
@@ -153,12 +153,12 @@ export function StagePage({ s }: { s: Level }) {
           还是不行，退回第 {run} 步
         </button>
       );
-    const d = drill.back ? drillById(drill.back) : undefined;
-    if (!d) return null;
-    const to = find(d.id, 0);
-    const say = `还是不行，退回“${d.title}”`;
+    const easier = easierThan(drill);
+    if (!easier) return null;
+    const to = find(easier.drill.id, easier.run ?? 0);
+    const say = `还是不行，退回“${easier.name}”`;
     return to < 0 ? (
-      <a class="step-back" href={link.drill(d.id)}>
+      <a class="step-back" href={link.easier(easier)}>
         {say}
       </a>
     ) : (
@@ -254,7 +254,7 @@ export function StagePage({ s }: { s: Level }) {
                         log={p.drills[d.id]}
                         onPick={(i) => show(i0 + i)}
                         onWrong={(on) => (wrong.value = on)}
-                        onward={at.value + 1 < rungs.length ? '看下一步' : '对一遍过关标准'}
+                        onward={!rungs[at.value + 1] ? '对一遍过关标准' : rungs[at.value + 1].drill === d ? '看下一步' : `接着练“${rungs[at.value + 1].drill.title}”`}
                         onNext={(i) => onward(i0 + i)}
                         onMark={(i, on) => saveProgress(markRun(progress.peek(), d, i, on, today()))}
                         back={(i) => back(i0 + i)}

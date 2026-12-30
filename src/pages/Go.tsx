@@ -1,11 +1,11 @@
 import { useSignal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
-import { ALL, drillById, drillIn, nextOf, stageOf } from '../content';
+import { ALL, drillById, drillIn, easierThan, nextOf, stageOf } from '../content';
 import type { Drill } from '../content';
 import { link } from '../router';
 import { buzz, hasVoice, hush, keepAwake, speak } from '../session/device';
-import { Action, Session, half, reduce, restore, startSession, stepsOf } from '../session/session';
+import { Action, Session, comeBack, detour, half, reduce, restore, startSession, stepsOf } from '../session/session';
 import { canSave, countPassed, logSession, openRun, progress, saveProgress, statusOf, today } from '../store/progress';
 import { Check, Close, Mute, Sound, Warn } from '../ui/icons';
 import { RunLabel, TraceMark } from '../ui/marks';
@@ -67,40 +67,41 @@ function HoldButton({ children, onDone }: { children: ComponentChildren; onDone:
   );
 }
 
+/** 刚换一屏，多久以后才收点击（毫秒） */
+const SETTLE = 350;
 /**
- * 刚换一屏时先不收点击：连点两下，第二下会落在下一屏的按钮上。
- * 按住一秒以后手指还没抬起来的，等抬起来再算
+ * 刚换一屏时不收点击：连点两下，第二下会落在下一屏的按钮上；按住一秒以后，手指还没抬起来也一样。
+ * 光把按钮关一会儿不够：手机忙，或者手指抬得慢，点击会晚到。所以还要看手指是什么时候按下去的
  */
-function useSettling(screen: string): boolean {
-  const settling = useSignal(false);
-  const touching = useRef(false);
-  useEffect(() => {
-    const down = () => (touching.current = true);
-    const up = () => (touching.current = false);
-    const on = [['pointerdown', down], ['pointerup', up], ['pointercancel', up]] as const;
-    for (const [name, f] of on) window.addEventListener(name, f, true);
-    return () => on.forEach(([name, f]) => window.removeEventListener(name, f, true));
-  }, []);
+function useSettling(screen: string) {
+  const settled = useSignal('');
+  const from = useRef(0);
   useLayoutEffect(() => {
-    settling.value = true;
-    let timer = 0;
-    const soon = () => {
-      clearTimeout(timer);
-      timer = window.setTimeout(() => (settling.value = false), 350);
-    };
-    if (!touching.current) soon();
-    else {
-      timer = window.setTimeout(soon, 5000); // 万一收不到“抬起来”
-      window.addEventListener('pointerup', soon, true);
-      window.addEventListener('pointercancel', soon, true);
-    }
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('pointerup', soon, true);
-      window.removeEventListener('pointercancel', soon, true);
-    };
+    from.current = performance.now() + SETTLE;
+    const t = setTimeout(() => (settled.value = screen), SETTLE);
+    return () => clearTimeout(t);
   }, [screen]);
-  return settling.value;
+  useEffect(() => {
+    let down = 0;
+    const press = (e: PointerEvent) => {
+      // 送到得有多晚。有的手机睡过一觉，两个钟对不上：差得离谱就不算
+      const late = performance.now() - e.timeStamp;
+      down = performance.now() - (late > 0 && late < 1500 ? late : 0);
+    };
+    const click = (e: MouseEvent) => {
+      // detail 为 0：来自键盘或读屏软件，没有手指按下
+      if (e.detail === 0 || down >= from.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener('pointerdown', press, true);
+    window.addEventListener('click', click, true);
+    return () => {
+      window.removeEventListener('pointerdown', press, true);
+      window.removeEventListener('click', click, true);
+    };
+  }, []);
+  return settled.value !== screen;
 }
 
 export function GoPage({ d }: { d: Drill }) {
@@ -142,11 +143,19 @@ export function GoPage({ d }: { d: Drill }) {
     s.value = { ...startSession(d, from || after ? null : warmFor(d), today(), from), after };
     act({ t: 'begin' });
   };
-  /** 先去练另一个，练完好回到这里 */
-  const detour = (other: Drill) => () => half.set({ ...startSession(other, null, today()), after: d.id });
-  const home = s.value.after ? drillById(s.value.after) : undefined;
+  /** 先去练另一个，或者只练它的一步，练完好回到这里 */
+  const leave = (other: Drill, only?: number) => () => half.set(detour(s.value, step.kind === 'run' ? step.index : 0, other, today(), only));
+  const home = s.value.after && drillById(s.value.after[0].drill);
+  const only = s.value.only !== undefined && home;
+  /** 只是退过来练一步的，出去还回原来那个练习 */
+  const base = only || d;
 
-  const dose = step.kind === 'run' ? d.runs[step.index].dose : '1 趟';
+  /** 刚才说不准，这一趟只盯住自查的那一条 */
+  const watch = s.value.watch && step.kind === 'run' ? d.runs[step.index].check : null;
+  const full = step.kind === 'run' ? d.runs[step.index].dose : '1 趟';
+  /** 平地上做的，不论趟 */
+  const rides = full.includes('趟');
+  const dose = watch && rides ? '1 趟' : full;
   const say = step.kind === 'run' ? d.runs[step.index].focus : step.kind === 'warm' ? step.drill.cues[0].say : d.cues[0].say;
 
   // 屏幕一直亮着才念得出来。不用念的时候随它熄，锁了屏回来还在这里
@@ -255,8 +264,13 @@ export function GoPage({ d }: { d: Drill }) {
     body = (
       <>
         <H big>{say}</H>
-        {resumed.value && <p class="go-back">接着刚才的地方。</p>}
-        {fix ? (
+        {only ? <p class="go-back">只练这一步，做到了就回去滑“{only.title}”。</p> : resumed.value && <p class="go-back">接着刚才的地方。</p>}
+        {watch ? (
+          <p class="lead">
+            <b>这一次只盯一条</b>
+            {watch}
+          </p>
+        ) : fix ? (
           // 重滑这一步：怎么做已经看过了，只留改法
           <p class="lead">
             <b>记住改法</b>
@@ -295,7 +309,7 @@ export function GoPage({ d }: { d: Drill }) {
     );
     foot = <HoldButton onDone={() => act({ t: 'stop' })}>{step.kind === 'run' ? '都滑完了' : '滑完了'}，按住一秒</HoldButton>;
   } else if (screen === 'check' || screen === 'unsure') {
-    const { check } = d.runs[runNo - 1];
+    const { check, trace = d.trace } = d.runs[runNo - 1];
     /** 这一条，看雪上的痕迹就知道 */
     const traced = /痕|线|印|刷/.test(check);
     body =
@@ -303,15 +317,15 @@ export function GoPage({ d }: { d: Drill }) {
         <H>{check}</H>
       ) : (
         <>
-          <H>{traced ? '回头看看你的雪痕' : '再滑一趟，只盯这一条'}</H>
+          <H>{traced ? '回头看看你的雪痕' : rides ? '再滑一趟，只盯这一条' : '再做一次，只盯这一条'}</H>
           <p class="lead">{check}</p>
           {traced && (
             <div class="go-trace">
-              <TraceMark drill={d} size={132} />
-              <p>{d.trace}</p>
+              <TraceMark drill={d} run={runNo - 1} size={132} />
+              <p>{trace}</p>
             </div>
           )}
-          <p class="go-note">自己看不出来，就请同伴站在山下，录一段正面的视频。</p>
+          <p class="go-note">自己看不出来，就请同伴{rides ? '站在山下，录一段正面的视频' : '在旁边看着，录一段视频'}。</p>
           <button type="button" class="go-text" onClick={() => act({ t: 'answer', a: 'u' })}>
             还是说不准，先往下练
           </button>
@@ -362,7 +376,7 @@ export function GoPage({ d }: { d: Drill }) {
   } else if (screen === 'fix') {
     const w = why();
     /** 连着两次没做到，先劝退一步：同一个练习的上一步，或者更简单的那个练习。整条路线的第一步没得退 */
-    const easier = d.back ? drillById(d.back) : undefined;
+    const easier = easierThan(d);
     const tired = s.value.misses >= 2 && (runNo > 1 || !!easier);
     /** 改法就是先去练另一个动作 */
     const other = w && drillIn(w.fix);
@@ -397,7 +411,7 @@ export function GoPage({ d }: { d: Drill }) {
     );
     foot = other ? (
       <>
-        <a class="go-main" href={link.go(other.id)} onClick={detour(other)}>
+        <a class="go-main" href={link.go(other.id)} onClick={leave(other)}>
           去滑“{other.title}”
         </a>
         {again}
@@ -419,8 +433,8 @@ export function GoPage({ d }: { d: Drill }) {
     ) : (
       <>
         {easier && (
-          <a class="go-main" href={link.go(easier.id)} onClick={detour(easier)}>
-            先练“{easier.title}”
+          <a class="go-main" href={link.go(easier.drill.id)} onClick={leave(easier.drill, easier.run)}>
+            先练“{easier.name}”
           </a>
         )}
         {again}
@@ -455,7 +469,14 @@ export function GoPage({ d }: { d: Drill }) {
     const [got, all] = countPassed(progress.value, d.stage);
     /** 主线上这一级的练习全过了：该去对一遍这一级的过关标准 */
     const whole = !d.extra && s.value.passed && got === all;
-    body = s.value.passed ? (
+    body = only ? (
+      <>
+        <H>{s.value.answers[s.value.only!] === 'y' ? '做到了，回去吧' : '先回去试试'}</H>
+        <p class="lead">
+          带着“{d.runs[s.value.only!].focus}”的感觉，回去滑“{only.title}”。
+        </p>
+      </>
+    ) : s.value.passed ? (
       <>
         <Check class="go-done" size={96} />
         <H>过关了</H>
@@ -478,7 +499,7 @@ export function GoPage({ d }: { d: Drill }) {
     foot = (
       <>
         {home ? (
-          <a class="go-main" href={link.go(home.id)}>
+          <a class="go-main" href={link.go(home.id)} onClick={() => half.set(comeBack(s.value, today()))}>
             回去滑“{home.title}”
           </a>
         ) : whole ? (
@@ -494,7 +515,7 @@ export function GoPage({ d }: { d: Drill }) {
             再看看动作
           </a>
         )}
-        <a class="go-side" href={d.extra ? link.more(d.stage, d) : link.stage(d.stage)}>
+        <a class="go-side" href={base.extra ? link.more(base.stage, base) : link.stage(base.stage)}>
           回到这一级
         </a>
         {!canSave.value && <p class="go-note">浏览器不让这个网站保存数据，这次的进度关掉页面就没了。</p>}
@@ -506,7 +527,7 @@ export function GoPage({ d }: { d: Drill }) {
     <div class={`go go-${screen} ${three ? 'go-three' : ''} ${settling ? 'is-settling' : ''}`}>
       {screen !== 'ride' && (
         <header class="go-top">
-          <a href={link.drill(d.id)} class="go-close" aria-label="结束，回到动作页">
+          <a href={link.drill(base.id)} class="go-close" aria-label="结束，回到动作页">
             <Close size={28} />
           </a>
           {screen !== 'start' && screen !== 'end' && (

@@ -76,6 +76,8 @@ export interface PracticeRun {
   stuck: Stuck;
   /** 和完整动作不一样时才需要 */
   demo?: Demo;
+  /** 这一步该留下的雪痕，和整个动作的说法对不上时才写 */
+  trace?: string;
 }
 
 export interface Drill {
@@ -91,7 +93,7 @@ export interface Drill {
   goal: string;
   /** 一句话：在雪上做什么 */
   act: string;
-  /** 连着做不到时，退回哪个练习 */
+  /** 整个动作做不好时，退回哪个练习。第 1 步就做不到的，见 easier.ts */
   back?: string;
   why: string;
   terrain: { run: RunLevel; note: string };

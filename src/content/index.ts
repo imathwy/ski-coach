@@ -13,6 +13,7 @@ import { MORE_STEM } from './more/stem';
 import { MORE_STORK } from './more/stork';
 import { MORE_TRANSITION } from './more/transition';
 import { MORE_WEDGE } from './more/wedge';
+import { EASIER } from './easier';
 import { STAGES, stageById } from './stages';
 import type { Aim, Drill, MotionDef, Stage, StageId } from './types';
 import { VIDEOS } from './videos';
@@ -47,6 +48,18 @@ export const drillsOf = (stage: StageId) => DRILLS.filter((d) => d.stage === sta
 export const extrasOf = (stage: StageId) => EXTRAS.filter((d) => d.stage === stage);
 export const stageOf = (d: Drill): Stage => stageById(d.stage)!;
 export const videosOf = (d: Drill) => VIDEOS[d.id] ?? [];
+/** 退回去练的：整个练习，或者只是它的一步（从 0 数） */
+export interface Easier {
+  drill: Drill;
+  run?: number;
+  name: string;
+}
+/** 第 1 步连着做不到时，退到哪里 */
+export function easierThan(d: Drill): Easier | undefined {
+  const [id, step] = EASIER[d.id] ?? [d.back];
+  const drill = id ? byId.get(id) : undefined;
+  return drill && (step ? { drill, run: step - 1, name: drill.runs[step - 1].focus } : { drill, name: drill.title });
+}
 
 /** 主线一路往下走；更多动作只在这一级里前后翻 */
 const row = (d: Drill) => (d.extra ? extrasOf(d.stage) : DRILLS);

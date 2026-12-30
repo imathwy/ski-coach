@@ -1,4 +1,4 @@
-import { drillMotion } from '../content';
+import { drillMotion, runMotion } from '../content';
 import type { Drill } from '../content';
 import type { Run } from '../engine/scene';
 import type { Status } from '../store/progress';
@@ -30,12 +30,14 @@ const cache = new Map<string, string[]>();
 export function reuseTraces(root: ParentNode) {
   for (const svg of root.querySelectorAll<SVGElement>('svg[data-drill]')) cache.set(svg.dataset.drill!, Array.from(svg.children, (p) => p.getAttribute('d')!));
 }
-/** 练习的图标：它在雪上真正留下的痕迹 */
-export function TraceMark({ drill, size = 96, class: cls = '' }: { drill: Drill; size?: number; class?: string }) {
-  let d = cache.get(drill.id);
-  if (!d) cache.set(drill.id, (d = traceGlyph(drillMotion(drill), { w: 96, h: 96 }).paths));
+/** 练习的图标：它在雪上真正留下的痕迹。给了 run，就画那一步的 */
+export function TraceMark({ drill, run, size = 96, class: cls = '' }: { drill: Drill; run?: number; size?: number; class?: string }) {
+  const own = run !== undefined && !!drill.runs[run].demo;
+  const key = own ? `${drill.id}/${run}` : drill.id;
+  let d = cache.get(key);
+  if (!d) cache.set(key, (d = traceGlyph(own ? runMotion(drill, run) : drillMotion(drill), { w: 96, h: 96 }).paths));
   return (
-    <svg class={`trace ${cls}`} data-drill={drill.id} width={size} height={size} viewBox="0 0 96 96" aria-hidden="true">
+    <svg class={`trace ${cls}`} data-drill={key} width={size} height={size} viewBox="0 0 96 96" aria-hidden="true">
       {d.map((p) => (
         <path d={p} />
       ))}

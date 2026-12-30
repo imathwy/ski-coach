@@ -1,12 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { AIMS, ALL, DRILLS, EXTRAS, STAGES, beatAt, beatsOf, doneWhen, drillById, drillIn, drillMotion, drillsOf, extrasOf, mistakeMotion, nextOf, prevOf, runMotion, rungsOf } from '../src/content';
+import { AIMS, ALL, DRILLS, EXTRAS, STAGES, beatAt, beatsOf, doneWhen, drillById, drillIn, drillMotion, drillsOf, easierThan, extrasOf, mistakeMotion, nextOf, prevOf, runMotion, rungsOf, stageOf } from '../src/content';
 import { FAULTS } from '../src/content/faults';
 import { RULES, TERMS } from '../src/content/guide';
 import { SOURCES, sourceById } from '../src/content/sources';
 import { VIDEOS } from '../src/content/videos';
 
 const width = (s: string) => [...s].length;
+/** 从缓到陡 */
+const RUNS = ['flat', 'green', 'blue', 'black'];
 
 describe('路线', () => {
   it('七级按顺序排列，每一级都有练习；鹤弯自成一级，排在平行式后面', () => {
@@ -108,6 +110,13 @@ describe.each(ALL)('$title', (d) => {
     if (!d.back) return expect(d).toBe(DRILLS[0]);
     expect(ALL.indexOf(drillById(d.back)!)).toBeGreaterThanOrEqual(0);
     expect(ALL.indexOf(drillById(d.back)!)).toBeLessThan(ALL.indexOf(d));
+    // 第 1 步做不到，退到的那一步也得更早，坡不能比这一级平时滑的更难；平地上做不到的，不叫人上坡去找
+    const to = easierThan(d)!;
+    const flat = ({ focus, how }: { focus: string; how: string }) => /平地[上站把]|在平地|滑板车|原地转/.test(focus + how);
+    expect(to.run === undefined || !!to.drill.runs[to.run]).toBe(true);
+    expect(ALL.indexOf(to.drill)).toBeLessThan(ALL.indexOf(d));
+    expect(RUNS.indexOf(to.drill.terrain.run)).toBeLessThanOrEqual(Math.max(RUNS.indexOf(d.terrain.run), RUNS.indexOf(stageOf(d).run)));
+    if (to.run !== undefined && flat(d.runs[0]) && d.id !== 'straight-hop') expect(flat(to.drill.runs[to.run]), `${d.title} → ${to.name}`).toBe(true);
   });
   it('有单独示范的步子，动作和完整动作不一样；没有的就是同一个', () => {
     d.runs.forEach((r, i) => {
