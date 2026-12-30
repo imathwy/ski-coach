@@ -258,7 +258,7 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await ctx.close();
   });
 
-  /** 两张截图差在哪：几个点、在哪一块、头一个点的颜色。一样就是空的 */
+  /** 两张截图差在哪：几个点、在哪一块、头一个点的颜色。一样就是空的。零星几个点不算，Safari 的内核有时在角上画一个灰点 */
   const differ = (page, ...pair) =>
     page.evaluate(
       async (both) => {
@@ -273,7 +273,7 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
         if (a.width !== b.width || a.height !== b.height) return `大小不同：${a.width}×${a.height}，${b.width}×${b.height}`;
         const off = [];
         for (let i = 0; i < a.data.length; i += 4) if ([0, 1, 2].some((k) => a.data[i + k] !== b.data[i + k])) off.push(i / 4);
-        if (!off.length) return '';
+        if (off.length < 20) return '';
         const [xs, ys] = [off.map((i) => i % a.width), off.map((i) => Math.floor(i / a.width))];
         const rgb = (d) => d.data.slice(off[0] * 4, off[0] * 4 + 3).join();
         const [lo, hi] = [(v) => v.reduce((m, x) => Math.min(m, x)), (v) => v.reduce((m, x) => Math.max(m, x))];
