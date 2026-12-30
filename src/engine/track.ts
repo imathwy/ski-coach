@@ -14,7 +14,7 @@ export interface TrackPoint {
   w: number;
   /** 0..1 深浅，0 = 板子没碰到雪 */
   a: number;
-  /** 左右两边前后错开多少：板子斜着刮的时候，痕迹的前沿就是板子本身 */
+  /** 左右两边前后错开多少：板子斜着刮，一边在前一边在后；正横着刮，两边齐平。痕迹的前沿就是板子本身 */
   skew: number;
   /** 推到边上的雪堆有多宽：正数堆在左边，负数堆在右边 */
   berm: number;
@@ -68,7 +68,7 @@ export function trackPoint(c: Channels, side: 'L' | 'R'): TrackPoint {
     pz: perp[2],
     w: tipOnly ? 0.02 : 0.75 * slip + 0.026 + 0.012 * tilt,
     a: on * (0.45 + 0.55 * load),
-    skew: (REACH * off) / Math.hypot(off, 0.06),
+    skew: (REACH * Math.cos(yaw - dir) * off) / Math.hypot(off, 0.06),
     // 板子往哪边立，雪就往另一边推
     berm: -Math.sign(edge) * (0.012 + 0.075 * slip * load),
     spray: on * clamp(load * (((0.9 * slip * c.speed) / 3) * (0.3 + 2 * tilt) + 0.35 * tilt * (c.speed / 8) ** 2), 0, 1),

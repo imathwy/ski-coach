@@ -4,6 +4,7 @@ import { BODY, SKI, skiHalfWidth } from '../src/engine/body';
 import { DEG, TAU, V3, cross, dist, dot, headingFwd, headingLeft, lerp, mad, mod, norm, sub } from '../src/engine/math';
 import { Motion, TURN, sampleMotion, turns } from '../src/engine/motion';
 import { Channels, Pose, Side, solvePose } from '../src/engine/pose';
+import { trackPoint } from '../src/engine/track';
 
 const SIDES: Side[] = ['L', 'R'];
 const PHASES = Array.from({ length: 48 }, (_, i) => i / 48);
@@ -142,6 +143,21 @@ describe.each([...right, ...wrong])('$name', ({ motion }) => {
         // 没有重量、正要抬的脚，腿伸到头了会先带起来一点
         const idle = s === 'L' ? p.ch.idleL : p.ch.idleR;
         expect(low).toBeLessThan(p.ch.air + 0.021 + 0.04 * idle);
+      }
+  });
+
+  it('雪痕的前沿就是板子，不会跑到板子前面去', () => {
+    for (const p of all)
+      for (const s of SIDES) {
+        const t = trackPoint(p.ch, s);
+        if (!t.a || (s === 'L' ? p.ch.printL : p.ch.printR) >= 0) continue;
+        const { origin } = p.ski[s];
+        for (const k of [-1, 1]) {
+          const corner: V3 = [t.x + (t.px * t.w - t.pz * t.skew) * k - origin[0], 0, t.z + (t.pz * t.w + t.px * t.skew) * k - origin[2]];
+          // 离板子的中线不远，也不伸出板头板尾
+          expect(Math.abs(dot(corner, headingLeft(t.yaw)))).toBeLessThan(0.16);
+          expect(Math.abs(dot(corner, headingFwd(t.yaw)))).toBeLessThan(SKI.back + 0.1);
+        }
       }
   });
 
