@@ -105,19 +105,21 @@ a:hover {
 .skip {
   position: absolute;
   left: 1rem;
-  top: -4rem;
+  top: 1rem;
   z-index: 10;
   padding: 0.75rem 1rem;
   background: var(--pine);
   color: var(--snow);
+  transform: translateY(-200%);
 }
 .skip:focus {
-  top: 1rem;
+  transform: none;
 }
 
-/* 页眉页脚 */
+/* 页眉页脚。字调大了排不下，菜单就换到下一行，不把词拆开 */
 .top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   max-width: var(--wide);
@@ -126,6 +128,7 @@ a:hover {
 }
 .top a {
   text-decoration: none;
+  white-space: nowrap;
 }
 .brand {
   display: grid;
@@ -177,7 +180,7 @@ a:hover {
   padding: 0.75rem 0;
 }
 
-/* 按钮。黄色箭头牌只用来“上雪” */
+/* 按钮。黄色箭头牌只用来“上雪”。字调得很大时先在标点处折行，不把页面撑宽 */
 .btn,
 .btn-snow {
   position: relative;
@@ -186,8 +189,10 @@ a:hover {
   min-height: 3.5rem;
   padding: 0.25rem 1.5rem;
   font: 400 1.4rem/1.1 var(--display);
+  text-align: center;
   text-decoration: none;
-  white-space: nowrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .btn {
   background: var(--pine);

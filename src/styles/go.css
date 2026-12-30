@@ -88,6 +88,7 @@ html[data-tone='pocket'] {
 .go-body .go-at {
   margin-top: 1rem;
   font-size: 1.25rem;
+  white-space: normal;
 }
 .go .lead {
   margin-top: 1rem;
@@ -253,6 +254,8 @@ html[data-tone='pocket'] {
   width: 100%;
   text-align: center;
   text-decoration: none;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   border-radius: var(--radius);
 }
 .go-main {
@@ -306,6 +309,7 @@ html[data-tone='pocket'] {
   border-radius: var(--radius);
   color: var(--yellow);
   font: 400 1.65rem/1.15 var(--display);
+  word-break: keep-all;
   overflow: hidden;
   touch-action: none;
 }

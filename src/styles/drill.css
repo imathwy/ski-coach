@@ -20,13 +20,13 @@
   margin-top: 0.375rem;
 }
 
-/* 看动作：小人贴在屏幕上方，要领在下面换。--view 是画面高度，--ctl 是控制条高度 */
+/* 看动作：小人贴在屏幕上方，要领在下面换。--view 是画面高度，字调大了也不跟着长，好留地方看字；--ctl 是控制条高度 */
 .learn {
-  --view: max(15rem, min(41 * var(--vh), 100vw));
+  --view: max(240px, min(41 * var(--vh), 100vw));
   --ctl: 7.25rem;
 }
 .learn-slim {
-  --view: max(12.5rem, min(35 * var(--vh), 100vw));
+  --view: max(200px, min(35 * var(--vh), 100vw));
   --ctl: 4.25rem;
 }
 .learn-stage {
@@ -39,7 +39,7 @@
   height: var(--view);
 }
 .fault-stage .viewer {
-  height: max(15rem, min(41 * var(--vh), 100vw));
+  height: max(240px, min(41 * var(--vh), 100vw));
 }
 .tabs {
   display: flex;

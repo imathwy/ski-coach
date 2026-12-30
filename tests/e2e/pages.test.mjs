@@ -1,4 +1,4 @@
-/** 每一页：五种宽度不横向溢出，没有报错，通过 axe 无障碍检查 */
+/** 每一页：五种宽度不横向溢出，按钮上的字不折行，没有报错，通过 axe 无障碍检查 */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -14,6 +14,17 @@ async function audit(page) {
   const { violations } = await page.evaluate(() => axe.run({ runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'] }));
   return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 4).join(' | ')}`);
 }
+/** 平常的字号下，菜单和按钮上的字都是一行 */
+const folded = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('.top a, .btn, .btn-snow, .go-main, .go-side')]
+      .filter((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return new Set([...range.getClientRects()].filter((r) => r.width > 1).map((r) => Math.round(r.top / 12))).size > 1;
+      })
+      .map((el) => el.innerText),
+  );
 const base = process.env.BASE_PATH ?? '/ski-coach/';
 const paths = [...readFileSync('dist/sitemap.xml', 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname.slice(base.length));
 const drills = paths.filter((p) => p.startsWith('d/'));
@@ -42,6 +53,7 @@ describe('每一页', { concurrency: LANES }, () => {
         for (const width of [320, 768, 1024, 1440]) {
           await page.setViewportSize({ width, height: 844 });
           assert.ok((await over()) <= 0, `${path || '首页'} 在 ${width}px 溢出 ${await over()}px`);
+          assert.deepEqual(await folded(page), [], `${path || '首页'} 在 ${width}px 折行的按钮`);
         }
         const bad = errors.filter((e) => !(path === '不存在/' && /404/.test(e)));
         assert.deepEqual(bad, [], path);

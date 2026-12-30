@@ -104,7 +104,8 @@
 .levels-names button {
   min-height: 2.75rem;
   color: var(--pine-soft);
-  font-size: var(--small);
+  /* 七个级别排一行，字再大也不能连成一片 */
+  font-size: min(var(--small), calc((100vw - 2 * var(--gutter)) / var(--n) / 2.4));
   white-space: nowrap;
 }
 .levels-names button:hover {
@@ -204,11 +205,13 @@
 }
 .next-act {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.75rem;
   margin-top: 0.75rem;
 }
 .next-act > * {
   flex: 1 1 8rem;
+  min-width: fit-content;
 }
 
 .tip {

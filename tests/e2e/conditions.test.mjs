@@ -1,9 +1,9 @@
-/** 条件不好的时候：断网、网慢、旧标签页没关、存不了、夜间模式、没有 WebGL、没有脚本、减弱动态效果 */
+/** 条件不好的时候：断网、网慢、旧标签页没关、存不了、夜间模式、字号调大、没有 WebGL、没有脚本、减弱动态效果 */
 import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { serve } from '../../scripts/serve.mjs';
-import { SAFARI, env, open, ready, setup, text } from './browser.mjs';
+import { SAFARI, env, hold, open, ready, settled, setup, text } from './browser.mjs';
 
 setup();
 
@@ -179,6 +179,32 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
       await ctx.close();
     }
     for (const [light, dark] of shots) assert.ok(light.equals(dark), '夜间模式下颜色变了');
+  });
+
+  it('浏览器的字号调到最大：页面不撑宽，菜单不拆字', { skip: SAFARI && '只有 Chrome 能在测试里调字号' }, async () => {
+    const { page, ctx } = await open('icon.svg', { viewport: { width: 360, height: 740 }, reducedMotion: 'reduce' });
+    await (await ctx.newCDPSession(page)).send('Page.setFontSizes', { fontSizes: { standard: 24, fixed: 20 } });
+    const fits = async (where) => {
+      const [wide, menu] = await page.evaluate(() => [
+        Math.max(innerWidth, document.documentElement.scrollWidth),
+        [...document.querySelectorAll('.top a')].filter((a) => a.getBoundingClientRect().height > 80).map((a) => a.innerText),
+      ]);
+      assert.ok(wide <= 360, `${where} 被撑宽到 ${wide}`);
+      assert.deepEqual(menu, [], `${where} 的菜单拆成了几行`);
+    };
+    for (const path of ['', 's/stork/', 'd/stork/', 'moves/', 'fix/', 'about/', 'go/stork/']) {
+      await page.goto(env.site.url + path);
+      await page.waitForSelector('h1');
+      await fits(path || '首页');
+    }
+    for (const at of ['准备', '收好手机']) {
+      await settled(page);
+      await page.click('.go-main');
+      await fits(at);
+    }
+    await hold(page);
+    await fits('自查');
+    await ctx.close();
   });
 
   it('系统要求减弱动态效果：小人先停着', async () => {
