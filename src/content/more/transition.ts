@@ -1,7 +1,7 @@
 import type { Leg } from '../../engine/motion';
 import type { Drill } from '../types';
 import { PIVOT } from '../drills/transition';
-import { HALF_SPIN, HOCKEY_LINK, HOCKEY_SAME, HOP_ACROSS, HOP_HOLD, HOP_TURN, HOURGLASS, LANES, QUARTER_SPIN, SLIP_TURN, SPIN, TRAVERSE_HOP, TWO_PLANTS, hopTurn } from '../moves';
+import { HALF_SPIN, HOCKEY_LINK, HOCKEY_SAME, HOP_ACROSS, HOP_HOLD, HOP_TURN, HOURGLASS, LANES, QUARTER_SPIN, REST, SLIP_TURN, SPIN, TRAVERSE_HOP, TWO_PLANTS, hopTurn } from '../moves';
 import { BACKSEAT } from '../presets';
 import { stageById } from '../stages';
 
@@ -9,10 +9,10 @@ const mid = { ...stageById('parallel')!.demo, T: 5.8, v: 4, A: 52, skid: 14, sep
 const short = stageById('transition')!.demo;
 /** 杖一点就跳：起跳时板子刚放平，在空中换刃，落地已经踩在新的外脚上 */
 const LEAP = { ...mid, T: 4.8, lead: 0.05, hop: { n: 2, h: 0.12, at: 0.04 } };
-/** 沙漏弯的前半截。最后一个弯放长一点，回到大弯时人才不会一下子倒下去 */
-const SHRINKING: Leg[] = [...HOURGLASS.slice(0, 5), { T: 4.6, v: 3.6, A: 42, skid: 20, sep: 0.95 }];
+/** 沙漏弯的前半截：从停着开始，收到最小的弯，横过来停住 */
+const SHRINKING: Leg[] = [{ ...HOURGLASS[0], ...REST }, ...HOURGLASS.slice(1, 5), { T: 3, v: 3.6, A: 42, skid: 24, sep: 0.95 }];
 /** 倒过来放大 */
-const GROWING: Leg[] = HOURGLASS.slice(0, 6).reverse();
+const GROWING: Leg[] = [{ ...HOURGLASS[5], ...REST, T: 3.6 }, ...HOURGLASS.slice(0, 5).reverse()];
 
 export const MORE_TRANSITION: Drill[] = [
   {
@@ -59,7 +59,11 @@ export const MORE_TRANSITION: Drill[] = [
         why: '眼睛盯着脚，头没有带着走。',
         fix: '头抬起来，先看雪道边，再看山上，再看山下。',
         view: 'quarter', part: 'head',
-        clip: { head: [[0, 0], [0.12, 8], [0.3, 88], [0.5, 176], [0.68, 262], [0.86, 346], [1, 360]], pitch: 0.42 },
+        clip: {
+          yaw: [[0, 0], [0.12, 8], [0.34, 116], [0.46, 146], [0.62, 146], [0.86, 10], [1, 0]],
+          torso: [[0, 0], [0.12, 6], [0.33, 108], [0.46, 142], [0.62, 142], [0.85, 12], [1, 0]],
+          head: [[0, 0], [0.13, 6], [0.35, 112], [0.47, 146], [0.62, 146], [0.86, 10], [1, 0]], pitch: 0.42,
+        },
       },
     ],
     runs: [
@@ -257,7 +261,7 @@ export const MORE_TRANSITION: Drill[] = [
       },
       {
         name: '换过去就刹车',
-        looks: '到了新的道，第一个弯靠甩板尾减速。',
+        looks: '到了新的道，弯都靠甩板尾减速。',
         why: '斜着滑的时候加了速，人又没有准备好。',
         fix: '斜着滑时就把腿弯好，第一个弯照样滑圆。',
         view: 'top', part: 'feet',
@@ -269,12 +273,13 @@ export const MORE_TRANSITION: Drill[] = [
         focus: '三个小弯，停', how: '在一条道里滑三个一样大的小弯，停住。',
         dose: '4 次', check: '三个弯一样大？',
         stuck: { why: '第一个弯太急，后面的只能赶。', fix: '第一个弯滑慢一点，照着它滑后面两个。' },
-        demo: { turn: {}, beats: [[0, '点杖'], [0.08, '转腿'], [0.2, '压外脚'], [0.38, '弯腿吃力']] },
+        demo: { move: { kind: 'line', spec: short, seq: [REST, {}, { skid: 26 }, REST, {}, { skid: 26 }] }, beats: [[0, '站稳'], [0.106, '第一个弯'], [0.237, '第二个弯'], [0.369, '第三个弯'], [0.46, '横过来，停住'], [0.5, '站稳'], [0.606, '第一个弯'], [0.737, '第二个弯'], [0.869, '第三个弯'], [0.96, '横过来，停住']] },
       },
       {
         focus: '换一次道', how: '三个小弯，斜着换到旁边，再三个小弯，停。',
         dose: '4 次', check: '换道以后，第一个弯还是一样大？',
         stuck: { why: '换道滑得太直，速度起来了。', fix: '斜着滑时板头再横一点，时间短一点。', see: 1 },
+        demo: { move: { kind: 'line', spec: short, seq: [REST, {}, {}, { wait: 1.5 }, {}, { skid: 26 }] }, beats: [[0, '站稳'], [0.106, '三个小弯'], [0.5, '斜着滑到旁边一条道'], [0.606, '三个小弯'], [0.96, '横过来，停住']] },
       },
       {
         focus: '换过去，再换回来', how: '一趟里换三次道，中间不停。',
@@ -335,13 +340,13 @@ export const MORE_TRANSITION: Drill[] = [
         focus: '只收小', how: '六个弯，一个比一个小，停。',
         dose: '3 趟', check: '最后一个弯，还是圆的？',
         stuck: { why: '一开始就收得太快，后面没地方收了。', fix: '每个弯只比上一个小一点点。', see: 0 },
-        demo: { move: { kind: 'line', spec: mid, seq: SHRINKING }, beats: [[0, '大弯'], [0.24, '收小一点'], [0.62, '再收小'], [0.75, '最小的弯'], [0.855, '放开，再来一遍']] },
+        demo: { move: { kind: 'line', spec: mid, seq: SHRINKING }, beats: [[0, '站稳'], [0.092, '大弯'], [0.322, '收小一点'], [0.686, '再收小'], [0.91, '最小的弯'], [0.965, '横过来，停住']] },
       },
       {
         focus: '只放大', how: '从小弯开始，六个弯，一个比一个大，停。',
         dose: '3 趟', check: '弯放大以后，没有越滑越快？',
         stuck: { why: '弯放大了，却没有滑到横过来。', fix: '弯越大，越要滑完，等板子横过来再换。' },
-        demo: { move: { kind: 'line', spec: mid, seq: GROWING }, beats: [[0, '最小的弯'], [0.18, '放大一点'], [0.4, '再放大'], [0.77, '大弯，滑完整']] },
+        demo: { move: { kind: 'line', spec: mid, seq: GROWING }, beats: [[0, '站稳'], [0.09, '最小的弯'], [0.198, '放大一点'], [0.418, '再放大'], [0.775, '大弯，滑完整'], [0.96, '横过来，停住']] },
       },
       {
         focus: '收小，再放大', how: '收到最小，再放回去，中间不停。',

@@ -1,7 +1,7 @@
 import type { ClipSpec, Leg } from '../../engine/motion';
 import type { Drill } from '../types';
 import { TRAVERSE } from '../drills/stem';
-import { SKATE, STEP_ARC, traverseStep, uphillArc } from '../moves';
+import { INSIDE_ARC, STEP_ARC, skating, traverseStep, uphillArc } from '../moves';
 import { BACKSEAT, BACKSEAT_CLIP } from '../presets';
 import { stageById } from '../stages';
 
@@ -39,12 +39,6 @@ const UPHILL_FOOT: ClipSpec = {
   loadR: [[0, 0.7], [0.12, 0.2], [0.2, 0], [0.82, 0], [0.96, 0.6]],
   liftR: [[0, 0], [0.16, 0], [0.28, 0.12], [0.76, 0.12], [0.88, 0]], tailR: [[0, 0], [0.16, 0], [0.28, 8], [0.76, 8], [0.88, 0]],
   flex: [[0, 0.32], [0.2, 0.38], [0.8, 0.38], [1, 0.32]],
-};
-/** 只站山上脚，往山上拐到停 */
-const INSIDE_ARC: ClipSpec = {
-  ...uphillArc(44, 5.6, 3.6, 4),
-  loadR: [[0, 0.6], [0.1, 0.2], [0.18, 0], [0.86, 0], [1, 0.4]], torsoLean: [[0, -3], [0.2, 1], [0.6, 3], [0.86, -2], [1, -6]],
-  liftR: [[0, 0], [0.12, 0], [0.24, 0.12], [0.84, 0.12], [0.94, 0]], tailR: [[0, 0], [0.12, 0], [0.24, 7], [0.84, 7], [0.94, 0]],
 };
 
 /* ------------------------------------------------- 跨步进弯 */
@@ -310,7 +304,7 @@ export const MORE_DYNAMIC: Drill[] = [
         why: '腿没有先弯下去，蹬不出力气。',
         fix: '弯尾先往外脚上蹲，再往山上蹬。',
         view: 'front', part: 'hips',
-        clip: { flex: 0.24, bias: 0.5, torsoLean: 0 },
+        clip: { flex: 0.24, bias: 0.5, torsoLean: 0, loadR: [[0, 0.4], [0.05, 1], [0.15, 1], [0.24, 0.56], [0.38, 0.56], [0.44, 1], [0.5, 0.6], [0.55, 0], [0.65, 0], [0.74, 0.44], [0.88, 0.44], [0.94, 0]] },
       },
       {
         name: '跨出去就后坐',
@@ -326,7 +320,7 @@ export const MORE_DYNAMIC: Drill[] = [
         focus: '先滑几步滑冰步', how: '几乎平的地方，蹬一下，站满一只脚，滑出去。',
         dose: '2 趟，每趟 10 步', check: '每一步都站满了，才蹬下一步？',
         stuck: { why: '蹬完人还留在两脚中间。', fix: '蹬的时候，胯直接移到新的那只脚上方。', see: 0 },
-        demo: { clip: { ...SKATE, T: 3 }, view: 'front', beats: [[0, '蹬右脚'], [0.1, '站满左脚'], [0.48, '蹬左脚'], [0.6, '站满右脚']] },
+        demo: { clip: skating(3, 3.1, 13), view: 'front', beats: [[0, '蹬右脚'], [0.1, '站满左脚'], [0.48, '蹬左脚'], [0.6, '站满右脚']] },
       },
       {
         focus: '斜着滑，往山上跨', how: '斜滑降，从山下脚蹬出去，往山上跨一大步，连跨三步。',
@@ -400,7 +394,7 @@ export const MORE_DYNAMIC: Drill[] = [
         focus: '滑着慢慢跳', how: '缓坡朝着山下，跳一下，落稳，再跳下一下。',
         dose: '3 趟，每趟 10 下', check: '落地以后，板子还朝着山下走？',
         stuck: { why: '跳的时候脚也跟着拧，板子就转过去了。', fix: '脚尖一直对着山下，只往旁边挪。' },
-        demo: { turn: { T: 2.8, v: 3.8 } },
+        demo: { turn: { T: 2.8, v: 3.8, lead: 0.07, knee: 15 } },
       },
       {
         focus: '跳低一点，快一点', how: '几乎不离地，左右换得越来越快。',

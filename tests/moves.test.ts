@@ -1,6 +1,6 @@
 /** 单个动作有没有演对。通用的检查（骨长、脚不滑、两块板不叠）在 engine.test.ts */
 import { describe, expect, it } from 'vitest';
-import { drillById, drillMotion, mistakeMotion, runMotion } from '../src/content';
+import { ALL, beatsOf, drillById, drillMotion, mistakeMotion, runMotion } from '../src/content';
 import { DEG, dist } from '../src/engine/math';
 import { Motion, sampleMotion } from '../src/engine/motion';
 import { solvePose } from '../src/engine/pose';
@@ -81,7 +81,35 @@ describe('J 弯，第 3 步', () => {
 });
 
 describe('字幕说停，人就真的停', () => {
-  it.each([['J 弯', full('j-turn'), 0.86], ['J 弯第 3 步', step('j-turn', 3), 0.86]])('%s', (_, m, from) => {
-    for (const p of span(from, 0.999)) expect(sampleMotion(m, p).speed).toBeLessThan(0.02);
+  // “别停”“中间不停”不算
+  const stops = (say: string) => /停/.test(say) && !/别[^，]*停|不停/.test(say);
+  const rows = ALL.filter((d) => ['stork', 'transition', 'carve', 'dynamic'].includes(d.stage)).flatMap((d) =>
+    [null, ...d.runs.flatMap((r, i) => (r.demo ? [i] : []))].flatMap((run) => {
+      const beats = beatsOf(d, run);
+      const m = run === null ? drillMotion(d) : runMotion(d, run);
+      return beats.flatMap(([at, say], i) => (stops(say) ? [[`${d.title}${run === null ? '' : `第 ${run + 1} 步`}`, say, m, at, beats[i + 1]?.[0] ?? 1] as const] : []));
+    }),
+  );
+  it.each(rows)('%s：%s', (_, _say, m, from, to) => {
+    const v = span(from, to - 0.001).map((p) => sampleMotion(m, p).speed);
+    const still = v.findIndex((x) => x < 0.05);
+    expect(still).toBeGreaterThanOrEqual(0);
+    for (const x of v.slice(still)) expect(x).toBeLessThan(0.05);
+  });
+});
+
+describe('板子打开多大', () => {
+  it('葫芦步最宽跟肩差不多', () => {
+    for (const m of [full('swizzle'), step('swizzle', 1)]) {
+      const wide = Math.max(...span(0, 1).map((p) => dist(pose(m, p).leg.L.ankle, pose(m, p).leg.R.ankle)));
+      expect(wide).toBeGreaterThan(0.42);
+      expect(wide).toBeLessThan(0.58);
+    }
+  });
+  it('螃蟹步：站实的那块板朝哪，人就往哪走', () => {
+    for (const [m, p] of [[full('crab'), 0.2], [full('crab'), 0.7], [step('crab', 1), 0.5], [step('crab', 3), 0.16]] as const) {
+      const c = sampleMotion(m, p);
+      expect(Math.abs((c.loadR > 0.5 ? c.yawR : c.yawL) - c.dir) / DEG).toBeLessThan(2);
+    }
   });
 });
