@@ -494,6 +494,10 @@ describe('功能', { concurrency: 4 }, () => {
     await page.reload();
     await page.click('.go-ride .go-text');
     await page.locator('.go-lit', { hasText: '屏幕会自己熄，熄了就不念了' }).waitFor();
+    // 锁了屏再打开，会重新要一次
+    await page.waitForFunction(() => !navigator.userActivation?.isActive);
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.waitForTimeout(100);
     assert.equal(await page.locator('.go-text').count(), 0);
     await ctx.close();
 

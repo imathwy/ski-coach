@@ -124,14 +124,20 @@ npm run proof               # 打印全部文字，通读校对用；后面可�
 ### 换成自己的域名
 
 1. 在 GitHub 账号设置的 Pages 里验证域名，照提示加一条 TXT 记录，以后也别删。验证过，别人就没法拿它去开自己的网站。见 [GitHub 的说明](https://docs.github.com/zh/pages/configuring-a-custom-domain-for-your-github-pages-site/verifying-your-custom-domain-for-github-pages)。
-2. 在域名商那里加解析。`www` 这样的子域名，用 CNAME 指向 `imathwy.github.io`；不带前缀的域名，用 A 记录指向 GitHub 的地址，见 [GitHub 的说明](https://docs.github.com/zh/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site)。
-3. 解析生效以后，在仓库的 Pages 设置里填上域名。旧地址马上就会转过去。
+2. 在域名商那里加解析。`www` 这样的子域名，用 CNAME 指向 `imathwy.github.io`；不带前缀的域名，用 A 记录指向 GitHub 的地址，见 [GitHub 的说明](https://docs.github.com/zh/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site)。解析放在 Cloudflare 的，要关掉代理，不然 GitHub 办不下证书。
+3. 解析生效以后，在仓库的 Pages 设置里填上域名，带不带 `www`，填以后一直要用的那个。旧地址马上就会转过去。
 4. 到 Actions 里手动运行一次 Site。每一页里的地址都要重新生成，跑完以前，新域名上的页面是坏的。
 5. Pages 设置里的 Enforce HTTPS 能勾了就勾上，最久要等一天，然后再运行一次 Site。没有 HTTPS，离线用不了。
 
-旧地址会自动转到新域名。打开过旧地址的设备用的是离线存着的旧版，五步都做完，网页才会说“网站换地址了”，点一下就带着练习进度过去。1.4.1 和更早的版本不会说，要先在旧地址打开一次新版本。手机主屏幕上的图标还指着旧地址，要重新添加一次。
+旧地址会自动转到新域名。在浏览器里打开过旧地址的，用的是离线存着的旧版，五步都做完，网页才会说“网站换地址了”，点一下就带着练习进度过去。手机主屏幕上的图标还指着旧地址，要重新添加一次。
 
-以后新域名改放到别的服务器，仓库的 Pages 设置里也要留着这个域名，旧地址才会一直转过去。那边的 `sw.js` 要带上 `Access-Control-Allow-Origin: *`，旧手机才认得出新网站。
+有两种带不过去：1.4.1 和更早的版本不会说；微信这类 App 里多半不存旧版，会直接转到新域名。它们的进度还在手机上，存在 `https://imathwy.github.io` 名下。真有人要找回来，可以在这个账号的另一个仓库放一个小页面，把 `yitang.progress` 读出来，拼成链接带过去。
+
+以后新域名改放到别的服务器，有三样少一样，旧手机就认不出新网站：
+
+- 仓库的 Pages 设置里还留着这个域名，旧地址才会一直转过去。
+- 转去的地址是 `https://` 开头。用 `curl -I https://imathwy.github.io/ski-coach/sw.js` 看 `Location` 那一行。
+- 那边的 `sw.js` 带着 `Access-Control-Allow-Origin: *`。
 
 ## 资料和许可
 

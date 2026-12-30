@@ -102,10 +102,11 @@ export const canStayLit = () => {
 export function keepAwake(tell: (lit: Lit) => void): () => void {
   let lock: WakeLockSentinel | null = null;
   let off = false;
+  let refused = false;
   const ask = async () => {
     if (off || document.visibilityState !== 'visible') return;
     if (!canStayLit()) return tell('off');
-    // iPhone 要手指刚点过才给：页面重新打开以后，得再点一下。点过了还不给，多半是电量低
+    // iPhone 要手指刚点过才给：页面重新打开以后，得再点一下。点过了还不给，多半是电量低，不再叫人点
     const touched = navigator.userActivation?.isActive ?? true;
     try {
       const l = await navigator.wakeLock.request('screen');
@@ -113,7 +114,8 @@ export function keepAwake(tell: (lit: Lit) => void): () => void {
       lock = l;
       tell('on');
     } catch {
-      if (!off) tell(touched ? 'off' : 'tap');
+      refused ||= touched;
+      if (!off) tell(refused ? 'off' : 'tap');
     }
   };
   void ask();

@@ -195,7 +195,7 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     let to = plain.url;
     const { port } = new URL(old.url);
     old.close();
-    const hop = createServer((req, res) => res.writeHead(301, { location: new URL(req.url, to).href }).end());
+    const hop = createServer((req, res) => to && res.writeHead(301, { location: new URL(req.url, to).href }).end());
     await new Promise((done) => hop.listen(port, '127.0.0.1', done));
     servers.push(hop);
     await quiet('还没有 HTTPS，过去记的进度以后会丢');
@@ -210,6 +210,13 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await page.click('.update button');
     await bar('还连不上');
     await ctx.setOffline(false);
+    // 网卡住，一直没有回音：过一会儿也算连不上，按钮还能再点
+    to = '';
+    await page.click('.update button');
+    await bar('正在过去');
+    await page.locator('.update button:enabled', { hasText: '过去' }).waitFor();
+    to = there;
+    hop.closeAllConnections();
     await page.click('.update button');
     /** 到了新网站，进度已经并好，地址里不留搬家的记号：转发给别人，不能一打开就并进去 */
     const arrived = async () => {
@@ -224,6 +231,13 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await bar('网站换地址了');
     await page.click('.update button');
     await arrived();
+
+    // 旧版本里没有的页，直接换到新网站。按“返回”是回到前一页，不会又被带过来
+    await back();
+    await page.goto(old.url + 'later/');
+    await page.waitForURL(`${there}later/`);
+    await page.goBack();
+    await page.waitForURL(`${old.url}about/`);
 
     // 从主屏幕的图标打开的：安卓过去以后重新加一个图标；iPhone 的图标各存各的，要把进度复制过去
     await back();

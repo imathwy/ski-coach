@@ -56,7 +56,7 @@ function withProgress(home: string, mark = '') {
 /** 问要不要过去。离线存着的这一份不撤：路上没信号，回来还在 */
 const ask = (words: string): void =>
   say('update-moved', words, t('过去', 'Go there'), t('正在过去', 'On the way'), async () => {
-    const home = await moved();
+    const home = await Promise.race([moved(), new Promise<string>((late) => setTimeout(late, 10_000, ''))]);
     if (!home) return ask(t('还连不上，过一会儿再点', 'Can’t reach it yet. Try again in a bit'));
     location.href = withProgress(home, '?moved');
     setTimeout(ask, 5000, words); // 按“返回”回到这一页的，还能再点
@@ -80,8 +80,9 @@ async function carry(home: string) {
 async function lookAround() {
   const home = navigator.onLine && (await moved());
   if (!home) return;
-  // 旧版本里没有这一页，多半是搬家以后才加的：不用问，直接过去。进度下次再带，旧的这一份还在
-  if (route.peek().name === 'missing') return location.assign(there(home));
+  // 旧版本里没有这一页，多半是搬家以后才加的：不用问，直接过去。进度下次再带，旧的这一份还在。
+  // 要换掉这一页，不能留着：留着的话，按“返回”又回到这里，又被带过去
+  if (route.peek().name === 'missing') return location.replace(there(home));
   const words = t('网站换地址了', 'This site has moved');
   if (inIosIcon()) say('update-moved', words, t('怎么搬', 'What to do'), '', () => void carry(home));
   else ask(fromIcon() ? words + t('。过去以后，重新添加到主屏幕', '. Once you’re there, add it to your home screen again') : words);
