@@ -94,7 +94,7 @@
   "左右各 4 次": "4 each side",
   "最后一段是往山上走的？": "Finished the turn going uphill?",
   "弯到一半就松了刃，或者起速不够。": "You let go of the edge halfway around, or you started too slow.",
-  "起速长一点。倾过去以后别松，一直等到停住。": "Glide straight a little longer first. Once you tip, don’t let go until you stop.",
+  "起速长一点。倾过去别松，快停时踏一小步，横过来。": "Glide straight a little longer first. Stay tipped until you’ve nearly stopped, then step the skis across.",
   "角度越来越大": "Keep adding angle",
   "弯的后半段继续加角度，看弧线是不是越收越紧。": "Add more edge angle all through the second half of the turn. See if the arc keeps tightening.",
   "弧线的后半段更弯？": "Tracks curved tighter in the second half?",
@@ -132,7 +132,7 @@
   "只有内侧杖碰雪": "Only the inside pole touches",
   "人正在往弯里倒，外侧杖悬在空中。": "You’re leaning into the turn, and the outside pole hangs in the air.",
   "整个人像木板一样倒进弯里。": "Your whole body leans into the turn like a plank.",
-  "把外侧手往下按，直到重新听见沙沙声。": "Push the outside hand down until you hear the scratching again.",
+  "外侧肩膀往外靴沉，直到又听见沙沙声。": "Sink the outside shoulder toward the outside boot until you hear the scratching again.",
   "弯腰去够": "Bending over to reach",
   "上身趴下去，屁股撅起来。": "Your chest drops forward and your butt sticks out.",
   "以为要低头去按杖，背就弯下去了。": "You think you have to duck down to press the pole, so your back folds over.",
@@ -182,7 +182,7 @@
   "一低一高，幅度越大越好。": "Down low, up tall. The bigger the range, the better.",
   "腿是直的，背是平的，屁股撅着。": "Straight legs, flat back, butt sticking out.",
   "膝盖和脚踝没有弯，只能用腰去补。": "Your knees and ankles don’t bend, so your waist has to do it all.",
-  "手贴着裤缝往下滑，别往前伸。": "Slide your hand down the side seam of your pants. Don’t reach forward.",
+  "先弯膝盖和脚踝，手再顺着裤缝往下滑。": "Bend your knees and ankles first, then slide your hand down the side of your leg.",
   "倒着去摸": "Leaning in to reach",
   "手是伸了，重量却在内脚上。": "Your hand reaches down, but your weight is on the inside foot.",
   "身体倒进了弯里，重心没有留在外脚上方。": "Your body leans into the turn, so your balance leaves the outside foot.",
@@ -248,7 +248,7 @@
   "人倒进弯里，外脚上没有重量。": "You leaned into the turn, so there was no weight on the outside foot.",
   "外侧肩膀放低，试着让内脚变轻。": "Lower the outside shoulder and try to make the inside foot light.",
   "感觉快了，就把弯刻得更完整。": "When you feel fast, carve a more complete turn.",
-  "全程没有临时横板刹车？": "Got down without throwing the skis sideways to brake?",
+  "没有刹车，速度也没有涨？": "Speed stayed even, with no sideways braking?",
   "弯没刻完就换，一个弯比一个弯快。": "You switched before the turn was finished, so each turn was faster than the last.",
   "等板子横过来、速度降了再换。还是快，就换一条缓一点的道。": "Wait until the skis are across the hill and you’ve slowed, then switch. Still fast? Find a gentler trail.",
   "踩住外脚": "Stand on the outside foot",
@@ -257,5 +257,6 @@
   "不横板，也控制得住速度": "Speed under control without turning the skis sideways",
   "左右弯一样干净": "Left and right turns equally clean",
   "两条细线从一个换弯连到下一个换弯，中间没有糊的地方。": "Two thin lines from one transition to the next, nothing smeared between.",
-  "刻滑速度快、弯幅大。选人少的时段，随时留意山上和两侧。": "Carving is fast and wide. Go when it’s quiet. Always watch uphill and both sides."
+  "刻滑速度快、弯幅大，人少再滑。出发前看山上，滑的时候看前面和两侧。": "Carving is fast and wide, so go when it’s quiet. Look uphill before you start, then ahead and to both sides.",
+  "这样滑不减速，选坡底平、人少的绿道。往山上绕到停以前，先看山上。": "This won’t slow you down, so pick a quiet green run with a flat runout. Look uphill before you curve to a stop."
 }

@@ -76,6 +76,7 @@ export const MORE_STEM: Drill[] = [
     ],
     pass: ['一趟里来回飘 3 次，没有变成直滑', '左右两侧都会'],
     trace: '一片宽刮痕，往前折一下，往后折一下，一路往下。',
+    caution: '会横穿雪道，还会倒着走。先看山上和身后。',
     sources: ['psia', 'psianw', 'skitalk'],
   },
   {
@@ -193,7 +194,7 @@ export const MORE_STEM: Drill[] = [
         focus: '只抬不挪', how: '斜着滑，边滑边抬脚，放回原处。',
         dose: '左右各 3 趟', check: '踏的时候，还走直线？',
         trace: '两条直线，抬脚的地方断开一截。',
-        stuck: { why: '重量压在山上脚，板头就往山上拐。', fix: '抬脚以前，先觉得另一只脚踩实了。' },
+        stuck: { why: '人往山上歪，板头就往山上拐。', fix: '身体留在脚的正上方，脚踝少倾一点。' },
         demo: { clip: traverseStep(0, 4, 6), beats: [[0, '踩住山下脚'], [0.067, '抬山上脚，抬山下脚'], [0.289, '一下一下，别停'], [0.94, '站稳，再来一遍']] },
       },
       {
@@ -291,7 +292,7 @@ export const MORE_STEM: Drill[] = [
     act: '八字朝着山下，左脚右脚轮流踩，扭出一串小波浪。',
     back: 'wedge-turn',
     why: '弯大的时候，用整个身体去转也混得过去。弯又小又快，身体跟不上了，就只能用腿。先用八字练，站得稳，不怕快。',
-    terrain: { run: 'green', note: '平整的缓绿道，沿着一条窄窄的走道' },
+    terrain: { run: 'green', note: '宽而很平的绿道。快了就推大八字' },
     motion: { kind: 'turns', spec: WIGGLE },
     view: 'front',
     steps: [

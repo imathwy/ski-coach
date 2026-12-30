@@ -126,8 +126,8 @@
   "左右各 3 趟": "3 crossings each way",
   "踏的时候，还走直线？": "Kept a straight line as you lifted?",
   "两条直线，抬脚的地方断开一截。": "Two straight lines, with gaps at each lift.",
-  "重量压在山上脚，板头就往山上拐。": "Your weight is on the uphill foot, so the tips turn uphill.",
-  "抬脚以前，先觉得另一只脚踩实了。": "Before you lift a foot, feel yourself standing firmly on the other one.",
+  "人往山上歪，板头就往山上拐。": "You’re leaning uphill, so the tips turn uphill.",
+  "身体留在脚的正上方，脚踝少倾一点。": "Stay right over the foot you’re on, and tip your ankles less.",
   "抬山上脚，抬山下脚": "Uphill foot up, then the other",
   "一下一下，别停": "One by one, keep going",
   "站稳，再来一遍": "Steady, then go again",
@@ -206,7 +206,7 @@
   "两条腿在下面快快地转，上身不动。": "Legs turn fast underneath. Upper body stays still.",
   "八字朝着山下，左脚右脚轮流踩，扭出一串小波浪。": "Point a wedge downhill. Press left, then right, and leave a string of small waves.",
   "弯大的时候，用整个身体去转也混得过去。弯又小又快，身体跟不上了，就只能用腿。先用八字练，站得稳，不怕快。": "In big turns you can cheat by turning your whole body. In small, quick ones only your legs can keep up. Start in a wedge, where quick feels safe.",
-  "平整的缓绿道，沿着一条窄窄的走道": "Gentle groomed green run, in a narrow corridor",
+  "宽而很平的绿道。快了就推大八字": "Wide, very flat green run. Too fast? Big wedge",
   "小八字直滑，两手端在身前。": "Small wedge, go straight, hands in front.",
   "踩一下右脚，板头往左偏一点。": "Press your right foot. Tips go a bit left.",
   "马上踩左脚，板头往右偏一点。": "Quick, press the left. Tips go a bit right.",
@@ -294,5 +294,6 @@
   "只剩一条缝": "Down to a sliver",
   "一趟里从八字滑到并着，中间没有停顿": "Go from wedge to parallel in one run with no pause",
   "最后两个弯，回头看是两条平行的刷痕": "Looking back, the last two turns are two parallel skid marks",
-  "开头是两片宽刷痕，越往下越窄，最后并成一对。": "Two wide skid marks that narrow on the way down and end as a pair."
+  "开头是两片宽刷痕，越往下越窄，最后并成一对。": "Two wide skid marks that narrow on the way down and end as a pair.",
+  "会横穿雪道，还会倒着走。先看山上和身后。": "You cross the trail and go backward. Look uphill and behind you first."
 }

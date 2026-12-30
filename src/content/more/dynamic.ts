@@ -190,9 +190,9 @@ export const MORE_DYNAMIC: Drill[] = [
       },
       {
         focus: '一次只做一个弯', how: '只站山上脚，往山上拐到停。',
-        dose: '左右各 4 次', check: '拐到停以前，抬着的脚没有落地？',
+        dose: '左右各 4 次', check: '快停下以前，抬着的脚没有落地？',
         stuck: { why: '一拐起来，上身就往外躲，内脚空了。', fix: '人跟着板子往弯里去，肚脐一直在内脚上方。', see: 0 },
-        demo: { clip: INSIDE_ARC, view: 'quarter', beats: [[0, '斜着滑起来'], [0.1, '换到山上脚，抬起另一只'], [0.3, '往小脚趾侧倾，等它拐'], [0.7, '往山上走'], [0.86, '停住，放下']] },
+        demo: { clip: INSIDE_ARC, view: 'quarter', beats: [[0, '斜着滑起来'], [0.1, '换到山上脚，抬起另一只'], [0.3, '往小脚趾侧倾，等它拐'], [0.7, '往山上走'], [0.86, '快停时放下']] },
       },
       {
         focus: '连着换', how: '每个弯都站内脚，弯尾换脚，连滑 6 个弯。',
@@ -227,7 +227,7 @@ export const MORE_DYNAMIC: Drill[] = [
     ],
     beats: [[0, '站上内脚'], [0.08, '内腿蹲下去'], [0.17, '外腿往外伸长'], [0.36, '收回来，站高一点']],
     cues: [
-      { say: '先蹲，再伸', feel: '内侧大腿先变酸，外腿是空的，想伸多远都行。', view: 'front', part: 'inside', overlays: ['load'] },
+      { say: '先蹲，再伸', feel: '内侧大腿先变酸。外腿是空的，膝盖留一点弯。', view: 'front', part: 'inside', overlays: ['load'] },
       { say: '外侧板贴着雪', feel: '伸出去的那块板一直沙沙地响，没有翘起来。', view: 'front', part: 'outside' },
     ],
     mistakes: [
@@ -352,7 +352,7 @@ export const MORE_DYNAMIC: Drill[] = [
     act: '朝着山下，两只脚一起左右小跳，每次都用刃落地。',
     back: 'leapers',
     why: '角度大了，换刃就得快。跳着换，两只脚踝必须同时、马上倾到另一边。慢一点，落地就是平板，会打滑。',
-    terrain: { run: 'blue', note: '平整、雪面不硬的缓蓝道' },
+    terrain: { run: 'green', note: '平整、雪面不硬的缓绿道' },
     motion: { kind: 'turns', spec: EDGE_JUMP },
     view: 'front',
     start: 0.3,
@@ -407,7 +407,7 @@ export const MORE_DYNAMIC: Drill[] = [
     ],
     pass: ['连续左右跳 20 下，每一下都咬得住', '盯着坡底的一个点，它没有左右晃'],
     trace: '一左一右两排短短的斜线，中间空着。',
-    caution: '这个很累腿，累了就停。雪面结冰，或者膝盖不舒服，就别跳。',
+    caution: '朝着山下跳，速度涨得快，只在绿道做。累了就停。结冰、膝盖不舒服，就别跳。',
     sources: ['common'],
   },
   {
@@ -455,7 +455,7 @@ export const MORE_DYNAMIC: Drill[] = [
     ],
     runs: [
       {
-        focus: '脚踝快快地滚', how: '缓坡上不求拐弯，两只脚踝一左一右快快地滚。',
+        focus: '脚踝快快地滚', how: '最缓的绿道上，不求拐弯，两只脚踝一左一右快快地滚。',
         dose: '3 趟', check: '两条线都是细的，没有刮糊？',
         trace: '两条细线，差不多是直的，微微左右弯。',
         stuck: { why: '想拐弯，就又用脚去拧了。', fix: '脚尖对着山下不动，只让膝盖左右倒。' },
@@ -470,7 +470,7 @@ export const MORE_DYNAMIC: Drill[] = [
       {
         focus: '连刻 10 个', how: '两条压雪车道宽，拍子匀匀地连刻 10 个小弯。',
         dose: '3 趟', check: '第 10 个弯，还是两条细线？',
-        stuck: { why: '越滑越快，人被甩在后面，只好站起来换弯。', fix: '每个弯多刻一点，让板头横过来，速度就收住了。', see: 1 },
+        stuck: { why: '越滑越快，人被甩在后面，只好站起来换弯。', fix: '换缓一点的坡。每个弯多刻一点，再换下一个。', see: 1 },
       },
     ],
     pass: ['两条压雪车道宽以内，连续 10 个小弯都是细线', '换弯时，头没有上下跳'],

@@ -30,7 +30,7 @@ export const FAULTS: Fault[] = [
     id: 'too-fast',
     symptom: '越滑越快，收不住',
     cause: '弯没滑完就急着换下一个，板子一直朝着山下。',
-    fix: '每个弯都滑到板子横过来再换。控制速度靠弯的形状，不靠刹车。',
+    fix: '先换缓一点的坡。每个弯都滑到板子横过来再换，靠弯的形状控制速度。',
     show: { drill: 'parallel', mistake: 3 },
     drills: ['wedge-turn', 'stop-mark', 'uphill-arc', 'parallel', 'turn-stop'],
   },

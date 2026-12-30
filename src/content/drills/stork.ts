@@ -28,7 +28,7 @@ export const STORK: Drill[] = [
     act: '先在平地单脚站，再单脚直滑，再横穿雪道时抬起山上脚。',
     back: 'glide',
     why: '鹤弯就是用一只脚站着转弯。直着滑都站不住，转起来一定倒。先把“站”和“转”分开练。',
-    terrain: { run: 'green', note: '平地，然后是最缓的绿道' },
+    terrain: { run: 'green', note: '先在平地，再去坡底平的缓坡' },
     motion: { kind: 'clip', spec: ONE_FOOT },
     view: 'quarter',
     start: 0.22,
@@ -76,7 +76,7 @@ export const STORK: Drill[] = [
       },
       {
         focus: '单脚直滑', how: '缓坡直滑，抬起一只板尾数到三，放下，再换脚。',
-        dose: '3 趟', check: '每次都数到了三才放下？',
+        dose: '3 趟', check: '数到三，板头还点着雪？',
         stuck: { why: '一滑起来人就往后躲，重心离开了脚弓。', fix: '手往前送，小腿压住鞋舌。先抬一秒，再慢慢加长。', see: 1 },
       },
       {
@@ -163,7 +163,7 @@ export const STORK: Drill[] = [
     runs: [
       {
         focus: '弯尾抬内脚', how: '滑平行式中弯。板头过了正下方，再抬起内侧板尾，抬到弯尾。',
-        dose: '3 趟', check: '左弯和右弯都抬得起来？',
+        dose: '3 趟', check: '抬到弯尾，板头还点着雪？',
         stuck: { why: '弯中没有踩住外脚，到弯尾才临时换重心。', fix: '板头朝山下那一刻就踩实外脚，数一下再抬。', see: 0 },
         demo: { turn: { inside: { lift: 0.13, tail: 11, from: 0.57, to: 0.98 } }, beats: [[0, '站上新的外脚'], [0.1, '踩实，先不抬'], [0.28, '过了正下方，抬内脚'], [0.43, '轻轻放下']] },
       },
@@ -185,7 +185,7 @@ export const STORK: Drill[] = [
         demo: { turn: {}, view: 'top', beats: [[0, '站上新的外脚'], [0.07, '抬起来，贴着外靴'], [0.2, '两板一直平行'], [0.4, '轻轻放下，换脚']] },
       },
     ],
-    pass: ['连续 6 个弯，内脚从入弯抬到弯尾', '抬着的时候，两块板一直平行', '弱的那一侧也做得到'],
+    pass: ['连续 6 个弯，内脚从入弯抬到弯尾', '抬着时板头点着雪，两块板平行', '弱的那一侧也做得到'],
     trace: '外侧一条清楚的弧线，内侧只有一道很浅的划痕。',
     caution: '单脚撑着，外侧膝盖一直对着脚尖。膝盖疼，或者腿软了，就停。',
     sources: ['psia', 'psianw', 'canada'],
@@ -221,7 +221,7 @@ export const STORK: Drill[] = [
         name: '内脚偷偷踩住',
         looks: '外侧板打滑，弯越滑越大。',
         why: '内脚一落地，身体就顺势靠了过去。',
-        fix: '放下以后再抬一次试试。抬不起来，就是踩上去了。',
+        fix: '外侧手往外靴的方向伸，把人留在外脚上方。',
         view: 'front', part: 'inside',
         turn: { ...FALL_IN, ang: 0.3, out: 0.24, skid: 24 },
       },
