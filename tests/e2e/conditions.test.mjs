@@ -123,6 +123,9 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     const { page, ctx, site } = await released(t);
     await page.goto(`${site.url}s/moguls/`);
     await page.waitForSelector('meta[name="release"]', { state: 'attached' });
+    // 网页里自带一条藏着的“还在下载”，脚本跑起来才删。真要误报“有新版本”，也在那以后
+    await page.waitForSelector('#waiting', { state: 'detached' });
+    await page.waitForTimeout(500);
     assert.equal(await page.locator('.update').count(), 0);
     await ctx.close();
   });
