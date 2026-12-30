@@ -38,4 +38,4 @@ export const RULES: string[] = [
   '出了事故，相关的人和目击者都要留下联系方式。',
 ];
 
-export const RULES_SOURCE = { label: '国际雪联 FIS 十条守则原文', href: 'https://assets.fis-ski.com/image/upload/fis-prod/assets/10_FIS_Rules.pdf' };
+export const RULES_SOURCE = { label: '国际雪联 FIS 十条守则原文', href: 'https://assets.fis-ski.com/f/252177/49280306c8/fis-code-of-conduct-for-skiers-and-snowboarders-en.pdf' };
