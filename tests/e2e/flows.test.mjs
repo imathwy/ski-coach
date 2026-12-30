@@ -243,14 +243,39 @@ describe('功能', { concurrency: 4 }, () => {
     await page.goBack();
     await page.waitForFunction(() => location.pathname.endsWith('/s/parallel/'));
 
-    // 写着第几步的链接照旧：停在“怎么做”，那一步在眼前
-    await page.goto(`${env.site.url}d/stork/#stork-3`);
-    await on('how');
-    await page.waitForFunction(() => {
-      const { top } = document.getElementById('stork-3').getBoundingClientRect();
-      return top >= 0 && top < innerHeight;
-    });
-    assert.equal(await page.evaluate(() => location.hash), '#stork-3');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  it('动作页：地址里写着第几步，就翻到那一步，小人演那一步；退回来还在那一步', async () => {
+    const { page, ctx, errors } = await open('s/dynamic/#one-ski-1');
+    /** 展开的是这一步，标题在小人下面、看得见 */
+    const at = async (id) => {
+      await page.locator(`#${id}.on`).waitFor();
+      await page.waitForFunction((x) => {
+        const { top } = document.getElementById(x).getBoundingClientRect();
+        return top >= document.querySelector('.learn-stage').getBoundingClientRect().bottom - 1 && top < innerHeight - 48;
+      }, id);
+      assert.equal(await page.locator('.runs > .on').count(), 1);
+      assert.equal(await page.evaluate(() => location.hash), `#${id}`);
+      assert.equal(await text(page, '.now b'), id.split('-').pop());
+    };
+    // 单脚刻滑第 1 步不行，退回更多动作里的一步
+    await page.locator('#one-ski-1 .step-back').last().click();
+    await page.waitForFunction(() => location.pathname.endsWith('/d/one-j/'));
+    await at('one-j-3');
+    await page.reload();
+    await at('one-j-3');
+
+    // 换一步也记着：上雪看一眼再退回来，还在这一步。收起来就不记了
+    await page.click('#one-j-2 .run-name');
+    await page.click('.btn-snow-big');
+    await page.waitForSelector('.go');
+    await page.goBack();
+    await at('one-j-2');
+    await page.click('#one-j-2 .run-name');
+    assert.equal(await page.evaluate(() => location.hash), '');
+    assert.equal(await page.locator('.runs > .on').count(), 0);
     assert.deepEqual(errors, []);
     await ctx.close();
   });

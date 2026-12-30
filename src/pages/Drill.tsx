@@ -94,28 +94,42 @@ function Learn({ d }: { d: Drill }) {
     knob.value = null;
     tab.value = t;
   };
-  /** 点了哪个标签就记在地址里，刷新、从别的页面退回来都还在这儿。只换地址，不多出一次返回 */
+  const show = (i: number | null) => {
+    run.value = i;
+    runWrong.value = false;
+  };
+  /** 等这一步展开了，再滚过去 */
+  const reveal = (i: number, block: ScrollLogicalPosition) => requestAnimationFrame(() => document.getElementById(stepId(d, i))?.scrollIntoView({ block }));
+
+  /** 点了哪个标签、哪一步，就记在地址里：刷新、从别的页面退回来都还在这儿。只换地址，不多出一次返回 */
+  const note = (hash: string) => history.replaceState(null, '', location.pathname + (hash && `#${hash}`));
   const turnTo = (t: Tab) => {
     go(t);
-    history.replaceState(null, '', location.pathname + (t === 'how' ? '' : `#${t}`));
+    note(t === 'how' ? '' : t);
   };
-  // 预先生成的页面都是“怎么做”，接上以后再换。写着第几步的地址不是标签，照旧留在“怎么做”
+  const pick = (i: number | null) => {
+    show(i);
+    note(i === null ? '' : stepId(d, i));
+  };
+  // 预先生成的页面都是“怎么做”，接上以后再换。写着第几步的（退回来只练那一步），就翻到那一步
   useEffect(() => {
-    const read = () => go(TABS.find(([t]) => t === location.hash.slice(1))?.[0] ?? 'how');
+    const read = () => {
+      const at = location.hash.slice(1);
+      const i = d.runs.findIndex((_, n) => stepId(d, n) === at);
+      go(TABS.find(([t]) => t === at)?.[0] ?? 'how');
+      if (i < 0) return;
+      show(i);
+      reveal(i, 'start');
+    };
     read();
     window.addEventListener('hashchange', read);
     return () => window.removeEventListener('hashchange', read);
   }, []);
 
-  const pick = (i: number | null) => {
-    run.value = i;
-    runWrong.value = false;
-  };
   const onward = (i: number) => {
     if (i + 1 < d.runs.length) {
       pick(i + 1);
-      // 等这一步展开了再滚过去
-      requestAnimationFrame(() => document.getElementById(stepId(d, i + 1))?.scrollIntoView({ block: 'nearest' }));
+      reveal(i + 1, 'nearest');
     } else document.getElementById('pass-h')?.scrollIntoView();
   };
 
