@@ -252,7 +252,8 @@ describe.each(right.map((x) => [x.name, x.motion, x.def] as const))('一帧一�
     const aside = (p: Pose, s: Side) => dot(sub(p.leg[s].knee, p.leg[s].ankle), headingLeft(p.yaw));
     // 滑冰步、踏步，腿本来就要快快地换
     const most = 'steps' in def.spec && def.spec.steps ? 0.09 : 0.05;
-    for (const [a, b] of steps) for (const s of SIDES) expect(Math.abs(aside(b, s) - aside(a, s))).toBeLessThan(most);
+    // 跳转时人在空中转过去，两条腿一起换边，不算
+    for (const [a, b] of steps) if (!a.ch.air && !b.ch.air) for (const s of SIDES) expect(Math.abs(aside(b, s) - aside(a, s))).toBeLessThan(most);
   });
 
   if (m.poles && m.at(0).armL.pole.mode !== 'bar')
