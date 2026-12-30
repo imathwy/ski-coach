@@ -293,7 +293,7 @@ export function GoPage({ d }: { d: Drill }) {
         {at}
       </>
     );
-    foot = <HoldButton onDone={() => act({ t: 'stop' })}>都滑完了，按住一秒</HoldButton>;
+    foot = <HoldButton onDone={() => act({ t: 'stop' })}>{step.kind === 'run' ? '都滑完了' : '滑完了'}，按住一秒</HoldButton>;
   } else if (screen === 'check' || screen === 'unsure') {
     const { check } = d.runs[runNo - 1];
     /** 这一条，看雪上的痕迹就知道 */
