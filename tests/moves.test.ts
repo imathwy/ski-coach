@@ -1,6 +1,6 @@
 /** 单个动作有没有演对。通用的检查（骨长、脚不滑、两块板不叠）在 engine.test.ts */
 import { describe, expect, it } from 'vitest';
-import { drillById, drillMotion, runMotion } from '../src/content';
+import { drillById, drillMotion, mistakeMotion, runMotion } from '../src/content';
 import { DEG, dist } from '../src/engine/math';
 import { Motion, sampleMotion } from '../src/engine/motion';
 import { solvePose } from '../src/engine/pose';
@@ -21,6 +21,28 @@ describe('内脚先倾，第 1 步', () => {
     for (const p of span(a - 0.14, b)) expect(Math.abs(pose(m, p).leg[s].knee[0] - before.leg[s].knee[0])).toBeLessThan(0.01);
     const boots = (q: typeof before) => dist(q.leg.L.ankle, q.leg.R.ankle);
     expect(boots(tipped)).toBeLessThan(boots(before) - 0.05);
+  });
+});
+
+describe('鹤弯', () => {
+  it.each([['鹤弯', full('stork')], ['抱杖鹤弯', full('stork-bar')], ['抬板头', step('lift-ways', 3)]])('%s：重量先到外脚，再抬内脚；抬起来以后两只靴子收近', (_, m) => {
+    // 左弯，外脚是右脚
+    const off = span(0, 0.25).find((p) => sampleMotion(m, p).liftL > 0.005)!;
+    expect(sampleMotion(m, off).loadR).toBeGreaterThan(0.78);
+    expect(sampleMotion(m, 0).liftL).toBe(0);
+    const mid = sampleMotion(m, 0.25);
+    expect(mid.loadR).toBe(1);
+    expect(mid.stance).toBeLessThan(sampleMotion(m, 0).stance - 0.08);
+  });
+  it('错误动作里，内脚抬一下就掉回来', () => {
+    const m = mistakeMotion(drillById('stork')!, 0);
+    const up = span(0, 0.25).filter((p) => sampleMotion(m, p).liftL > 0.05);
+    expect(up.length).toBeGreaterThan(3);
+    for (const p of span(0.2, 0.5)) expect(sampleMotion(m, p).liftL).toBeLessThan(0.005);
+  });
+  it('抱杖鹤弯，胸口和杖一直对着山下', () => {
+    for (const m of [full('stork-bar'), ...[1, 2, 3].map((n) => step('stork-bar', n))])
+      for (const p of span(0, 1)) expect(Math.abs(sampleMotion(m, p).torsoYaw) / DEG).toBeLessThan(12);
   });
 });
 

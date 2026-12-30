@@ -133,7 +133,7 @@ export const STORK: Drill[] = [
         why: '人比外脚先进了弯，重心落在两脚中间，内脚一抬就没有东西撑。',
         fix: '先把上身移到外脚上方，再抬脚。',
         view: 'front', part: 'chest',
-        turn: { ...FALL_IN, inside: undefined },
+        turn: { ...FALL_IN, inside: { lift: 0.08, tail: 7, from: 0.08, to: 0.38 }, spread: 0 },
       },
       {
         name: '仰着抬',
@@ -141,7 +141,7 @@ export const STORK: Drill[] = [
         why: '抬脚的时候身体往后躲，重心到了脚后跟。',
         fix: '小腿压住鞋舌，把脚跟往屁股的方向提。',
         view: 'side', part: 'inside',
-        turn: { ...BACKSEAT, arms: 'ready', inside: { lift: 0.13, tail: -9 } },
+        turn: { ...BACKSEAT, arms: 'ready', inside: { lift: 0.13, tail: -9, from: 0.14 } },
       },
       {
         name: '内脚乱晃',
@@ -149,7 +149,7 @@ export const STORK: Drill[] = [
         why: '内腿自己在使劲，或者脚踝是松的，板子就荡开了。',
         fix: '板头点住雪，内靴贴着外靴，让它跟着外脚走。',
         view: 'top', part: 'inside',
-        turn: { inside: { lift: 0.13, tail: 6, cross: -24 } },
+        turn: { inside: { lift: 0.13, tail: 6, cross: -24, from: 0.14 }, spread: 0 },
       },
       {
         name: '外膝往里塌',
@@ -157,7 +157,7 @@ export const STORK: Drill[] = [
         why: '外腿撑不住，就把膝盖往里顶来凑角度。',
         fix: '膝盖对着脚尖。撑不住，就先放下内脚。',
         view: 'front', part: 'knees',
-        turn: { knee: 30, ang: 0.7, stance: 0.24 },
+        turn: { knee: 30, ang: 0.7, stance: 0.24, spread: 0 },
       },
     ],
     runs: [
@@ -201,7 +201,7 @@ export const STORK: Drill[] = [
     back: 'stork',
     why: '鹤弯是练习，平时滑还是两只脚都在雪上。这一步练的是：内脚放下来了，重量照样留在外脚。',
     terrain: { run: 'blue', note: '先在绿道，熟练以后上缓蓝道' },
-    motion: { kind: 'turns', spec: { ...demo, T: 7, v: 4.5, A: 56, slope: 12, out: 0.96, inside: { lift: 0.11, tail: 9, from: 0.02, to: 0.54 } } },
+    motion: { kind: 'turns', spec: { ...demo, T: 7, v: 4.5, A: 56, slope: 12, out: 0.96, spread: 0, inside: { lift: 0.11, tail: 9, from: 0.1, to: 0.54 } } },
     view: 'front',
     overlays: ['load'],
     steps: [
@@ -210,7 +210,7 @@ export const STORK: Drill[] = [
       '内脚往后收一点，别让它跑到外脚前面太多。',
       '内脚往小脚趾那一侧倾，和外脚倾得一样多。',
     ],
-    beats: [[0, '站上外脚，抬内脚'], [0.18, '轻轻放下，不踩'], [0.3, '内脚贴着雪走'], [0.42, '准备换脚']],
+    beats: [[0, '站上外脚'], [0.05, '抬起内脚'], [0.2, '轻轻放下，不踩'], [0.29, '内脚贴着雪走'], [0.42, '准备换脚']],
     cues: [
       { say: '内脚像踩鸡蛋', feel: '内脚碰着雪，却随时能再抬起来。', view: 'front', part: 'inside' },
       { say: '内脚往后收', feel: '内脚收在胯的下面，板头只比外侧板超前半个脚掌。', view: 'side', part: 'inside' },
@@ -223,7 +223,7 @@ export const STORK: Drill[] = [
         why: '内脚一落地，身体就顺势靠了过去。',
         fix: '放下以后再抬一次试试。抬不起来，就是踩上去了。',
         view: 'front', part: 'inside',
-        turn: { ...FALL_IN, inside: undefined },
+        turn: { ...FALL_IN, skid: 24 },
       },
       {
         name: '内脚跑到前面',
@@ -252,7 +252,7 @@ export const STORK: Drill[] = [
         focus: '弯尾再抬一次', how: '放回雪面以后，到弯尾再抬一次，检查有没有踩上去。',
         dose: '3 趟', check: '弯尾那一下，马上就抬得起来？',
         stuck: { why: '内脚落地以后，身体慢慢靠了过去。', fix: '外侧手一直往外靴的方向伸，放下内脚也别收回来。', see: 0 },
-        demo: { turn: { inside: { lift: 0.11, tail: 9, from: 0.58, to: 0.94 } }, beats: [[0, '内脚贴着雪，不踩'], [0.14, '力全在外脚'], [0.3, '再抬一下试试'], [0.42, '放下，换脚']] },
+        demo: { turn: { inside: { lift: 0.11, tail: 9, taps: 2, from: 0.06, to: 0.92 } }, beats: [[0, '站上外脚'], [0.05, '抬起内脚'], [0.18, '放回雪面，不踩'], [0.28, '弯尾再抬一次'], [0.42, '放下，换脚']] },
       },
       {
         focus: '一直贴着，不踩', how: '正常节奏滑中弯，内脚贴着雪走，随时抬得起来。',

@@ -109,7 +109,7 @@ export const STAGES: Stage[] = [
     demo: {
       T: 7.4, v: 4.3, A: 54, slope: 11, skid: 11, knee: 4, ang: 0.8, tilt: 6, sep: 0.55, out: 0.92,
       flexA: 0.46, flexT: 0.2, wedge: 0, tipLead: 0.09, plant: false, poles: true, stance: 0.3,
-      inside: { lift: 0.13, tail: 11 },
+      inside: { lift: 0.13, tail: 11, from: 0.14 }, spread: -0.09,
     },
     exam: {
       how: '在绿道上连续滑鹤弯，左右各抬 4 次。',

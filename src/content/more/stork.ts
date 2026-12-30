@@ -8,14 +8,14 @@ const demo = stageById('stork')!.demo;
 /** 仰着抬的时候，手还在身前，只是人坐到了后面 */
 const BACK = { ...BACKSEAT, arms: 'ready' as const };
 /** 只穿右脚的板，往左转用内刃，往右转用外刃 */
-const ONE = { ...demo, T: 8, v: 3.4, A: 44, slope: 9, flexA: 0.5, inside: undefined, bare: 'L' as const };
+const ONE = { ...demo, T: 8, v: 3.4, A: 44, slope: 9, flexA: 0.5, inside: undefined, spread: 0, bare: 'L' as const };
 const ONE_TURN: ClipSpec = {
   ...TURN_STOP,
   stance: 0.2,
   loadR: [[0, 0.3], [0.04, 0.5], [0.12, 1], [0.7, 1], [0.82, 0.8], [1, 0.76]],
   liftL: [[0, 0], [0.04, 0], [0.12, 0.055], [0.7, 0.055], [0.8, 0]],
   edgeL: [[0, 0], [0.06, 0], [0.16, 15], [0.66, 15], [0.78, 0]],
-  tipLead: 0.02,
+  tipLead: 0.02, plantL: undefined,
 };
 
 export const MORE_STORK: Drill[] = [
@@ -167,7 +167,7 @@ export const MORE_STORK: Drill[] = [
     back: 'stork',
     why: '一直抬着，还能靠憋一口气撑过去。一下一下地点，憋不住。每点一下，就等于检查一次重量在不在外脚上。',
     terrain: { run: 'green', note: '绿道或缓蓝道，压过的雪面' },
-    motion: { kind: 'turns', spec: { ...demo, inside: { lift: 0.1, tail: 9, taps: 4, from: 0.04, to: 0.96 } } },
+    motion: { kind: 'turns', spec: { ...demo, inside: { lift: 0.1, tail: 9, taps: 4, from: 0.1, to: 0.96 } } },
     view: 'front',
     overlays: ['load'],
     steps: [
@@ -176,7 +176,7 @@ export const MORE_STORK: Drill[] = [
       '板头一直留在雪上，只有板尾在点。',
       '一个弯点四下，换弯以后换另一只脚点。',
     ],
-    beats: [[0, '踩实外脚'], [0.04, '内脚点四下，别停'], [0.47, '换脚']],
+    beats: [[0, '踩实外脚'], [0.05, '内脚点四下，别停'], [0.47, '换脚']],
     cues: [
       { say: '点得要轻', feel: '板尾碰到雪，只有沙的一声。', view: 'side', part: 'inside' },
       { say: '外脚别跟着颠', feel: '内脚在忙，外脚的力一直没有变。', view: 'front', part: 'outside', overlays: ['load'] },
@@ -188,7 +188,7 @@ export const MORE_STORK: Drill[] = [
         why: '重心在两脚中间，内脚成了拐杖。',
         fix: '每点一下，嘴里说一声“轻”。踩实了就不算。',
         view: 'front', part: 'chest',
-        turn: { ...FALL_IN, inside: { lift: 0.06, tail: 6, taps: 2, from: 0.04, to: 0.6, load: 0.5 } },
+        turn: { ...FALL_IN, inside: { lift: 0.08, tail: 7, taps: 3, from: 0.1, to: 0.9 }, spread: 0, skid: 22 },
       },
       {
         name: '用大腿往上拽',
@@ -234,7 +234,7 @@ export const MORE_STORK: Drill[] = [
     back: 'stork',
     why: '只会一种抬法，多半是身体在旁边帮忙。三种都抬得起来，人还一直站在外脚脚弓上，才说明真的站稳了。',
     terrain: { run: 'green', note: '绿道，慢慢滑' },
-    motion: { kind: 'turns', spec: { ...demo, inside: { lift: 0.12, tail: 0 } } },
+    motion: { kind: 'turns', spec: { ...demo, inside: { lift: 0.12, tail: 0, from: 0.14 } } },
     view: 'side',
     overlays: ['load'],
     start: 0.2,
@@ -256,7 +256,7 @@ export const MORE_STORK: Drill[] = [
         why: '用身体往后仰，把板头翘起来的。',
         fix: '人不动，只把脚尖往上勾。',
         view: 'side', part: 'hips',
-        turn: { ...BACK, inside: { lift: 0.11, tail: -9 } },
+        turn: { ...BACK, inside: { lift: 0.11, tail: -9, from: 0.14 } },
       },
       {
         name: '抬着的脚乱晃',
@@ -264,7 +264,7 @@ export const MORE_STORK: Drill[] = [
         why: '内腿自己在使劲。',
         fix: '内靴贴着外靴，大腿放松。',
         view: 'top', part: 'inside',
-        turn: { inside: { lift: 0.12, tail: 0, cross: -24 } },
+        turn: { inside: { lift: 0.12, tail: 0, cross: -24, from: 0.14 }, spread: 0 },
       },
     ],
     runs: [
@@ -272,7 +272,7 @@ export const MORE_STORK: Drill[] = [
         focus: '抬板尾', how: '板头点着雪，只抬板尾，滑一趟。',
         dose: '2 趟', check: '板尾一直离开雪面，板头还点着雪？',
         stuck: { why: '大腿一使劲，整块板都离开雪了。', fix: '大腿放松，只把脚跟往上提一点。' },
-        demo: { turn: { inside: { lift: 0.12, tail: 11 } }, beats: [[0, '站上新的外脚'], [0.08, '只抬板尾'], [0.28, '板头点着雪'], [0.45, '放下，换脚']] },
+        demo: { turn: { inside: { lift: 0.12, tail: 11, from: 0.14 } }, beats: [[0, '站上新的外脚'], [0.08, '只抬板尾'], [0.28, '板头点着雪'], [0.45, '放下，换脚']] },
       },
       {
         focus: '整块端平', how: '板头板尾抬得一样高，端着滑完一个弯。',
@@ -283,7 +283,7 @@ export const MORE_STORK: Drill[] = [
         focus: '抬板头', how: '板尾点着雪，只勾起板头，滑一趟。',
         dose: '2 趟', check: '抬板头的时候，外脚的小腿还贴着鞋舌？',
         stuck: { why: '一抬板头，人就跟着往后坐。', fix: '手先往前送，再勾脚尖。', see: 0 },
-        demo: { turn: { inside: { lift: 0.12, tail: -8 } }, beats: [[0, '站上新的外脚'], [0.08, '只勾起板头'], [0.28, '人不往后坐'], [0.45, '放下，换脚']] },
+        demo: { turn: { inside: { lift: 0.12, tail: -8, from: 0.14 } }, beats: [[0, '站上新的外脚'], [0.08, '只勾起板头'], [0.28, '人不往后坐'], [0.45, '放下，换脚']] },
       },
     ],
     pass: ['三种抬法，都能连续滑 4 个弯', '换抬法的时候，外脚的弧线没有变'],
@@ -332,7 +332,7 @@ export const MORE_STORK: Drill[] = [
         why: '旧的那只脚还没踩实，就急着离开。',
         fix: '旧脚先踩实，新脚轻轻贴着雪，再慢慢把重量移过去。',
         view: 'front', part: 'feet',
-        turn: { hop: { n: 2, h: 0.09, at: 0.44 } },
+        turn: { hop: { n: 2, h: 0.11, at: 0.44 }, ang: 0.3, tilt: -10 },
       },
     ],
     runs: [
@@ -370,7 +370,7 @@ export const MORE_STORK: Drill[] = [
     back: 'stork',
     why: '两个经典练习放在一起。端着杖，上身不能乱动。抬着内脚，外脚不能偷懒。两样都稳，平行式就真的站住了。',
     terrain: { run: 'green', note: '平整、人少的绿道，熟了再上缓蓝道' },
-    motion: { kind: 'turns', spec: { ...demo, T: 8, v: 4, arms: 'cradle' } },
+    motion: { kind: 'turns', spec: { ...demo, T: 8, v: 4, arms: 'cradle', sep: 0.88 } },
     view: 'front',
     overlays: ['load'],
     steps: [
@@ -391,7 +391,7 @@ export const MORE_STORK: Drill[] = [
         why: '重心没有在外脚上，抬脚时只好倒过去。',
         fix: '先把内侧手抬高一点，再抬内脚。',
         view: 'front', part: 'hands',
-        turn: { ang: 0, tilt: -15, inside: { lift: 0.07, tail: 8, to: 0.5 } },
+        turn: { ang: 0, tilt: -15, inside: { lift: 0.08, tail: 8, from: 0.14, to: 0.5 }, spread: 0 },
       },
       {
         name: '杖跟着板头转',
@@ -438,7 +438,7 @@ export const MORE_STORK: Drill[] = [
     back: 'inside-foot',
     why: '很多人一想转弯，就去推外脚。反过来先管内脚：它一提、一倾，重量就到了外脚，外侧板也跟着立起来。',
     terrain: { run: 'green', note: '平整的绿道或缓蓝道' },
-    motion: { kind: 'turns', spec: { ...demo, stance: 0.2, tipLead: 0.02, inside: { lift: 0.06, tip: 15, from: -0.05, to: 0.9 } } },
+    motion: { kind: 'turns', spec: { ...demo, stance: 0.2, spread: 0, tipLead: 0.02, inside: { lift: 0.06, tip: 15, from: -0.05, to: 0.9 } } },
     view: 'front',
     overlays: ['load'],
     steps: [
@@ -543,7 +543,7 @@ export const MORE_STORK: Drill[] = [
         focus: '平地上当滑板车', how: '没穿板的脚往后蹬，再站到板子上滑出去。',
         dose: '每只脚 10 下', check: '蹬完以后，能滑出三米不落脚？',
         stuck: { why: '蹬完重量还留在后面那只脚上。', fix: '蹬的时候，胯就往前移到板子正上方。' },
-        demo: { clip: SCOOTER, view: 'side', beats: [[0, '脚放到板子旁边'], [0.14, '往后蹬'], [0.3, '站在板子上滑'], [0.86, '再来一次']] },
+        demo: { clip: SCOOTER, view: 'side', beats: [[0, '往后蹬'], [0.18, '站在板子上滑'], [0.62, '脚往前收回来'], [0.88, '放到板子旁边']] },
       },
       {
         focus: '直着滑，数到五', how: '最缓的坡直滑，悬着脚，数到五。',
