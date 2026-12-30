@@ -94,6 +94,7 @@ export function App() {
           <p>
             <a href={`${link.about()}#safe`}>{t('雪道安全', 'Trail safety')}</a>
             <a href={`${link.about()}#sources`}>{t('资料出处', 'Sources')}</a>
+            <a href="https://github.com/imathwy/ski-coach/issues">{t('到 GitHub 反馈问题', 'Report a problem on GitHub')}</a>
             <span>{t(<>版本 {__VERSION__}</>, <>Version {__VERSION__}</>)}</span>
           </p>
         </footer>
