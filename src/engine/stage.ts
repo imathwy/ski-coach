@@ -1,7 +1,7 @@
 import { PCFShadowMap, PerspectiveCamera, Vector3, WebGLRenderer } from 'three';
 import { DEG, V3, clamp, fract, lerp, mod, smooth } from './math';
 import { Motion, TurnSpec, mixInside, sampleMotion, turnChannels } from './motion';
-import { Channels, Pose, mixChannels, solvePose } from './pose';
+import { Channels, Pose, lowerOf, mixChannels, solvePose } from './pose';
 import { Hill, Overlay, Overlays, Run } from './scene';
 import { Part, SkierRig } from './skier';
 import { TrackPoint, TrackTable, follow, trackPoint } from './track';
@@ -39,6 +39,7 @@ const CLOSE_UP: Record<Part, [number, number]> = {
   feet: [0.36, 0.72],
   outside: [0.4, 0.7],
   inside: [0.4, 0.7],
+  lower: [0.4, 0.7],
 };
 
 export interface Tick {
@@ -602,6 +603,7 @@ export class Stage {
       feet: p.leg[outer].ankle,
       outside: p.leg[outer].ankle,
       inside: p.leg[inner].ankle,
+      lower: p.leg[lowerOf(p)].ankle,
       head: p.head,
     };
     if (!this.part) return { x: 0, y: 0, on: false };

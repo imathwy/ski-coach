@@ -1,5 +1,5 @@
 /** 单段动作：每个量各写一串关键帧。两块板各走各的动作（爬坡、蹬冰、葫芦步）也在这里 */
-import { ArmSpec, Tap, arm, pushing, tapping, touchSpot } from './arms';
+import { ArmSpec, Tap, arm, pushing, tapping, touchOf, touchSpot } from './arms';
 import { DEG, Key, V3, clamp, headingFwd, headingLeft, keys, mod, smooth } from './math';
 import type { Loop, Motion, Prop } from './motion';
 import { G, Hop, N, hopping, integrate, leap, sample, wedgeStance } from './path';
@@ -322,7 +322,7 @@ export function clip(c: ClipSpec): Motion {
   const tapper = (side: Side, at: number | undefined): ((p: number, x: number, z: number) => Tap | null) => {
     if (at === undefined || !hasPoles) return () => null;
     const then = body(at);
-    const spot = touchSpot(then, side, arms === 'double' ? 'near' : 'one', c.tap);
+    const spot = touchSpot(then, side, touchOf(arms), c.tap);
     const [wx, wz] = [then.x + spot[0], then.z + spot[1]];
     const round = c.tap?.fwd === undefined ? undefined : Math.atan2(c.tap.out ?? 0.2, c.tap.fwd) / DEG;
     return (p, x, z) => {

@@ -297,7 +297,7 @@ export const MORE_PARALLEL: Drill[] = [
     beats: [[0, '看清山上，出发'], [0.07, '站高，放平'], [0.2, '踩住外脚'], [0.44, '继续转，别急着停'], [0.66, '往山上拐一点'], [0.84, '自己停住，数到三']],
     cues: [
       { say: '让弯来刹车', feel: '没有哪一下是特意刹的，弯滑完了，速度就没了。', view: 'quarter', part: 'outside' },
-      { say: '停在山下脚上', feel: '停住以后，山上脚抬得起来。', view: 'front', part: 'outside', overlays: ['load'] },
+      { say: '停在山下脚上', feel: '停住以后，山上脚抬得起来。', view: 'front', part: 'lower', overlays: ['load'] },
     ],
     mistakes: [
       {

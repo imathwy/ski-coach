@@ -222,7 +222,7 @@ export const MORE_CARVE: Drill[] = [
     beats: [[0, '放平，板头往下走'], [0.16, '立刃，等它刻回来'], [0.34, '放平，板头往下走'], [0.5, '立刃，等它刻回来'], [0.67, '放平，板头往下走'], [0.83, '立刃，等它刻回来']],
     cues: [
       { say: '立好就等', feel: '没有哪一下是拧过来的，是板子带着人往回走。', view: 'top', part: 'feet' },
-      { say: '山下脚撑住', feel: '刻回来的时候，山下那条腿结实地撑在雪上。', view: 'quarter', part: 'outside' },
+      { say: '山下脚撑住', feel: '刻回来的时候，山下那条腿结实地撑在雪上。', view: 'quarter', part: 'lower' },
     ],
     mistakes: [
       {

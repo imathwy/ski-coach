@@ -129,7 +129,7 @@ export const TRANSITION: Drill[] = [
         why: '手停在点杖的地方，人却继续往前滑。',
         fix: '点完马上把那只手往前推，像按门铃。',
         view: 'side', part: 'hands',
-        turn: { arms: 'dropped', fore: -0.1, sep: 0.4 },
+        turn: { arms: 'trail', fore: -0.1, sep: 0.4 },
       },
       {
         name: '两手张得太开',

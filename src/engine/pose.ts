@@ -138,6 +138,9 @@ export interface Pose {
   outer: Side;
 }
 
+/** 山下脚：离山底更近的那只。放平板子、身体不倾的时候也不会变 */
+export const lowerOf = (p: Pose): Side => (p.ski.L.origin[2] > p.ski.R.origin[2] ? 'L' : 'R');
+
 /** 大腿最多往外张开这么多，再倾，骨盆就只能跟着歪 */
 const HIP_OPEN = 44 * DEG;
 /** 抬着一只脚时，那一侧的胯提高多少 */

@@ -206,7 +206,7 @@ export const CARVE: Drill[] = [
         why: '整个人像木板一样倒进弯里。',
         fix: '把外侧手往下按，直到重新听见沙沙声。',
         view: 'front', part: 'hands',
-        turn: { ang: 0, tilt: -8, out: 0.5, arms: 'wide' },
+        turn: { ang: 0, tilt: -8, out: 0.5, arms: 'dragIn' },
       },
       {
         name: '弯腰去够',

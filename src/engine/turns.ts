@@ -7,7 +7,7 @@
  *   p = 0.5  换弯（板头朝左坡），接着向右转
  *   p = 0.75 右弯弯中
  */
-import { ArmSpec, Tap, arm, tapping, touchSpot } from './arms';
+import { ArmSpec, Tap, TouchKind, arm, tapping, touchOf, touchSpot } from './arms';
 import { DEG, TAU, clamp, fract, keys, lerp, mod, plateau, ramp } from './math';
 import type { Motion } from './motion';
 import { G, Hop, flight, hopping, integrate, leap, wedgeStance } from './path';
@@ -211,13 +211,13 @@ function taps(s: TurnSpec, p: number, beat?: Beat): Record<Side, Tap | null> {
     const [a, b] = [tapping(t, lead), both ? tapping(t, lead, FAR, 0.8) : null];
     if (!a && !b) continue;
     const then = turnChannels({ ...s, plant: false }, start);
-    const at = (side: Side, kind: 'one' | 'near' | 'far'): [number, number] => {
+    const at = (side: Side, kind: TouchKind): [number, number] => {
       const q = touchSpot(then, side, kind);
       const after = kind === 'far' ? Math.min(t, FAR) : t;
       const [x, z] = after > 0 ? moved(s, start, after / s.T) : [0, 0];
       return [q[0] - x, q[1] - z];
     };
-    if (a) out[near] = { ...a, spot: at(near, both ? 'near' : 'one') };
+    if (a) out[near] = { ...a, spot: at(near, touchOf(s.arms)) };
     const far = near === 'L' ? 'R' : 'L';
     if (b) out[far] = { ...b, spot: at(far, 'far'), far: true };
   }

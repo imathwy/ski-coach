@@ -16,6 +16,8 @@ export type ArmSpec =
   | 'tucked'
   /** 两根杖都拖在雪上 */
   | 'drag'
+  /** 错误示范：只有里侧的杖拖着雪，外侧的悬在空中 */
+  | 'dragIn'
   | 'touch'
   | 'hips'
   /** 双手抱在胸前 */
@@ -35,6 +37,8 @@ export type ArmSpec =
   /** 前后摆臂 */
   | 'swing'
   | 'dropped'
+  /** 错误示范：点完杖，那只手留在身后，过半拍才回来 */
+  | 'trail'
   | 'wide';
 
 const READY: ArmChannels = { hand: [0.33, -0.33, 0.35], toBoot: 0, toKnee: 0, toBack: 0, press: 0, pole: { mode: 'free', dir: [0.14, -0.8, -0.52] }, pin: 0, spot: [0, 0] };
@@ -67,11 +71,16 @@ interface Touch {
   fwd?: number;
 }
 /** 碰到雪的那一刻 */
-const TOUCH: Record<'one' | 'near' | 'far', Touch> = {
+const TOUCH = {
   one: { hand: [0.31, -0.18, 0.45], out: 0.2 },
+  /** 错误示范：伸长胳膊去点 */
+  wide: { hand: [0.62, -0.08, 0.36], out: 0.34 },
   near: { hand: [0.42, -0.2, 0.45], out: 0.12 },
   far: { hand: [-0.08, -0.22, 0.4], out: -0.3 },
-};
+} satisfies Record<string, Touch>;
+export type TouchKind = keyof typeof TOUCH;
+/** 这种拿法点杖，手伸到哪 */
+export const touchOf = (arms: ArmSpec): TouchKind => (arms === 'double' ? 'near' : arms === 'wide' ? 'wide' : 'one');
 
 /** 点杖的节拍：t 是离碰雪还有几秒，碰过以后是正的。提前 lead 秒把杖荡出去，按住 stay 秒，再用 back 秒收回来 */
 export function tapping(t: number, lead: number, stay = 0.3, back = 0.45): Pick<Tap, 'd' | 'pin'> | null {
@@ -81,8 +90,8 @@ export function tapping(t: number, lead: number, stay = 0.3, back = 0.45): Pick<
 }
 
 /** 碰雪那一刻，杖尖点在哪。c 是那一刻的姿态 */
-export function touchSpot(c: Channels, side: Side, kind: keyof typeof TOUCH, more: { out?: number; fwd?: number } = {}): [x: number, z: number] {
-  const { hand, out, fwd } = { ...TOUCH[kind], ...more };
+export function touchSpot(c: Channels, side: Side, kind: TouchKind, more: { out?: number; fwd?: number } = {}): [x: number, z: number] {
+  const { hand, out, fwd }: Touch = { ...TOUCH[kind], ...more };
   const [x, y, z] = handAt(c, side, hand);
   const ahead = fwd ?? Math.sqrt(clamp(BODY.pole ** 2 - y * y - out * out, 0.09, 0.3));
   const f = headingFwd(c.torsoYaw);
@@ -98,11 +107,13 @@ const swingOf = (d: number) => ramp(d, -1, -0.08) * (1 - ramp(d, 0.12, 1));
 /** 杖尖从身后贴着外侧荡到身前，点完再从外侧回到身后。按胸口的方向量：0 = 正前方，90 度 = 正外侧 */
 const roundOf = (d: number, to = 28) => (d < 0 ? lerp(165, to, ramp(d, -1, -0.12)) : lerp(Math.max(110, to), 165, ramp(d, 0.1, 0.8))) * DEG;
 
-/** 端着杖的手，点一下。只动手腕，手往前送一点 */
-function tap(t: Tap, touch: Touch): ArmChannels {
+/** 端着杖的手，点一下。只动手腕，手往前送一点。rest：不点的时候，手和杖放在哪 */
+function tap(t: Tap, touch: Touch, rest: ArmChannels = READY): ArmChannels {
   const s = swingOf(t.d);
   const round = roundOf(t.d, t.round);
-  return at(mix3(READY.hand as V3, touch.hand as V3, s), { mode: 'free', dir: [0.54 * Math.sin(round), -0.84, 0.54 * Math.cos(round)], swing: s }, { pin: t.pin, spot: t.spot });
+  const dir: V3 = [0.54 * Math.sin(round), -0.84, 0.54 * Math.cos(round)];
+  const still = (rest.pole as { dir: V3Like }).dir as V3;
+  return at(mix3(rest.hand as V3, touch.hand as V3, s), { mode: 'free', dir: mix3(dir, still, ramp(Math.abs(t.d), 0.7, 1)), swing: s }, { pin: t.pin, spot: t.spot });
 }
 
 export function arm(spec: ArmSpec, side: Side, st: ArmState): ArmChannels {
@@ -125,6 +136,9 @@ export function arm(spec: ArmSpec, side: Side, st: ArmState): ArmChannels {
       return at([0.25, -0.27, 0.2], { mode: 'bar', row });
     case 'drag':
       return at([0.4, -0.4, 0.2], { mode: 'drag', side: 0.5, back: 0.4 });
+    case 'dragIn':
+      // 杖尖斜着朝下，碰到雪就贴着雪走。外侧手一抬，那根杖就悬空了
+      return at([0.42 + 0.04 * out, -0.42 + 0.2 * out, 0.2], { mode: 'free', dir: [0.2, -1 + 0.3 * out, -0.48 - 0.12 * out] });
     case 'touch':
       return at([0.4 + 0.14 * inn, -0.25 + 0.3 * inn, 0.28], READY.pole, { toBoot: ramp(out, 0.25, 0.95) });
     case 'hips':
@@ -143,15 +157,22 @@ export function arm(spec: ArmSpec, side: Side, st: ArmState): ArmChannels {
       return at([0.34 - 0.12 * k - 0.1 * h, -0.2 + 0.68 * k - 0.21 * h, 0.26 - 0.12 * k - 0.24 * h]);
     }
     case 'tuck':
-      return at([0.07, -0.1, 0.43], { mode: 'free', dir: [0.34, -0.16, -0.92] });
+      return at([0.07, 0.05, 0.48], { mode: 'free', dir: [0.33, -0.46, -0.83] });
     case 'double':
       return st.tap ? tap(st.tap, st.tap.far ? TOUCH.far : TOUCH.near) : READY;
     case 'swing':
       return at([0.33, -0.34 + 0.05 * Math.abs(out - inn), 0.24 + 0.2 * (inn - out)], { mode: 'free', dir: [0.12, -0.72, -0.68] });
     case 'dropped':
       return at([0.33, -0.48, -0.02], { mode: 'free', dir: [0.12, -0.55, -0.82] });
-    case 'wide':
-      return at([0.52, -0.12, 0.05], { mode: 'free', dir: [0.35, -0.6, -0.7] });
+    case 'trail': {
+      // 刚点过的那只手，在新的弯里是里侧手
+      const behind = at(mix3(READY.hand as V3, [0.4, -0.42, -0.24], ramp(inn, 0, 0.6)));
+      return st.tap ? tap(st.tap, TOUCH.one, behind) : behind;
+    }
+    case 'wide': {
+      const open = at([0.52, -0.12, 0.05], { mode: 'free', dir: [0.35, -0.6, -0.7] });
+      return st.tap ? tap(st.tap, TOUCH.wide, open) : open;
+    }
     default:
       return st.tap ? tap(st.tap, TOUCH.one) : READY;
   }

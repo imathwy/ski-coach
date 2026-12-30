@@ -5,10 +5,10 @@ import { Frame, V3, add, clamp, cross, dot, frameFrom, keys, lerp, mad, mix3, mu
 import { Toon, contour, jacketTexture, toon, toonRamp } from './materials';
 import { C } from './palette';
 import { binding, boot, face, gauntlet, gloves, goggles, helmet, pole, seat } from './parts';
-import type { Pose, Side, SkiPose } from './pose';
+import { Pose, Side, SkiPose, lowerOf } from './pose';
 import { SkiMesh } from './skis';
 
-export type Part = 'chest' | 'hips' | 'hands' | 'knees' | 'shins' | 'outside' | 'inside' | 'head' | 'feet';
+export type Part = 'chest' | 'hips' | 'hands' | 'knees' | 'shins' | 'outside' | 'inside' | 'lower' | 'head' | 'feet';
 
 const SIDES: Side[] = ['L', 'R'];
 
@@ -339,6 +339,7 @@ export class SkierRig {
       feet: ['bootL', 'bootR'],
       outside: leg(outer),
       inside: leg(inner),
+      lower: leg(lowerOf(p)),
       head: ['helmet'],
     };
     const on = this.focus ? at[this.focus] : [];

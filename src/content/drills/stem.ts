@@ -37,7 +37,7 @@ export const STEM: Drill[] = [
     ],
     beats: [[0, '踩住山下脚'], [0.3, '胸口往山下转一点'], [0.6, '肩膀和坡面平行'], [0.86, '停，回头看线']],
     cues: [
-      { say: '踩住山下脚', feel: '试着抬起山上脚，人不倒。', view: 'front', part: 'outside', overlays: ['com'] },
+      { say: '踩住山下脚', feel: '试着抬起山上脚，人不倒。', view: 'front', part: 'lower', overlays: ['com'] },
       { say: '肩膀平行坡面', feel: '山下侧的肩膀比山上侧低，腰侧面有一点挤。', view: 'front', part: 'chest' },
       { say: '脚踝往山上倾', feel: '两块板都咬住了，没有一点点往下溜。', view: 'side', part: 'shins', overlays: ['edge'] },
     ],
@@ -217,7 +217,7 @@ export const STEM: Drill[] = [
     ],
     beats: [[0, '推开，往山下放'], [0.16, '踩住山下脚'], [0.25, '内脚收回来'], [0.35, '再推开'], [0.5, '踩住'], [0.58, '收拢'], [0.69, '推开'], [0.83, '踩住，收拢']],
     cues: [
-      { say: '先踩住，再收脚', feel: '山下脚踩实了，山上脚才收得动。', view: 'front', part: 'outside' },
+      { say: '先踩住，再收脚', feel: '山下脚踩实了，山上脚才收得动。', view: 'front', part: 'lower' },
       { say: '内脚擦着雪收', feel: '整块板平着靠过来，像擦桌子。', view: 'top', part: 'inside' },
       { say: '胸口不跟着拐', feel: '板头来回摆，胸口一直斜对着山下。', view: 'top', part: 'chest', overlays: ['facing'] },
     ],
