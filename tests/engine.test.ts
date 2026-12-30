@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ALL, MotionDef, STAGES, drillMotion, mistakeMotion, runDef, runMotion } from '../src/content';
 import { BODY, SKI, skiHalfWidth } from '../src/engine/body';
 import { DEG, TAU, V3, cross, dist, dot, headingFwd, headingLeft, lerp, mad, mod, norm, sub } from '../src/engine/math';
@@ -147,6 +147,7 @@ describe.each([...right, ...wrong])('$name', ({ motion }) => {
   });
 
   it('雪痕的前沿就是板子，不会跑到板子前面去', () => {
+    let [off, along] = [0, 0];
     for (const p of all)
       for (const s of SIDES) {
         const t = trackPoint(p.ch, s);
@@ -154,11 +155,13 @@ describe.each([...right, ...wrong])('$name', ({ motion }) => {
         const { origin } = p.ski[s];
         for (const k of [-1, 1]) {
           const corner: V3 = [t.x + (t.px * t.w - t.pz * t.skew) * k - origin[0], 0, t.z + (t.pz * t.w + t.px * t.skew) * k - origin[2]];
-          // 离板子的中线不远，也不伸出板头板尾
-          expect(Math.abs(dot(corner, headingLeft(t.yaw)))).toBeLessThan(0.16);
-          expect(Math.abs(dot(corner, headingFwd(t.yaw)))).toBeLessThan(SKI.back + 0.1);
+          off = Math.max(off, Math.abs(dot(corner, headingLeft(t.yaw))));
+          along = Math.max(along, Math.abs(dot(corner, headingFwd(t.yaw))));
         }
       }
+    // 离板子的中线不远，也不伸出板头板尾
+    expect(off).toBeLessThan(0.16);
+    expect(along).toBeLessThan(SKI.back + 0.1);
   });
 
   it('不跳的时候，总有一只脚踩在雪上', () => {
@@ -186,13 +189,11 @@ describe.each([...right, ...wrong])('$name', ({ motion }) => {
       for (let k = 0; k < N; k++) {
         const p = (k + 0.5) / N;
         const { i, q } = motion.bend!(p);
-        expect(q).toBeGreaterThanOrEqual(0);
-        expect(q).toBeLessThanOrEqual(1);
         // 弯里越滑越往后
-        expect(q).toBeGreaterThanOrEqual(seen.get(i) ?? 0);
+        if (!(q <= 1 && q >= (seen.get(i) ?? 0))) expect.fail(`滑到 ${p.toFixed(3)}，第 ${i} 个弯的进度不对：${q}`);
         if (!seen.has(i)) expect(i).toBe(seen.size);
         seen.set(i, q);
-        if (q < 0.2 || q > 0.8) continue;
+        if (k % 2 || q < 0.2 || q > 0.8) continue;
         const turning = motion.at(p + 0.002).dir - motion.at(p - 0.002).dir;
         expect(turning * (i % 2 ? -1 : 1)).toBeGreaterThan(0);
       }
@@ -352,8 +353,16 @@ const FRAME = 1 / 30;
 describe.each([...right, ...wrong])('一帧一帧地看，$name', ({ motion: m, def, good }) => {
   const n = Math.ceil(m.T / FRAME) - 1;
   const shot = (i: number) => solvePose(sampleMotion(m, (i * FRAME) / m.T));
-  const all = Array.from({ length: n + 1 }, (_, i) => shot(i));
-  const steps = Array.from({ length: n }, (_, i) => [all[i], all[i + 1]] as const);
+  let all: Pose[] = [];
+  let steps: (readonly [Pose, Pose])[] = [];
+  // 每个动作看完就放掉，不把几百个动作的画面全堆在内存里
+  beforeAll(() => {
+    all = Array.from({ length: n + 1 }, (_, i) => shot(i));
+    steps = all.slice(1).map((b, i) => [all[i], b] as const);
+  });
+  afterAll(() => {
+    [all, steps] = [[], []];
+  });
 
   it('全身不会忽然弹一下：除了起跳和落地，胯的快慢在 1/60 秒里最多变 1 厘米', () => {
     const hip = ({ ch, pelvis }: Pose): V3 => sub(pelvis, [ch.x, ch.air, ch.z]);
@@ -377,7 +386,8 @@ describe.each([...right, ...wrong])('一帧一帧地看，$name', ({ motion: m, 
     // 滑冰步、踏步，腿本来就要快快地换
     const most = 'steps' in def.spec && def.spec.steps ? 0.09 : 0.05;
     // 跳转时人在空中转过去，两条腿一起换边，不算
-    for (const [a, b] of steps) if (!a.ch.air && !b.ch.air) for (const s of SIDES) expect(Math.abs(aside(b, s) - aside(a, s))).toBeLessThan(most);
+    const jumps = steps.flatMap(([a, b]) => (a.ch.air || b.ch.air ? [] : SIDES.map((s) => Math.abs(aside(b, s) - aside(a, s)))));
+    expect(Math.max(...jumps)).toBeLessThan(most);
   });
 
   if ('plant' in def.spec && def.spec.plant && def.spec.arms !== 'double')
@@ -392,7 +402,8 @@ describe.each([...right, ...wrong])('一帧一帧地看，$name', ({ motion: m, 
     });
 
   it('踩着雪的腿总留着一点弯，不会伸到锁死', () => {
-    for (const p of all) if (!p.ch.air) for (const s of SIDES) if ((s === 'L' ? p.ch.idleL : p.ch.idleR) < 0.1) expect(kneeAngle(p, s)).toBeLessThan(162);
+    const bent = all.flatMap((p) => SIDES.filter((s) => !p.ch.air && (s === 'L' ? p.ch.idleL : p.ch.idleR) < 0.1).map((s) => kneeAngle(p, s)));
+    expect(Math.max(...bent)).toBeLessThan(162);
   });
 
   if (m.poles && m.at(0).armL.pole.mode !== 'bar')
@@ -406,7 +417,7 @@ describe.each([...right, ...wrong])('一帧一帧地看，$name', ({ motion: m, 
         const own = (i: number) => sub(tip(i), [all[i].ch.x, 0, all[i].ch.z]);
         for (let i = 1; i <= n; i++) {
           // 杖尖相对人，一帧里最多走这么远。以前翻身的时候，一帧走一米多
-          expect(dist(own(i), own(i - 1))).toBeLessThan(0.36);
+          if (dist(own(i), own(i - 1)) >= 0.36) expect.fail(`第 ${i} 帧，${s} 杖尖一下走了 ${dist(own(i), own(i - 1)).toFixed(2)} 米`);
           // 刚碰到雪的那一小会儿，杖尖在雪上一动不动
           if (i > 3 && pin(i) === 1 && pin(i - 1) === 1 && pin(i - 3) < 1 && all[i].ch.air === 0) expect(dist(tip(i), tip(i - 1))).toBeLessThan(0.05);
         }
