@@ -7,8 +7,8 @@ import { stageById, stemWedge } from '../stages';
 const demo = stageById('stork')!.demo;
 /** 仰着抬的时候，手还在身前，只是人坐到了后面 */
 const BACK = { ...BACKSEAT, arms: 'ready' as const };
-/** 只穿右脚的板，往左转用内刃，往右转用外刃 */
-const ONE = { ...demo, T: 8, v: 3.4, A: 44, slope: 9, flexA: 0.5, inside: undefined, spread: 0, bare: 'L' as const };
+/** 只穿右脚的板，往左转用内刃，往右转用外刃。悬着的脚没有板子碍事，收到另一条腿旁边 */
+const ONE = { ...demo, T: 8, v: 3.4, A: 44, slope: 9, flexA: 0.5, inside: undefined, stance: 0.2, spread: 0, bare: 'L' as const };
 /** 从横着停开始，提起山下脚，只转一个弯，自己停住 */
 const ONE_TURN: ClipSpec = {
   ...TURN_STOP, T: 7.6,

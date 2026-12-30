@@ -58,6 +58,21 @@ describe('鹤弯', () => {
   });
 });
 
+describe('一只脚滑', () => {
+  it('单脚刻滑：还没换刃，内脚已经整块提起来，重量全在外脚', () => {
+    const m = full('one-ski');
+    for (const [a, out, inn] of [[0, 'R', 'liftL'], [0.5, 'L', 'liftR']] as const) {
+      const over = span(a, a + 0.2, 200).find((p) => (out === 'R' ? 1 : -1) * pose(m, p).ski[out].edge > 0)!;
+      expect(sampleMotion(m, over)[inn]).toBeGreaterThan(0.1);
+      expect(sampleMotion(m, over).loadR).toBe(out === 'R' ? 1 : 0);
+    }
+  });
+  it('只穿一只板：没穿板的脚一直收在另一条腿旁边', () => {
+    for (const m of [full('one-ski-only'), step('one-ski-only', 2)])
+      for (const p of span(0, 1)) expect(dist(pose(m, p).leg.L.knee, pose(m, p).leg.R.knee)).toBeLessThan(0.33);
+  });
+});
+
 describe('跳转：落地就咬住', () => {
   it.each([['完整动作', full('hop-turn')], ['第 2 步', step('hop-turn', 2)], ['第 3 步', step('hop-turn', 3)]])('%s', (_, m) => {
     const ps = span(0, 1, 400);
@@ -118,15 +133,15 @@ describe('字幕说快说慢，速度就真的变', () => {
   it.each(captions((say) => /让它快|起速/.test(say)))('%s：%s', (_, _say, m, from, to) => expect(change(m, from, to)).toBeGreaterThan(0.15));
 });
 
-describe('字幕说弯腿吃力，人正好最低', () => {
-  it.each([['点杖小弯', 'short-turn', null], ['点杖小弯第 1 步', 'short-turn', 0], ['横滑接小弯第 3 步', 'slip-turn', 2]] as const)('%s', (_, id, run) => {
+describe('字幕说弯下去、弯腿吃力，人正好最低', () => {
+  it.each([['点杖小弯', 'short-turn', null], ['点杖小弯第 1 步', 'short-turn', 0], ['横滑接小弯第 3 步', 'slip-turn', 2], ['跳换弯', 'leapers', null], ['跳换弯第 3 步', 'leapers', 2]] as const)('%s', (_, id, run) => {
     const d = drillById(id)!;
     const m = run === null ? drillMotion(d) : runMotion(d, run);
     const ps = span(0, 0.5, 200);
     const heights = ps.map((p) => pose(m, p).head[1]);
     const low = ps[heights.indexOf(Math.min(...heights))];
     const now = beatsOf(d, run).filter(([at]) => at <= low);
-    expect(now[now.length - 1][1]).toBe('弯腿吃力');
+    expect(now[now.length - 1][1]).toMatch(/弯腿吃力|弯下去/);
   });
 });
 
