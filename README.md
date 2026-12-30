@@ -121,7 +121,13 @@ npm run proof               # 打印全部文字，通读校对用；后面可�
 4. `git push`，等流水线全部通过、网站更新，再运行 `node tools/live.mjs`，在正式地址上检查页面、3D 和离线。
 5. 都没问题，再 `git push --follow-tags` 推标签，GitHub Release 会按更新记录自动生成。
 
-想用自己的域名，在仓库的 Pages 设置里填好就行，站点地址会自动跟着变。
+### 换成自己的域名
+
+1. 在域名商那里加解析。`www` 这样的子域名，用 CNAME 指向 `imathwy.github.io`；不带前缀的域名，用 A 记录指向 GitHub 的地址，见 [GitHub 的说明](https://docs.github.com/zh/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site)。
+2. 在仓库的 Pages 设置里填上域名。
+3. 到 Actions 里手动运行一次 Site。每一页里的地址都要重新生成，跑完以前，新域名上的页面是坏的。
+
+旧地址会自动转到新域名。不过打开过旧地址的设备，会一直用离线存着的旧版，练习进度也不会自己过去：先在旧地址的说明页复制进度，再到新域名粘贴。用的人越多越麻烦，要换就趁早。
 
 ## 资料和许可
 

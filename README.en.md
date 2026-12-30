@@ -123,7 +123,13 @@ A push to `main` is checked and published to GitHub Pages automatically. To rele
 4. Run `git push`. When every check has passed and the site is updated, run `node tools/live.mjs` to check pages, 3D and offline use at the real address.
 5. If all is well, push the tag with `git push --follow-tags`. The GitHub Release is made from the changelog.
 
-To use your own domain, set it in the repository's Pages settings. The site picks up the new address by itself.
+### Use your own domain
+
+1. Add a DNS record at your domain registrar. For a subdomain such as `www`, add a CNAME that points to `imathwy.github.io`. For a bare domain, add A records that point to GitHub's addresses. See [GitHub's guide](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site).
+2. Enter the domain in the repository's Pages settings.
+3. In Actions, run Site once by hand. The addresses inside every page have to be made again, and until the run finishes the pages on the new domain are broken.
+
+The old address then redirects to the new domain. But a device that has opened the old address keeps using the old version it saved for offline use, and its progress doesn't move by itself. First copy your progress on the About page at the old address, then paste it at the new domain. The more people use the site, the harder this gets, so switch early if you plan to.
 
 ## Sources and license
 
