@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { serve } from '../../scripts/serve.mjs';
-import { SAFARI, env, hold, open, ready, settled, setup, text } from './browser.mjs';
+import { SAFARI, env, hold, launch, open, ready, settled, setup, text } from './browser.mjs';
 
 setup();
 
@@ -35,7 +35,7 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
   });
 
   /** 打开过一次以后又发了新版本：外壳和离线脚本都变了 */
-  async function released(t) {
+  async function released(t, b) {
     mkdirSync('.work', { recursive: true });
     const dir = mkdtempSync('.work/e2e-');
     cpSync('dist', dir, { recursive: true });
@@ -47,12 +47,25 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
       site.close();
       rmSync(dir, { recursive: true, force: true });
     });
-    const { page, ctx } = await open(site.url + 'about/');
+    const { page, ctx } = await open(site.url + 'about/', {}, b);
     await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 15_000 });
     assert.equal((await page.evaluate(() => caches.keys())).length, 1);
     copy(shell, 'shell-next.html', (s) => s.replace('<title>', '<meta name="release" content="next" /><title>'));
     copy('sw.js', 'sw.js', (s) => s.replace(/yitang-[0-9a-f]+/, 'yitang-next').replaceAll(shell, 'shell-next.html'));
     return { page, ctx, site };
+  }
+
+  /** 1.2.0 和更早的页面，自己不会换到新版本，要靠新的离线脚本替它打开 */
+  async function oldPage(ctx) {
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(15_000);
+    await page.addInitScript(() => {
+      const listen = ServiceWorkerContainer.prototype.addEventListener;
+      ServiceWorkerContainer.prototype.addEventListener = function (name, ...rest) {
+        if (name !== 'controllerchange') listen.call(this, name, ...rest);
+      };
+    });
+    return page;
   }
 
   it('发了新版本：提示一句，点“更新”就换过去，旧缓存清干净', async (t) => {
@@ -89,20 +102,40 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
 
   it('别的标签页点了更新：没关的旧页面也换过去，不会拿旧内容盖掉进度', async (t) => {
     const { page, ctx, site } = await released(t);
-    // 1.2.0 和更早的页面自己不会换，要靠新的离线脚本替它打开
-    const old = await ctx.newPage();
-    await old.addInitScript(() => {
-      const listen = ServiceWorkerContainer.prototype.addEventListener;
-      ServiceWorkerContainer.prototype.addEventListener = function (name, ...rest) {
-        if (name !== 'controllerchange') listen.call(this, name, ...rest);
-      };
-    });
+    const old = await oldPage(ctx);
     const now = await ctx.newPage();
     for (const p of [old, now]) await p.goto(`${site.url}s/wedge/`);
     await page.reload();
     // 三个 3D 页面同时开着，机器忙的时候新版本要多装一会儿
     await page.locator('.update button', { hasText: '更新' }).click({ timeout: 30_000 });
     for (const p of [page, old, now]) await p.waitForSelector('meta[name="release"]', { state: 'attached' });
+    await ctx.close();
+  });
+
+  it('旧页面被重新打开：还停在滑到一半的那一屏，按“返回”也不会回到旧版本', { skip: SAFARI && '要浏览器有 navigation，Safari 26.2 起才有' }, async (t) => {
+    // 测试时默认关着往返缓存，手机上是开着的：按“返回”，离开的页面会原样回来
+    const b = await launch({ ignoreDefaultArgs: ['--disable-back-forward-cache'] });
+    t.after(() => b.close());
+    const { page, ctx, site } = await released(t, b);
+    // 从首页点进去滑。离线脚本只知道这个标签页最初打开的是首页
+    const old = await oldPage(ctx);
+    await old.goto(site.url);
+    await old.click('.next-act .btn-snow');
+    for (let i = 0; i < 2; i++) {
+      await settled(old);
+      await old.click('.go-main');
+    }
+    await old.waitForSelector('.go-ride');
+    const was = [old.url(), await text(old, 'h1')];
+
+    await page.reload();
+    await page.locator('.update button', { hasText: '更新' }).click({ timeout: 30_000 });
+    await old.waitForSelector('meta[name="release"]', { state: 'attached' });
+    await old.waitForSelector('.go-ride');
+    assert.deepEqual([old.url(), await text(old, 'h1')], was);
+    await old.goBack();
+    await old.waitForSelector('meta[name="release"]', { state: 'attached' });
+    assert.equal(old.url(), was[0]);
     await ctx.close();
   });
 
@@ -136,6 +169,24 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await page.unroute('**/index-*.js');
     await page.click('#waiting a');
     await page.waitForSelector('#waiting', { state: 'detached' });
+    assert.equal(page.url(), `${env.site.url}s/wedge/`);
+    await ctx.close();
+  });
+
+  it('脚本没到时点“重新打开”：链接里带着的进度还在', { skip: SAFARI && '要浏览器有 navigation，Safari 26.2 起才有' }, async () => {
+    const { page, ctx } = await open('icon.svg', { serviceWorkers: 'block' });
+    const url = `${env.site.url}about/#p=1~wedge~glide.20270109.1.yyyy.20270109`;
+    await page.route('**/index-*.js', (r) => r.abort());
+    await page.goto(url);
+    await page.addStyleTag({ content: '.waiting, .waiting a { animation-delay: 0.1s !important; }' });
+    // 再打开一次还是没到，就再点一次
+    await page.click('#waiting a');
+    await page.waitForLoadState();
+    await page.addStyleTag({ content: '.waiting, .waiting a { animation-delay: 0.1s !important; }' });
+    await page.unroute('**/index-*.js');
+    await page.click('#waiting a');
+    await page.locator('.keep', { hasText: '并进这台设备吗' }).waitFor();
+    assert.equal(page.url(), url);
     await ctx.close();
   });
 

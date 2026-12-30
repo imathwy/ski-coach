@@ -22,11 +22,18 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-/** 别的标签页可能还开着旧版。页面自己会换过来，1.2.0 和更早的不会，就替它们重新打开，不然它们一保存，新版记的进度就没了 */
+/**
+ * 别的标签页可能还开着旧版。页面自己会换过来，1.2.0 和更早的不会，就替它们重新打开，不然它们一保存，新版记的进度就没了。
+ * 这里只知道标签页最初打开的地址。带上 ?again，新页面会自己回到原来那一屏（src/main.tsx）
+ */
 async function reopen(open) {
   await new Promise((done) => setTimeout(done, 1500));
   const still = new Set((await self.clients.matchAll({ type: 'window' })).map((c) => c.id));
-  for (const c of open) if (still.has(c.id)) await c.navigate(c.url.split('#')[0]).catch(() => {});
+  for (const c of open) {
+    if (!still.has(c.id)) continue;
+    await c.navigate(c.url.split(/[?#]/)[0] + '?again').catch(() => {});
+    c.postMessage(''); // 浏览器会留着换下来的旧页面，按“返回”就原样拿出来。收到过消息的，它就不留了
+  }
 }
 
 self.addEventListener('message', (e) => {

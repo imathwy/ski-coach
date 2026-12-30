@@ -9,8 +9,8 @@ const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile:
 /** E2E_BROWSER=webkit 换成 Safari 的内核，先装好：npx playwright-core install --with-deps webkit */
 export const SAFARI = process.env.E2E_BROWSER === 'webkit';
 /** 默认用系统里的 Chrome；也可以用 CHROME_BIN 指定 */
-export const launch = () =>
-  SAFARI ? webkit.launch() : chromium.launch({ ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : { channel: 'chrome' }), args: GL });
+export const launch = (more = {}) =>
+  SAFARI ? webkit.launch() : chromium.launch({ ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : { channel: 'chrome' }), args: GL, ...more });
 
 export const env = { site: null, browser: null };
 
