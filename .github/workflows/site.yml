@@ -61,7 +61,8 @@ jobs:
   browser:
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # 软件源慢的时候，光装 WebKit 就要十来分钟。测试本身另外限时
+    timeout-minutes: 30
     permissions:
       contents: read
     strategy:
@@ -95,6 +96,7 @@ jobs:
           cp tests/e2e/fonts.conf ~/.config/fontconfig/
           fc-match system-ui
       - name: Test in ${{ matrix.engine }}
+        timeout-minutes: 10
         env:
           BASE: ${{ needs.build.outputs.base }}
           SUITE: ${{ matrix.suite }}
