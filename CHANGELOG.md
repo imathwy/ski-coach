@@ -8,6 +8,16 @@
 
 ## [未发布]
 
+## [1.4.1] - 2026-12-30
+
+### 新增
+
+- 每一页最下面多了“到 GitHub 反馈问题”。哪个动作教得不对、哪里打不开，都可以去那里说。
+
+### 修复
+
+- README 补全了换域名的步骤。原来说在设置里填好就行，其实还要重新发布一次；打开过旧地址的设备也不会自己换过去，进度要先复制。
+
 ## [1.4.0] - 2026-12-30
 
 ### 新增
@@ -207,7 +217,8 @@
 - 查毛病：从 12 种常见感觉反查原因、改法和该做的练习。
 - 离线可用，可以放到手机主屏幕。进度只存在本机，能复制成链接带到另一台设备。
 
-[未发布]: https://github.com/imathwy/ski-coach/compare/v1.4.0...HEAD
+[未发布]: https://github.com/imathwy/ski-coach/compare/v1.4.1...HEAD
+[1.4.1]: https://github.com/imathwy/ski-coach/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/imathwy/ski-coach/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/imathwy/ski-coach/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/imathwy/ski-coach/compare/v1.2.0...v1.2.1
