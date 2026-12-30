@@ -1,10 +1,14 @@
-# 一趟
+中文 | [English](README.en.md)
+
+# 逐弯
+
+**往下滑，往上练。**
 
 双板滑雪的线上教练。选级别，看 3D 小人一步一步演，上雪照着练，滑完自己对照。**一趟只练一件事。**
 
-**打开就能用：<https://imathwy.github.io/ski-coach/>**
+**打开就能用：<https://imathwy.github.io/ski-coach/>**，英文版在 <https://imathwy.github.io/ski-coach/en/>
 
-![一趟：首页、鹤弯这一级、更多动作、做不到的原因、上雪模式](docs/preview.webp)
+![逐弯：首页、鹤弯这一级、更多动作、做不到的原因、上雪模式](docs/preview.webp)
 
 ## 能做什么
 
@@ -18,7 +22,8 @@
 - **自己摆姿势。** 拖动上身朝向、立刃、屈膝、前后重心、反弓，看看多到什么程度就站不住。
 - **上雪模式。** 大字、长按防误触。打开语音，教练每 20 秒在耳边说一句：先说做什么，再提醒感觉，最后说做不到怎么改，女声男声随你挑。滑完回答“做到了吗”，没做到就说出问题和改法，再滑一次；连着两次没做到，会建议退一步；第 1 步就做不到，先去练最缺的那一样，做到了直接回来。滑到一半关掉，下次打开首页，点一下就接着滑。
 - **查毛病。** 大腿酸、弯尾甩、陡坡不敢下……从 14 种感觉反查原因和该做的练习。
-- **没信号也能用。** 打开过一次就能离线，可以放到手机主屏幕。进度只存在本机，能复制成链接带走。
+- **中文、英文都有。** 每个动作、每一页、教练的声音都有两种语言。右上角切换，还在原来那一页，练习进度两边通用。
+- **没信号也能用。** 打开过一次就能离线，两种语言要各打开一次。可以放到手机主屏幕。进度只存在本机，能复制成链接带走。
 
 | 级别 | 主线，一步一步练 | 更多动作，挑着练 | 对应国标 |
 |---|---|---|---|
@@ -59,18 +64,21 @@
 
 ```bash
 npm ci
-npm run dev         # 开发服务器
-npm run check       # 类型检查、单元测试、构建、浏览器测试，发布前都要过
-npm run proof       # 打印全部文字，通读校对用；后面可以加级别，例如 -- stork
+npm run dev                 # 开发服务器，中文版
+npm run dev -- --mode en    # 英文版，地址结尾是 /ski-coach/en/
+npm run build               # 两种语言一起构建，中文在 dist/，英文在 dist/en/
+npm run check               # 类型检查、单元测试、构建、浏览器测试，发布前都要过
+npm run proof               # 打印全部文字，通读校对用；后面可以加级别，例如 -- stork，最后加 en 就是英文
 ```
 
-浏览器测试默认用系统里的 Chrome，也可以用 `CHROME_BIN` 指定。想在 Safari 的内核里测，先运行一次 `npx playwright-core install --with-deps webkit`，再运行 `E2E_BROWSER=webkit npm run test:e2e`。每次推送，流水线会把两种都测一遍。
+浏览器测试默认用系统里的 Chrome，也可以用 `CHROME_BIN` 指定。想在 Safari 的内核里测，先运行一次 `npx playwright-core install --with-deps webkit`，再运行 `E2E_BROWSER=webkit npm run test:e2e`。中文版、英文版都有自己的测试，英文的是 `pages-en`、`fit-en`、`english` 这三个。每个 PR、每次推送到 `main`，流水线都会用两种浏览器把它们全跑一遍。
 
-只改了几个练习的文字，想快点知道小屏上放不放得下：先构建，再运行 `ONLY="stork tap" node --test tests/e2e/fit.test.mjs`。
+只改了几个练习的文字，想快点知道小屏上放不放得下：先构建，再运行 `ONLY="stork tap" node --test tests/e2e/fit.test.mjs`，英文版换成 `fit-en.test.mjs`。
 
 | 目录 | 内容 |
 |---|---|
-| `src/content/` | 级别、主线练习（`drills/`）、更多动作（`more/`）、教练念的话（`voice.ts`）、毛病、真人示范、资料出处。改教学内容只动这里 |
+| `src/content/` | 级别、主线练习（`drills/`）、更多动作（`more/`）、教练念的话（`voice.ts`）、毛病、真人示范、资料出处。改教学内容先改这里，再补上英文 |
+| `src/en/` | 教学内容的英文，见下面的“两种语言” |
 | `src/engine/` | 动作、骨骼求解、雪上的脚印和板痕、3D 场景 |
 | `src/session/` | 上雪流程、姿势判断、语音 |
 | `src/store/` | 本地进度和备份链接 |
@@ -81,16 +89,27 @@ npm run proof       # 打印全部文字，通读校对用；后面可以加级�
 
 产品范围见 [PRODUCT.md](PRODUCT.md)，视觉规则见 [DESIGN.md](DESIGN.md)。
 
+### 两种语言
+
+一份源码，打包成中文、英文两个网站。
+
+- 界面上的字，两种语言写在一起：`t('中文', 'English')`，来自 `src/lang.ts`。打包时只留一种（`scripts/lang.mjs`）。
+- 教学内容只写中文，在 `src/content/`。英文在 `src/en/content/`，一个文件对一个 JSON，左边是中文，右边是英文，一句对一句。
+- 改了一句中文，原来的英文就对不上了，构建会停下来，说出是哪个文件、哪一行，补上新的英文才能继续。只改英文，直接改 JSON 右边那句。
+- `npm test` 先测中文版，再把和文字有关的几组用英文版跑一遍。英文太长、引号里的动作名字对不上、漏了没翻，都会报错。
+- 英文怎么写、哪个词用哪种译法，见 [DESIGN.md](DESIGN.md) 最后一节。
+
 ### 加一个练习
 
 主线练习加在 `src/content/drills/` 对应级别的文件里，过关要看它，所以少而精。其余的加在 `src/content/more/`，写上 `extra: true`。两边写法一样，都要标明主要练什么（`aim`），“动作”页靠它筛选。
 
 - 爬坡、小跳这类单个动作写在 `src/content/moves.ts`，几个练习可以共用。
 - 第 1 步就做不到时，该退到哪个练习的哪一步，写在 `src/content/easier.ts`。
-- 上雪时教练念的话写在 `src/content/voice.ts`，每一步三句。写完要合成声音，见 [tools/voice/README.md](tools/voice/README.md)。
-- 真人示范按练习的 id 加在 `src/content/videos.ts`。加之前自己看一遍，确认讲的就是这个动作。一个动作最多三个，中文的排最前。
+- 上雪时教练念的话写在 `src/content/voice.ts`，每一步三句，英文在 `src/en/content/voice.json`。写完要合成声音，见 [tools/voice/README.md](tools/voice/README.md)。
+- 真人示范按练习的 id 加在 `src/content/videos.ts`。加之前自己看一遍，确认讲的就是这个动作。一个动作最多三个，中文的排最前，英文版会自己把英文的换到前面。
+- 每一句的英文写在 `src/en/content/` 里同名的 JSON 中。
 
-类型和测试会检查该有的字段、文字长度、动作会不会失去平衡、骨骼会不会拉伸。`npm run -s proof -- stork` 会把这一级的文字全部打印出来，通读一遍。最后重新生成静态图：先开着 `npm run dev -- --port 5199`，再运行 `npm run make:posters`。
+类型和测试会检查该有的字段、文字长度、动作会不会失去平衡、骨骼会不会拉伸。`npm run -s proof -- stork` 会把这一级的文字全部打印出来，通读一遍，再在后面加上 `en`，把英文也通读一遍。最后重新生成静态图，两种语言共用：先开着 `npm run dev -- --port 5199`，再运行 `npm run make:posters`。
 
 ### 发布
 
