@@ -120,8 +120,8 @@ A push to `main` is checked and published to GitHub Pages automatically. To rele
 1. Build, then run `node tools/links.mjs` to see whether the videos and sources on other sites still open.
 2. In [CHANGELOG.md](CHANGELOG.md) (in Chinese), move everything under `[未发布]` ("unreleased") to the new version.
 3. Run `npm version minor` (or `patch`, `major`). It changes the version number, commits and adds the tag.
-4. Run `git push --follow-tags`. The GitHub Release is made from the changelog.
-5. Once it is live, run `node tools/live.mjs` to check pages, 3D and offline use at the real address.
+4. Run `git push`. When every check has passed and the site is updated, run `node tools/live.mjs` to check pages, 3D and offline use at the real address.
+5. If all is well, push the tag with `git push --follow-tags`. The GitHub Release is made from the changelog.
 
 To use your own domain, set it in the repository's Pages settings. The site picks up the new address by itself.
 

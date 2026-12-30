@@ -118,8 +118,8 @@ npm run proof               # 打印全部文字，通读校对用；后面可�
 1. 构建后运行 `node tools/links.mjs`，看站外的视频和资料还打不打得开。
 2. 把 [CHANGELOG.md](CHANGELOG.md) 里“未发布”的内容移到新版本下面。
 3. `npm version minor`（或 `patch`、`major`），它会改版本号、提交、打标签。
-4. `git push --follow-tags`，GitHub Release 会按更新记录自动生成。
-5. 发布完成后运行 `node tools/live.mjs`，在正式地址上检查页面、3D 和离线。
+4. `git push`，等流水线全部通过、网站更新，再运行 `node tools/live.mjs`，在正式地址上检查页面、3D 和离线。
+5. 都没问题，再 `git push --follow-tags` 推标签，GitHub Release 会按更新记录自动生成。
 
 想用自己的域名，在仓库的 Pages 设置里填好就行，站点地址会自动跟着变。
 
