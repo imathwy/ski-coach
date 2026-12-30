@@ -133,7 +133,7 @@ export const MORE_DYNAMIC: Drill[] = [
     ],
     pass: ['连续 8 个弯，内侧手每次都举过头顶', '拿回雪杖以后，外侧腰还折得出来'],
     trace: '两条细线，弯中最清楚，换弯处没有甩开的痕迹。',
-    caution: '不拿杖，坡要缓，人要少。肩膀抬不高的，举到自己舒服的高度就行。',
+    caution: '不拿杖，坡要缓，人要少。第 2 步要横穿雪道，出发前先看山上。肩膀抬不高的，举到自己舒服的高度就行。',
     sources: ['usst'],
   },
   {
@@ -160,7 +160,7 @@ export const MORE_DYNAMIC: Drill[] = [
     beats: [[0, '站上新的内脚'], [0.07, '抬起外脚'], [0.15, '往小脚趾侧倾，等它转'], [0.41, '放下，换脚']],
     cues: [
       { say: '小脚趾侧咬住雪', feel: '内脚靴子的外侧最重，像沿着一条线在走。', view: 'front', part: 'inside', overlays: ['edge'] },
-      { say: '人在内脚上方', feel: '低头看，鼻子正对着内脚的脚尖。', view: 'front', part: 'hips', overlays: ['com'] },
+      { say: '人在内脚上方', feel: '鼻子正对着内脚的脚尖。', view: 'front', part: 'hips', overlays: ['com'] },
     ],
     mistakes: [
       {
@@ -270,7 +270,7 @@ export const MORE_DYNAMIC: Drill[] = [
     ],
     pass: ['连续 6 个弯，外腿都伸得开，膝盖没有锁死', '外侧板从头到尾没有离开雪面'],
     trace: '内侧一条深线，外侧一条很浅的线，弯中离得很远。',
-    caution: '膝盖有伤的别做。屁股别低过膝盖，手一直在身前。伸出去的板子很占地方，左右多留一点。',
+    caution: '膝盖有伤的别做。第 1 步要横穿雪道，出发前先看山上。屁股别低过膝盖，手一直在身前。伸出去的板子很占地方，左右多留一点。',
     sources: ['psianw'],
   },
   {

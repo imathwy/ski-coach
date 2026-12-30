@@ -157,7 +157,7 @@ export const MORE_PARALLEL: Drill[] = [
     view: 'back',
     steps: [
       '停下来，手先退出腕带。两根杖并着，横放到身后，贴着腰。',
-      '两手握住杖的两头，胸口自然打开。',
+      '两手在胯的两侧握住杖，胸口自然打开。',
       '慢慢滑中弯，胸口一直朝山下。',
       '换弯时杖不歪，也不跟着板头转。',
     ],
@@ -186,7 +186,7 @@ export const MORE_PARALLEL: Drill[] = [
     ],
     runs: [
       {
-        focus: '先斜着滑', how: '手退出腕带，身后端着杖，横穿两趟，习惯一下。',
+        focus: '先斜着滑', how: '看清山上没人。手退出腕带，杖横在身后，斜着滑过去，习惯一下。',
         dose: '左右各 2 次', check: '斜着滑的时候，胸口斜对着山下？',
         stuck: { why: '肩膀跟着板头转过去了。', fix: '胸口往山下转一点，背后的杖也跟着转过去。' },
         demo: { clip: { ...TRAVERSE, arms: 'behind' }, view: 'front', beats: [[0, '杖贴着腰'], [0.4, '胸口斜对着山下']] },
@@ -326,7 +326,7 @@ export const MORE_PARALLEL: Drill[] = [
       {
         focus: '换到另一边', how: '同样的弯，滑另一边。',
         dose: '4 次', check: '两边停得一样干脆？',
-        stuck: { why: '不顺手的那只脚踩不实，人就往山上躲。', fix: '进弯前先抬一下内脚，确认站到了外脚上。', see: 1 },
+        stuck: { why: '不顺手的那只脚踩不实，人就往山上躲。', fix: '进弯前先抬一下新的内脚，确认站到了外脚上。', see: 1 },
         demo: { clip: mirror(REST_TURN_STOP) },
       },
       {
@@ -361,7 +361,7 @@ export const MORE_PARALLEL: Drill[] = [
     ],
     beats: [[0, '站得很宽'], [0.333, '并着腿'], [0.667, '跟胯一样宽']],
     cues: [
-      { say: '靴子跟胯一样宽', feel: '两条腿直直地在胯下面，不往里夹，也不往外撇。', view: 'front', part: 'shins' },
+      { say: '靴子跟胯一样宽', feel: '两条腿在胯的正下面，不往里夹，也不往外撇。', view: 'front', part: 'shins' },
       { say: '弯的样子不变', feel: '快慢和大小都没变，只有两脚的距离变了。', view: 'back', part: 'feet' },
     ],
     mistakes: [
@@ -456,7 +456,7 @@ export const MORE_PARALLEL: Drill[] = [
         demo: { turn: { A: 82, T: 7.4, v: 3 }, beats: [[0, '站高，放平'], [0.1, '踩住外脚'], [0.3, '一直转到横过来'], [0.44, '再等一拍']] },
       },
       {
-        focus: '两个快，两个慢', how: '两个弯放开，再用两三个弯收回来，轮着来。',
+        focus: '两个快，两个慢', how: '两个弯放开，再用两个弯收回来，轮着来。',
         dose: '4 趟', check: '慢下来的时候，没有刹车？',
         stuck: { why: '快弯放得太直，一下子收不住。', fix: '快弯只比平时直一点点，收得住了再加。', see: 1 },
       },

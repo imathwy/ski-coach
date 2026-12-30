@@ -10,6 +10,9 @@
   margin-top: 0.375rem;
   color: var(--pine-soft);
 }
+.hero-ask .slogan {
+  font: 400 1.5rem/1.2 var(--display);
+}
 .hero-view {
   position: relative;
   height: clamp(15rem, 38 * var(--vh), 26rem);
@@ -30,6 +33,10 @@
   height: 3rem;
   border-radius: 50%;
   background: var(--shade);
+}
+/* 画面里的提示，别压在停住按钮下面 */
+.hero-view .viewer-note {
+  right: calc(var(--gutter) + 4.25rem);
 }
 
 /* 级别滑杆：每一级连成一条雪痕。--n 是级数 */
@@ -116,6 +123,22 @@
   color: var(--pine);
   font-weight: 600;
 }
+/* 英文的名字长。窄的地方，滑杆下面只写第几级，再往下的标题写名字，后面只留雪道 */
+.brief {
+  display: none;
+}
+@media (max-width: 39.99rem), (max-width: 59.99rem) and (max-height: 32rem) {
+  .brief {
+    display: inline;
+  }
+  .whole,
+  .hero-meta .tier {
+    display: none;
+  }
+  html[lang='en'] .levels-names button {
+    font: 400 1.25rem/1 var(--display);
+  }
+}
 
 .hero-info {
   padding: 1.25rem var(--gutter) 0;
@@ -141,9 +164,23 @@
 }
 /* 手机：第一屏就要看到该练什么、按哪里。介绍往后放，“练成”在下面的路线里有 */
 @media (max-width: 59.99rem) {
-  .hero-ask p,
+  .hero-ask p:not(.slogan),
   .hero-info .goal {
     display: none;
+  }
+  /* 口号排在问题右边，叠成两行，不多占高度 */
+  .hero-ask {
+    display: flex;
+    align-items: center;
+    gap: 3vw;
+  }
+  .hero-ask .slogan {
+    margin: 0;
+    font-size: clamp(0.9375rem, 4.7vw, 1.375rem);
+    white-space: nowrap;
+  }
+  .slogan span {
+    display: block;
   }
   /* 除了小人，别的加起来不到 29rem：屏幕矮，就让小人矮一点 */
   .hero-view {
@@ -215,6 +252,11 @@
 .next-act > * {
   flex: 1 1 8rem;
   min-width: fit-content;
+}
+@media (max-width: 23rem) {
+  html[lang='en'] .next-act .btn-line {
+    padding-inline: 0.75rem;
+  }
 }
 
 .tip {
@@ -321,6 +363,42 @@
 .row-text span {
   color: var(--pine-soft);
 }
+/* 英文名字长，“主线”换到下一行时，和名字左边对齐 */
+html[lang='en'] .row-text strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.625rem;
+}
+html[lang='en'] .row-text small {
+  margin-left: 0;
+}
+/* 英文的“在练”“过关”也长，手机上放到字的下面，别把字挤成窄窄一条。练习页、查毛病里的也一样 */
+@media (max-width: 39.99rem) {
+  html[lang='en'] .row:not(.is-new) a {
+    grid-template-columns: 5rem 1fr auto;
+    align-content: center;
+  }
+  html[lang='en'] .row:not(.is-new) .trace,
+  html[lang='en'] .row:not(.is-new) .row-go {
+    grid-row: 1 / span 2;
+  }
+  html[lang='en'] .row .row-go {
+    grid-column: -2;
+  }
+  html[lang='en'] .row .tag,
+  html[lang='en'] .extra-name .tag,
+  html[lang='en'] .fault-drills .tag {
+    grid-area: 2 / 2;
+    justify-self: start;
+  }
+  html[lang='en'] .row .tag {
+    margin-bottom: 0.5rem;
+  }
+  html[lang='en'] .extra-name .tag {
+    margin-top: 0.25rem;
+  }
+}
 .row a:hover strong {
   text-decoration: underline;
   text-decoration-thickness: 2px;
@@ -381,6 +459,13 @@
   padding: 0.75rem 0;
 }
 
+/* 很矮的手机：练习的介绍要写两行时，按钮也得留在第一屏 */
+@media (max-width: 39.99rem) and (max-height: 36rem) {
+  .hero-info .next {
+    margin-top: 0.25rem;
+    padding-top: 0.375rem;
+  }
+}
 /* 又矮又宽的画面：3D 还没好时的静态图按高度放，人才和 3D 里一样大，头也不会被切掉。图有 1.6 倍宽，两边淡出去 */
 @media (max-width: 59.99rem) and (max-height: 40rem) {
   .hero-view .viewer > img {
@@ -418,6 +503,12 @@
   .hero-info {
     grid-area: 1 / 2 / -1;
     padding-left: 0;
+  }
+}
+/* 最窄的手机：英文的级别名字和雪道牌子也排在一行 */
+@media (max-width: 22rem) {
+  html[lang='en'] .hero-info h2 {
+    font-size: 1.75rem;
   }
 }
 /* 窄的地方，两个按钮也要并排 */
@@ -464,6 +555,12 @@
   .hero-play {
     right: calc(var(--gutter) + 1rem);
     bottom: 3rem;
+  }
+  /* 左边是字，提示放到按钮旁边 */
+  .hero-view .viewer-note {
+    right: calc(var(--gutter) + 5rem);
+    bottom: 3.125rem;
+    left: auto;
   }
   .hero-info {
     grid-area: info;
@@ -528,6 +625,36 @@
   .symptoms .more {
     grid-column: 2;
     justify-self: start;
+  }
+}
+
+/* 屏幕矮，先让出怎么用那一句，按钮才留在第一屏 */
+@media (min-width: 60rem) and (max-height: 42rem) {
+  .hero-ask p:not(.slogan) {
+    display: none;
+  }
+}
+/* 英文长，字收小一点；屏幕矮，“练成”也不写，下面的路线里有 */
+@media (min-width: 60rem) {
+  html[lang='en'] .hero-info h2 {
+    text-wrap: nowrap;
+  }
+  html[lang='en'] .hero-meta {
+    font-size: var(--small);
+  }
+  html[lang='en'] .hero-info dl {
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+}
+@media (min-width: 60rem) and (max-height: 46rem) {
+  html[lang='en'] .hero-info .goal {
+    display: none;
+  }
+}
+@media (min-width: 60rem) and (max-height: 38rem) {
+  .hero-info .goal {
+    display: none;
   }
 }
 

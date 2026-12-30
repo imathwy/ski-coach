@@ -9,12 +9,14 @@ const ok = (name, pass, more = '') => out.push([pass, name, more]);
 
 /* 地址、状态码、分享信息 */
 const get = (path) => fetch(url + path, { redirect: 'follow' });
-for (const [path, want] of [['', 200], ['s/stork/', 200], ['d/cradle/', 200], ['d/cradle', 200], ['moves/', 200], ['d/hop-turn/', 200], ['posters/hop-turn.webp', 200], ['voice/f/stork.mp3', 200], ['voice/m/stork.mp3', 200], ['go/cradle/', 200], ['fix/tails-wash/', 200], ['about/', 200], ['sw.js', 200], ['manifest.webmanifest', 200], ['share.jpg', 200], ['sitemap.xml', 200], ['没有这一页/', 404]]) {
+for (const [path, want] of [['', 200], ['s/stork/', 200], ['d/cradle/', 200], ['d/cradle', 200], ['moves/', 200], ['d/hop-turn/', 200], ['posters/hop-turn.webp', 200], ['voice/f/stork.mp3', 200], ['voice/m/stork.mp3', 200], ['go/cradle/', 200], ['fix/tails-wash/', 200], ['about/', 200], ['sw.js', 200], ['manifest.webmanifest', 200], ['share.jpg', 200], ['share-en.jpg', 200], ['sitemap.xml', 200], ['没有这一页/', 404], ['en/', 200], ['en/d/cradle/', 200], ['en/go/stork/', 200], ['en/voice/f/stork.mp3', 200], ['en/voice/m/stork.mp3', 200], ['en/sw.js', 200], ['en/manifest.webmanifest', 200], ['en/nowhere/', 404]]) {
   const r = await get(path);
   ok(`/${path}`, r.status === want, `${r.status} ${r.headers.get('content-type')}`);
 }
 const html = await (await get('d/cradle/')).text();
 ok('分享信息指向正式地址', html.includes(`<meta property="og:url" content="${url}d/cradle/"`) && html.includes(`${url}share.jpg`));
+const english = await (await get('en/d/cradle/')).text();
+ok('英文版的分享信息', english.includes(`<meta property="og:url" content="${url}en/d/cradle/"`) && english.includes(`${url}share-en.jpg`) && english.includes('<html lang="en">'));
 
 /* 手机和桌面：3D 能出来，没有报错；断网以后还能打开没看过的页 */
 for (const [name, viewport, mobile] of [['手机', { width: 390, height: 844 }, true], ['桌面', { width: 1440, height: 900 }, false]]) {
@@ -68,6 +70,15 @@ for (const [name, viewport, mobile] of [['手机', { width: 390, height: 844 }, 
   await offline(false);
   await p.goto(`${url}about/`);
   const version = await p.locator('.foot span').innerText();
+  // 换成英文版，再断网打开一页没看过的
+  await p.click('.top .lang');
+  await p.waitForFunction(() => document.documentElement.lang === 'en' && location.pathname.endsWith('/en/about/'));
+  for (let i = 0; i < 300 && !(await p.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).some((r) => r.scope.endsWith('/en/') && r.active?.state === 'activated'))); i++) await p.waitForTimeout(200);
+  await offline(true);
+  await p.goto(`${url}en/d/gs-carve/`);
+  await p.waitForSelector('.viewer.is-ready', { timeout: 30_000 });
+  ok(`${name}：换成英文版，断网也能开`, (await p.locator('h1').innerText()) === 'Long carved turns');
+  await offline(false);
   ok(`${name}：没有报错`, errors.length === 0, `${version}${errors.length ? ` ${errors.join(' | ').slice(0, 300)}` : ''}`);
   await ctx.close();
 }

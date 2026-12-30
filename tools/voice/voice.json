@@ -1,13 +1,28 @@
 {
   "model": "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
   "revision": "0c0e3051f131929182e2c023b9537f8b1c68adfe",
-  "voices": {
-    "f": { "speaker": "serena", "pace": [0.2, 0.41, 0.46, 0.05] },
-    "m": { "speaker": "uncle_fu", "pace": [0.22, 0.46, 0.73, 0.42] }
+  "zh": {
+    "language": "Chinese",
+    "voices": {
+      "f": { "speaker": "serena", "pace": [0.2, 0.41, 0.46, 0.05] },
+      "m": { "speaker": "uncle_fu", "pace": [0.22, 0.46, 0.73, 0.42] }
+    },
+    "tones": {
+      "ask": "滑雪教练站在旁边，当面跟熟悉的学员交代这一趟做什么。精神、干脆、亲切，就像平时说话那样自然，有轻重、有停顿。不要播音腔，也不要朗读腔。",
+      "nudge": "滑雪教练滑在旁边，随口提醒学员一句。轻快、亲切，就像平时说话那样自然。不要播音腔，也不要朗读腔。",
+      "help": "滑雪教练耐心地给学员出主意，语气温和、肯定、不着急，就像平时聊天那样自然，有轻重、有停顿。不要播音腔，也不要朗读腔。"
+    }
   },
-  "tones": {
-    "ask": "滑雪教练站在旁边，当面跟熟悉的学员交代这一趟做什么。精神、干脆、亲切，就像平时说话那样自然，有轻重、有停顿。不要播音腔，也不要朗读腔。",
-    "nudge": "滑雪教练滑在旁边，随口提醒学员一句。轻快、亲切，就像平时说话那样自然。不要播音腔，也不要朗读腔。",
-    "help": "滑雪教练耐心地给学员出主意，语气温和、肯定、不着急，就像平时聊天那样自然，有轻重、有停顿。不要播音腔，也不要朗读腔。"
+  "en": {
+    "language": "English",
+    "voices": {
+      "f": { "speaker": "serena", "pace": [0.065, 0.6, 0.78, 0.17] },
+      "m": { "speaker": "aiden", "pace": [0.062, 0.45, 0.58, 0.03] }
+    },
+    "tones": {
+      "ask": "A ski coach standing next to a student they know well, telling them face to face what to do on this run. Friendly, upbeat and clear, at an easy pace, just like everyday talk, with natural stress and pauses. Not an announcer voice, not reading aloud.",
+      "nudge": "A ski coach skiing right beside the student, tossing over a casual reminder. Light, friendly and clear, not rushed, just like everyday talk. Not an announcer voice, not reading aloud.",
+      "help": "A patient ski coach giving the student a tip. Warm, sure and unhurried, like a relaxed chat, with natural stress and pauses. Not an announcer voice, not reading aloud."
+    }
   }
 }

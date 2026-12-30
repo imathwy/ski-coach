@@ -23,13 +23,20 @@ export function icon(size: number, inset: number, radius: number): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><rect width="${size}" height="${size}" rx="${radius * size}" fill="${YELLOW}"/><g transform="${at}" fill="${PINE}">${paths.map((d) => `<path d="${d}"/>`).join('')}</g></svg>`;
 }
 
-async function og() {
-  await document.fonts.load("80px 'Yitang Display'", '一趟只练一件事');
+/** 分享图上的字：[名字, 多大, 下面两行, 多大, 从哪开始] */
+const WORDS = {
+  zh: ['逐弯', 150, '往下滑，往上练。<br>双板滑雪分级练习', 58, 228],
+  en: ['Turn by<br>Turn', 132, 'Drill down. Level up.<br>Ski drills, level by level', 46, 340],
+} as const;
+
+async function og(lang: keyof typeof WORDS) {
+  const [name, size, under, small, top] = WORDS[lang];
+  await document.fonts.load("80px 'Yitang Display'", name + under);
   document.body.innerHTML = `
     <div style="position:relative;width:1200px;height:630px;overflow:hidden;background:#F4F8FB;color:${PINE};font-family:'Yitang Display'">
       <canvas style="position:absolute;left:0;top:0;width:1200px;height:520px;-webkit-mask-image:linear-gradient(90deg,transparent 32%,#000 60%)"></canvas>
-      <div style="position:absolute;left:64px;top:56px;font-size:150px;line-height:1">一趟</div>
-      <div style="position:absolute;left:68px;top:228px;font-size:58px;line-height:1.25">双板滑雪分级练习<br>一趟只练一件事</div>
+      <div style="position:absolute;left:64px;top:56px;font-size:${size}px;line-height:1">${name}</div>
+      <div style="position:absolute;left:68px;top:${top}px;font-size:${small}px;line-height:1.25">${under}</div>
       <svg style="position:absolute;left:40px;top:478px;overflow:visible" width="1120" height="124" viewBox="0 0 1200 132">${STAGES.map(
         (s, i) =>
           `<g transform="translate(${i * W} 0)" fill="${PINE}">${traceGlyph(turns(s.demo), { w: W, h: 132, dir: 'right', detail: 18, hair: 1.8 })
@@ -41,6 +48,6 @@ async function og() {
   s.setShift(0.2, 0.02);
   s.setLive({ ...TURN, ...CARVE.demo }, { run: CARVE.run, slope: CARVE.demo.slope ?? 12 });
   // 停在左弯的弯中：外侧板朝着镜头，看得见板面
-  while (s.phase < 0.24 || s.phase > 0.3) s.advance(1 / 60);
+  while (s.phase < 0.24 || s.phase > 0.3) s.advance(1 / 30);
 }
 Object.assign(window, { icon, og });

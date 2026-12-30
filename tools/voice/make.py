@@ -1,6 +1,6 @@
 """把教练的话合成声音。用法见同目录的 README.md。
 
-可以同时开几份，各做各的：python make.py --who f --part 0/4
+可以同时开几份，各做各的：python make.py --lang zh --who f --part 0/4
 每句存成 .work/voice/wav/<这句话的指纹>.wav，已经有的跳过，所以断了能接着来。
 同一句话每次念出来快慢都不一样，拖沓的、赶的听着就僵：不匀就再念一遍，最多五遍，留最匀的。
 """
@@ -9,7 +9,7 @@ import argparse, os, time
 import soundfile as sf
 import torch
 
-from lines import VOICE, jobs, off
+from lines import LANGS, VOICE, jobs, off
 
 # 比平时快两成、慢两成半以内，就算匀
 EVEN = 0.22
@@ -48,7 +48,8 @@ def few(codec, n=3):
 def main():
     a = argparse.ArgumentParser()
     a.add_argument('--model', required=True, help='模型所在的目录')
-    a.add_argument('--who', choices=VOICE['voices'], required=True)
+    a.add_argument('--lang', choices=LANGS, required=True)
+    a.add_argument('--who', choices=['f', 'm'], required=True)
     a.add_argument('--part', default='0/1')
     a.add_argument('--threads', type=int, default=len(os.sched_getaffinity(0)))
     a.add_argument('--batch', type=int, default=12)
@@ -59,7 +60,8 @@ def main():
     out = '.work/voice/wav'
     os.makedirs(out, exist_ok=True)
     no, of = map(int, a.part.split('/'))
-    todo = [j for j in jobs(a.who) if not os.path.exists(f'{out}/{j[0]}.wav')]
+    v = VOICE[a.lang]
+    todo = [j for j in jobs(a.lang, a.who) if not os.path.exists(f'{out}/{j[0]}.wav')]
     groups = [todo[i : i + a.batch] for i in range(0, len(todo), a.batch)][no::of]
     print(f'第 {no + 1} 份：{sum(map(len, groups))} 句，{len(groups)} 批', flush=True)
     if not groups:
@@ -77,10 +79,10 @@ def main():
         for turn in range(5):
             torch.manual_seed(1000 * turn + 7)
             wavs, sr = model.generate_custom_voice(
-                text=[t for _, t, _ in left], speaker=[VOICE['voices'][a.who]['speaker']] * len(left), language=['Chinese'] * len(left),
-                instruct=[VOICE['tones'][k] for _, _, k in left], max_new_tokens=12 * max(4, max(len(t) for _, t, _ in left)))
+                text=[t for _, t, _ in left], speaker=[v['voices'][a.who]['speaker']] * len(left), language=[v['language']] * len(left),
+                instruct=[v['tones'][k] for _, _, k in left], max_new_tokens=(12 if a.lang == 'zh' else 3) * max(4, max(len(t) for _, t, _ in left)))
             for (k, text, _), w in zip(left, wavs):
-                far = off(a.who, text, len(w) / sr)
+                far = off(a.lang, a.who, text, len(w) / sr)
                 if k not in best or far < best[k][0]:
                     best[k] = far, w
             left = [j for j in left if best[j[0]][0] > EVEN]
@@ -90,7 +92,9 @@ def main():
             far, w = best[k]
             sf.write(f'{out}/{k}.tmp.wav', w, sr)
             os.replace(f'{out}/{k}.tmp.wav', f'{out}/{k}.wav')
-            if far > EVEN:
+            if not v['voices'][a.who]['pace']:  # 还没量过这个声音的语速：记下来，好算出 pace
+                print(f'{len(w) / sr:.2f}　{text}', flush=True)
+            elif far > EVEN:
                 print(f'念了五遍还是不匀：{len(w) / sr:.1f} 秒　{text}', flush=True)
         print(f'{n + 1}/{len(groups)} 批，{turn + 1} 遍，{time.time() - start:.0f} 秒合成 {sum(len(w) for _, w in best.values()) / sr:.0f} 秒声音', flush=True)
 

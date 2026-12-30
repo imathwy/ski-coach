@@ -48,7 +48,7 @@ export const PARALLEL: Drill[] = [
     ],
     mistakes: [
       {
-        name: '入弯先推一只板',
+        name: '入弯先推一块板',
         looks: '一紧张，又推回了八字。',
         why: '心里怕，身体就用回了老办法：先撑出去一只脚。',
         fix: '换弯前先站高，等两块板都放平了，再滚脚踝。',
@@ -67,7 +67,7 @@ export const PARALLEL: Drill[] = [
         name: '后坐',
         looks: '弯尾越滑越快，收不住。',
         why: '弯尾没有跟上板子，人被留在后面。',
-        fix: '弯尾把手往前伸，压住鞋舌，再换弯。',
+        fix: '弯尾把手往前伸，小腿压住鞋舌，再换弯。',
         view: 'side', part: 'hips',
         turn: BACKSEAT,
       },
@@ -83,7 +83,7 @@ export const PARALLEL: Drill[] = [
     runs: [
       {
         focus: '站高，放平，再滚', how: '换弯时特意站高，感到板子平了再进弯。',
-        dose: '4 趟', check: '每次都是两只板一起转？',
+        dose: '4 趟', check: '每次都是两块板一起转？',
         stuck: { why: '还没放平就急着转，只好先推出去一只脚。', fix: '换弯时先站高，说一声“平”，再滚脚踝。', see: 0 },
       },
       {
@@ -143,7 +143,7 @@ export const PARALLEL: Drill[] = [
         name: '杖跟着板头转',
         looks: '弯滑到一半，杖不再正对山下，跟着板头转过去了。',
         why: '上身和腿锁在一起转，腰没有拧开。',
-        fix: '放慢，弯变小。眼睛盯住山下的目标，别看板头。',
+        fix: '放慢。眼睛盯住山下的目标，别看板头。',
         view: 'top', part: 'chest',
         turn: { sep: 0, twist: 12, tilt: 0 },
       },

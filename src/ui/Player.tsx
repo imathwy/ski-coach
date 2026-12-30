@@ -10,7 +10,8 @@ import type { Overlay } from '../engine/scene';
 import type { Part } from '../engine/skier';
 import type { Stage, Tick, ViewName } from '../engine/stage';
 import { NO_TUNING, Tuning } from '../engine/tuning';
-import { BASE } from '../router';
+import { t } from '../lang';
+import { ROOT } from '../router';
 import { Pause, Play } from './icons';
 import { Slider } from './Slider';
 import { traceTimeline } from './trace';
@@ -44,17 +45,17 @@ export function runLook(d: Drill, i: number, wrong = false): Look {
 }
 
 const VIEWS: [ViewName, string][] = [
-  ['front', '正面'],
-  ['quarter', '斜侧'],
-  ['side', '侧面'],
-  ['back', '背后'],
-  ['top', '俯视'],
+  ['front', t('正面', 'Front')],
+  ['quarter', t('斜侧', 'Angle')],
+  ['side', t('侧面', 'Side')],
+  ['back', t('背后', 'Back')],
+  ['top', t('俯视', 'Top')],
 ];
 const LEGEND: Record<Exclude<Overlay, 'load'>, string> = {
-  facing: '深色箭头：胸口\n橙色箭头：板头',
-  com: '橙线：重心落点',
-  edge: '扇形：立刃角度',
-  fall: '虚线：滚落线',
+  facing: t('深色箭头：胸口\n橙色箭头：板头', 'Dark arrow: chest\nOrange arrow: ski tips'),
+  com: t('橙线：重心落点', 'Orange line: balance'),
+  edge: t('扇形：立刃角度', 'Fan: edge angle'),
+  fall: t('虚线：滚落线', 'Dashed line: fall line'),
 };
 const SPEEDS = [1, 0.5, 0.25];
 const W = 320;
@@ -67,16 +68,17 @@ export const startPhase = (d: Drill, run?: number | null) => (run == null ? d.st
 function partOfTurn(m: Motion, p: number): string {
   if (!m.bend) return `${Math.round(p * 100)}%`;
   const { i, q } = m.bend(p);
-  const seg = q < 0.09 || q > 0.92 ? '换弯' : q < 0.38 ? '入弯' : q < 0.62 ? '弯中' : '出弯';
-  return `${m.bends! > 2 ? `第 ${i + 1} 个弯，` : ''}${i % 2 ? '右弯' : '左弯'}，${seg}`;
+  const seg = q < 0.09 || q > 0.92 ? t('换弯', 'transition') : q < 0.38 ? t('入弯', 'start') : q < 0.62 ? t('弯中', 'middle') : t('出弯', 'finish');
+  return `${m.bends! > 2 ? t(`第 ${i + 1} 个弯，`, `Turn ${i + 1}, `) : ''}${i % 2 ? t('右弯，', 'right turn, ') : t('左弯，', 'left turn, ')}${seg}`;
 }
 
 /** 力在哪只脚：[第一行叫什么, 第二行叫什么, 第一行是哪只脚] */
 function feet(m: Motion, p: Pose, phase: number, byHill?: boolean): [string, string, Side] {
-  if (m.bend && !byHill) return ['外脚', '内脚', m.bend(phase).i % 2 ? 'L' : 'R'];
+  if (m.bend && !byHill) return [t('外脚', 'Outside'), t('内脚', 'Inside'), m.bend(phase).i % 2 ? 'L' : 'R'];
   // 板子横过来时分山上、山下，顺着坡时分左右。只换名字，每只脚一直占着自己那一行，换脚时才看得出力过去了
   const across = Math.sin(p.yaw);
-  return Math.abs(across) < Math.SQRT1_2 ? ['左脚', '右脚', 'L'] : across > 0 ? ['山上脚', '山下脚', 'L'] : ['山下脚', '山上脚', 'L'];
+  const [up, down] = [t('山上脚', 'Uphill'), t('山下脚', 'Downhill')];
+  return Math.abs(across) < Math.SQRT1_2 ? [t('左脚', 'Left'), t('右脚', 'Right'), 'L'] : across > 0 ? [up, down, 'L'] : [down, up, 'L'];
 }
 
 interface Props {
@@ -191,15 +193,15 @@ export function Player({ drill, look, playing, freeze = null, slim = false, onWr
   };
 
   const caption = look.caption ?? (look.pin ? '' : beat.value);
-  const pace = speed.value === 0 ? '慢放' : `${SPEEDS[speed.value]}×`;
+  const pace = speed.value === 0 ? t('慢放', 'Slow-mo') : `${SPEEDS[speed.value]}×`;
   const legend = marks.flatMap((o) => (o === 'load' ? [] : [LEGEND[o]])).join('\n');
-  const what = look.wrong != null ? `，常见错误“${drill.mistakes[look.wrong].name}”` : look.run != null ? `，${drill.runs[look.run].focus}` : '';
+  const what = look.wrong != null ? t(`，常见错误“${drill.mistakes[look.wrong].name}”`, `, common mistake “${drill.mistakes[look.wrong].name}”`) : look.run != null ? t(`，${drill.runs[look.run].focus}`, `, ${drill.runs[look.run].focus}`) : '';
 
   return (
     <div class={`player ${slim ? 'is-slim' : ''}`}>
       <Viewer
-        label={`3D 小人演示：${drill.title}${what}`}
-        poster={`${BASE}posters/${drill.id}.webp`}
+        label={t(`3D 小人演示：${drill.title}${what}`, `3D skier demo: ${drill.title}${what}`)}
+        poster={`${ROOT}posters/${drill.id}.webp`}
         playing={playing.value}
         onStage={(s) => {
           stage.current = s;
@@ -221,12 +223,12 @@ export function Player({ drill, look, playing, freeze = null, slim = false, onWr
         {look.pin && (
           <div class={`signs ${onWrong ? 'signs-both' : ''}`}>
             {onWrong && (
-              <div class="compare" role="group" aria-label="对比">
+              <div class="compare" role="group" aria-label={t('对比', 'Compare')}>
                 <button type="button" aria-pressed={look.tone === 'wrong'} onClick={() => onWrong(true)}>
-                  错的
+                  {t('错的', 'Wrong')}
                 </button>
                 <button type="button" aria-pressed={look.tone !== 'wrong'} onClick={() => onWrong(false)}>
-                  对的
+                  {t('对的', 'Right')}
                 </button>
               </div>
             )}
@@ -239,15 +241,15 @@ export function Player({ drill, look, playing, freeze = null, slim = false, onWr
         {(legend || marks.includes('load')) && (
           <div class={`legend ${look.pin && marks.includes('load') ? 'low' : ''}`}>
             {marks.includes('load') && (
-              <div class="gauge" aria-hidden="true">
-                <span class="gauge-name">力踩在哪</span>
+              <div class="gauge" aria-hidden="true" style={{ '--up': t("'离地'", "'Lifted'") }}>
+                <span class="gauge-name">{t('力踩在哪', 'Force on each foot')}</span>
                 <div ref={gauge}>
                   <p>
-                    <span>外脚</span>
+                    <span>{t('外脚', 'Outside')}</span>
                     <i />
                   </p>
                   <p>
-                    <span>内脚</span>
+                    <span>{t('内脚', 'Inside')}</span>
                     <i />
                   </p>
                 </div>
@@ -259,7 +261,7 @@ export function Player({ drill, look, playing, freeze = null, slim = false, onWr
       </Viewer>
 
       <div class="controls">
-        <button type="button" class="play" onClick={() => (playing.value = !playing.value)} aria-label={playing.value ? '停住' : '播放'}>
+        <button type="button" class="play" onClick={() => (playing.value = !playing.value)} aria-label={playing.value ? t('停住', 'Pause') : t('播放', 'Play')}>
           {playing.value ? <Pause /> : <Play />}
         </button>
         <div class="rail" ref={rail}>
@@ -274,8 +276,8 @@ export function Player({ drill, look, playing, freeze = null, slim = false, onWr
             max={1000}
             step={5}
             defaultValue={start * 1000}
-            aria-label="动作进度"
-            aria-valuetext={`${partOfTurn(motion, Number(range()?.value ?? start * 1000) / 1000)}：${beat.value}`}
+            aria-label={t('动作进度', 'Timeline')}
+            aria-valuetext={`${partOfTurn(motion, Number(range()?.value ?? start * 1000) / 1000)}${t('：', ': ')}${beat.value}`}
             onTo={(to) => {
               playing.value = false;
               stage.current?.pause(); // 立刻停，不等下一次渲染
@@ -283,7 +285,7 @@ export function Player({ drill, look, playing, freeze = null, slim = false, onWr
             }}
           />
         </div>
-        <div class="views" role="group" aria-label="视角">
+        <div class="views" role="group" aria-label={t('视角', 'View')}>
           {VIEWS.map(([id, name]) => (
             <button
               type="button"
@@ -301,7 +303,7 @@ export function Player({ drill, look, playing, freeze = null, slim = false, onWr
         <button
           type="button"
           class="speed"
-          aria-label={`${pace}，点一下换播放速度`}
+          aria-label={t(`${pace}，点一下换播放速度`, `${pace}, tap to change the speed`)}
           onClick={() => {
             speed.value = (speed.value + 1) % SPEEDS.length;
             stage.current?.setSpeed(SPEEDS[speed.value]);

@@ -15,7 +15,7 @@ function play(s: Session, warm: typeof cradle | null, ...as: Action[]) {
 }
 
 describe('上雪流程', () => {
-  it('每一步都做到：热身、四步、正常滑一趟，然后看过关标准', () => {
+  it('每一步都做到：热身、四步、整个动作连起来滑一趟，然后看过关标准', () => {
     let s = startSession(cradle, parallel, DAY);
     s = play(s, parallel, { t: 'begin' }, { t: 'ride' }, { t: 'stop' });
     expect(s).toMatchObject({ step: 1, screen: 'ready' });

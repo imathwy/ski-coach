@@ -1,4 +1,5 @@
 import { Motion, TurnSpec, clip, line, turns } from '../engine/motion';
+import { t } from '../lang';
 import { CARVE } from './drills/carve';
 import { DYNAMIC } from './drills/dynamic';
 import { PARALLEL } from './drills/parallel';
@@ -52,13 +53,14 @@ export const videosOf = (d: Drill) => VIDEOS[d.id] ?? [];
 export interface Easier {
   drill: Drill;
   run?: number;
+  /** 哪个练习、第几步 */
   name: string;
 }
 /** 第 1 步连着做不到时，退到哪里 */
 export function easierThan(d: Drill): Easier | undefined {
   const [id, step] = EASIER[d.id] ?? [d.back];
   const drill = id ? byId.get(id) : undefined;
-  return drill && (step ? { drill, run: step - 1, name: drill.runs[step - 1].focus } : { drill, name: drill.title });
+  return drill && (step ? { drill, run: step - 1, name: t(`“${drill.title}”第 ${step} 步`, `step ${step} of “${drill.title}”`) } : { drill, name: `“${drill.title}”` });
 }
 
 /** 主线一路往下走；更多动作只在这一级里前后翻 */
@@ -120,7 +122,7 @@ export function beatAt(b: Beats, phase: number): string {
 }
 
 /** 自查问题去掉问号，就是“做到的样子” */
-export const doneWhen = (check: string) => check.replace(/？$/, '');
+export const doneWhen = (check: string) => check.replace(t(/？$/, /\?$/), '');
 
 /** 一级里的每一步，按先后排成一条 */
 export interface Rung {

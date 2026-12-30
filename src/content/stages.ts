@@ -156,6 +156,7 @@ export const STAGES: Stage[] = [
     fit: '平行式和小弯都稳，回头看弯里全是刷痕。',
     goal: '板子自己转，雪上只留两条细线。',
     run: 'blue',
+    badge: '绿道、蓝道',
     terrain: '宽、压过雪、坡度均匀的绿道和蓝道',
     demo: {
       T: 7, v: 7, A: 56, slope: 12, skid: 0, knee: 6, sharp: 0.9, ang: 0.72, tilt: 3, sep: 0.42, out: 0.84,
@@ -182,6 +183,7 @@ export const STAGES: Stage[] = [
     fit: '能刻出干净的双轨，想要更快、更大的角度。',
     goal: '换弯时人低、弯中腿长，速度和角度一起上去。',
     run: 'black',
+    badge: '蓝道、黑道',
     terrain: '人少的蓝道、较缓的黑道',
     demo: {
       T: 6.6, v: 8.8, A: 62, slope: 15, skid: 0, knee: 7, sharp: 0.8, ang: 0.72, tilt: 4, sep: 0.45, out: 0.86,

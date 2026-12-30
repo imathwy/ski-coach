@@ -301,6 +301,13 @@ html[data-tone='pocket'] {
 .go-three .go-main {
   grid-column: 1 / -1;
 }
+/* 得再滑一趟：“再滑这一步”在上面，两个答案并排在下面 */
+.go-redo .go-foot {
+  grid-template-columns: 1fr 1fr;
+}
+.go-redo .go-main {
+  grid-column: 1 / -1;
+}
 .go-no {
   background: none;
   color: var(--pine);
@@ -396,7 +403,7 @@ html[data-tone='pocket'] {
     grid-template-columns: 1fr 1fr;
   }
   .go-check .go-side,
-  .go-unsure .go-side {
+  .go-unsure:not(.go-redo) .go-side {
     grid-column: 1 / -1;
   }
   .go-dose {
@@ -456,17 +463,52 @@ html[data-tone='pocket'] {
     height: 5rem;
   }
   .go-foot,
-  .go-three .go-foot {
+  .go-three .go-foot,
+  .go-redo .go-foot {
     grid-template-columns: none;
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
     padding-block: 0.5rem calc(0.75rem + env(safe-area-inset-bottom));
   }
-  .go-three .go-main {
+  .go-three .go-main,
+  .go-redo .go-main {
     grid-column: auto;
   }
   .go-main,
   .go-side {
     min-height: 3.75rem;
+  }
+}
+/* 英文占的地方多：行距和字号收一点，要紧的话在矮屏上还是一眼看全 */
+html[lang='en'] .go {
+  line-height: 1.4;
+}
+/* 带动作名字的按钮要折成两行 */
+html[lang='en'] .go-main {
+  padding: 0.25rem 0.5rem;
+  text-wrap: balance;
+}
+/* 退过来只练一步的，顶上写的是动作名字，也可能折行 */
+html[lang='en'] .go-close + .go-at {
+  line-height: 1.3;
+  text-align: right;
+  text-wrap: balance;
+  white-space: normal;
+}
+@media (orientation: portrait) and (max-height: 42rem) {
+  html[lang='en'] .go {
+    font-size: clamp(1.125rem, 5.1vw, 1.1875rem);
+  }
+  .go h1.long {
+    font-size: clamp(1.75rem, 8.6vw, 2rem);
+  }
+}
+@media (orientation: landscape) and (max-height: 32rem) {
+  /* 一句排得下一行 */
+  html[lang='en'] .go-ready h1.big {
+    font-size: min(13 * var(--vh), 3rem);
+  }
+  html[lang='en'] .go-main {
+    font-size: 1.65rem;
   }
 }

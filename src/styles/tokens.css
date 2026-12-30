@@ -37,6 +37,11 @@
   /* 屏幕高度的百分之一，不算会收起来的地址栏。旧浏览器没有 svh，直接写会让整条高度失效，所以都走这里 */
   --vh: 0.9vh;
 }
+/* 英文版：正文用系统自带的拉丁字体，不用中文字体里附带的那一套 */
+html[lang='en'] {
+  --display: 'Yitang Display', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --text: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
 @supports (height: 1svh) {
   :root {
     --vh: 1svh;

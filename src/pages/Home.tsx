@@ -5,7 +5,9 @@ import type { Drill, Stage as Level, StageId } from '../content';
 import { FAULTS } from '../content/faults';
 import { TURN, turns } from '../engine/motion';
 import type { Stage } from '../engine/stage';
-import { BASE, link } from '../router';
+import { t } from '../lang';
+import { SLOGAN } from '../meta';
+import { ROOT, link } from '../router';
 import { inIosBrowser } from '../session/device';
 import { unfinished } from '../session/session';
 import { countPassed, lastOpen, nextDrill, openRun, passedStage, progress, saveProgress, statusOf, today } from '../store/progress';
@@ -34,8 +36,19 @@ function LevelTrace({ seg, h, detail, hair, now, cls }: { seg: number; h: number
   );
 }
 
+/** 英文的名字长，手机上换成短的写法 */
+const Short = ({ brief, children }: { brief: string | number; children: string }) => (
+  <>
+    <span class="brief">{brief}</span>
+    <span class="whole">{children}</span>
+  </>
+);
+
 /** 停在第几步；-1 是每一步都做到了 */
-const stopped = (d: Drill, run: number) => (run >= 0 ? `停在第 ${run + 1} 步：${d.runs[run].focus}` : '每一步都做到了，只差对一遍过关标准');
+const stopped = (d: Drill, run: number) =>
+  run >= 0
+    ? t(`停在第 ${run + 1} 步：${d.runs[run].focus}`, `Stopped at step ${run + 1}: ${d.runs[run].focus}`)
+    : t('每一步都做到了，只差对一遍过关标准', 'Every step done, only the pass checklist to go');
 
 /** 没练完的那个：今天滑到一半的，不然就是上次最后练、还没过关的 */
 interface Rest {
@@ -50,7 +63,8 @@ function findRest(): Rest | null {
     const drill = drillById(s.drill)!;
     const run = s.step - (s.warm ? 1 : 0);
     // 走到最后，不等于每一步都做到了：也可能是跳过来的
-    return { drill, at: run < drill.runs.length ? stopped(drill, Math.max(0, run)) : s.screen === 'pass' ? '只差对一遍过关标准' : '停在最后一趟：不做练习，正常滑', today: true };
+    const end = () => (s.screen === 'pass' ? t('只差对一遍过关标准', 'Only the pass checklist to go') : t('停在最后一趟：整个动作连起来滑', 'Stopped at the last run: the whole drill, start to finish'));
+    return { drill, at: run < drill.runs.length ? stopped(drill, Math.max(0, run)) : end(), today: true };
   }
   const drill = lastOpen(progress.peek());
   return drill && { drill, at: stopped(drill, openRun(progress.peek(), drill)), today: false };
@@ -101,14 +115,19 @@ function Hero() {
   return (
     <section class="hero" aria-labelledby="ask">
       <div class="hero-ask">
-        <h1 id="ask">你在练哪种弯？</h1>
-        <p>选一级，看小人一步一步演，再上雪照着练。</p>
+        <h1 id="ask">{t('你在练哪种弯？', 'Pick your level')}</h1>
+        <p class="slogan">
+          {SLOGAN.match(t(/.+?[，。]/g, /.+?\./g))!.map((half) => (
+            <span>{half}</span>
+          ))}
+        </p>
+        <p>{t('选一级，看小人一步一步演，再上雪照着练。', 'Choose a level, watch each step, then ski it.')}</p>
       </div>
 
       <div class="hero-view">
         <Viewer
-          label={`3D 小人正在滑${level.name}`}
-          poster={`${BASE}posters/stage-${id}.webp`}
+          label={t(`3D 小人正在滑${level.name}`, `3D skier, level ${level.no}: ${level.name}`)}
+          poster={`${ROOT}posters/stage-${id}.webp`}
           playing={playing.value}
           onStage={(s) => {
             stage.current = s;
@@ -116,7 +135,7 @@ function Hero() {
             show(s, stageById(shown.current)!);
           }}
         />
-        <button type="button" class="hero-play" onClick={() => (playing.value = !playing.value)} aria-label={playing.value ? '停住小人' : '播放小人'}>
+        <button type="button" class="hero-play" onClick={() => (playing.value = !playing.value)} aria-label={playing.value ? t('停住小人', 'Pause the 3D skier') : t('播放小人', 'Play the 3D skier')}>
           {playing.value ? <Pause size={20} /> : <Play size={20} />}
         </button>
       </div>
@@ -124,46 +143,56 @@ function Hero() {
       <div class="levels" style={{ '--n': STAGES.length }}>
         <LevelTrace cls="levels-s" seg={60} h={56} detail={9.5} hair={0.9} now={at} />
         <LevelTrace cls="levels-l" seg={200} h={132} detail={18} hair={1.5} now={at} />
-        <Slider min={1} max={STAGES.length} step={1} value={at + 1} aria-label="选择级别" aria-valuetext={`${level.name}，${level.tier}`} onTo={(v) => pick(v - 1)} />
+        <Slider min={1} max={STAGES.length} step={1} value={at + 1} aria-label={t('选择级别', 'Choose a level')} aria-valuetext={t(`${level.name}，${level.tier}`, `${level.name}, ${level.tier}`)} onTo={(v) => pick(v - 1)} />
         <div class="levels-names" aria-hidden="true">
           {STAGES.map((s, i) => (
             <button type="button" tabIndex={-1} class={i === at ? 'on' : ''} onClick={() => pick(i)}>
-              {s.short}
+              {t(s.short, <Short brief={s.no}>{s.short}</Short>)}
             </button>
           ))}
         </div>
       </div>
 
       <div class="hero-info" aria-live="polite">
-        <h2>{level.name}</h2>
+        <h2>{t(level.name, <Short brief={level.name.length > 16 ? level.short : level.name}>{level.name}</Short>)}</h2>
         <p class="hero-meta">
-          <RunLabel run={level.run} /> {level.tier}，{level.official}
+          <RunLabel run={level.run} note={level.badge} />
+          {t(
+            <span>
+              {level.tier}
+              <span class="whole">，{level.official}</span>
+            </span>,
+            <span class="tier">{level.tier}</span>,
+          )}
         </p>
         <dl>
-          <dt>适合</dt>
+          <dt>{t('适合', 'Start here if')}</dt>
           <dd>{level.fit}</dd>
-          <dt class="goal">练成</dt>
+          <dt class="goal">{t('练成', 'Goal')}</dt>
           <dd class="goal">{level.goal}</dd>
         </dl>
         <div class="next">
           {exam ? (
             <>
-              <p class="next-how">这一级的 {all} 个练习都过了</p>
+              <p class="next-how">{t(`这一级的 ${all} 个练习都过了`, `You’ve passed all ${all} drills in this level`)}</p>
               <a class="next-drill" href={examUrl}>
                 <RunSign run={level.run} no={level.no} size={44} />
                 <span>
-                  <strong>对一遍过关标准</strong>
+                  <strong>{t('对一遍过关标准', 'Go through the checklist')}</strong>
                   <span>
-                    {level.exam.items.length} 条都做得到，{STAGES[at + 1] ? '就去下一级' : `${STAGES.length} 级就都过了`}
+                    {t(
+                      `${level.exam.items.length} 条都做得到，${STAGES[at + 1] ? '就去下一级' : `${STAGES.length} 级就都过了`}`,
+                      `Once you can do all ${level.exam.items.length}, ${STAGES[at + 1] ? 'move up a level' : `you’ve passed all ${STAGES.length} levels`}`,
+                    )}
                   </span>
                 </span>
               </a>
               <div class="next-act">
                 <a class="btn" href={examUrl}>
-                  对过关标准
+                  {t('对过关标准', 'Open checklist')}
                 </a>
                 <a class="btn-line" href={link.stage(id)}>
-                  这一级怎么练
+                  {t('这一级怎么练', 'See this level')}
                 </a>
               </div>
             </>
@@ -172,18 +201,18 @@ function Hero() {
               <p class="next-how">
                 {on
                   ? on.today
-                    ? '今天没滑完，接着滑'
-                    : '上次练到一半，接着练'
+                    ? t('今天没滑完，接着滑', 'Pick up where you left off today')
+                    : t('上次练到一半，接着练', 'Pick up where you left off last time')
                   : status === 'passed'
-                    ? '全部过关了，挑一个久没练的复习'
+                    ? t('全部过关了，挑一个久没练的复习', 'All passed. Brush up on an old one')
                     : above
-                      ? `这一级过关了，往上练“${above.name}”`
+                      ? t(`这一级过关了，往上练“${above.name}”`, `Level passed. Up next: ${above.short}`)
                       : status === 'doing'
-                        ? '接着练'
+                        ? t('接着练', 'Keep working on this')
                         : passed
-                          ? '下一个练习'
-                          : '先练这个'}
-                {!on && !above && status !== 'passed' && passed > 0 && `，这一级已过 ${passed}/${all}`}
+                          ? t('下一个练习', 'Next drill')
+                          : t('先练这个', 'Start with this one')}
+                {!on && !above && status !== 'passed' && passed > 0 && t(`，这一级已过 ${passed}/${all}`, `, ${passed} of ${all} passed`)}
               </p>
               <a class="next-drill" href={link.drill(next.id)}>
                 <TraceMark drill={next} size={64} />
@@ -194,10 +223,10 @@ function Hero() {
               </a>
               <div class="next-act">
                 <a class="btn" href={link.stage(next.stage)}>
-                  {above ? above.short : '这一级'}怎么练
+                  {t(<>{above ? above.short : '这一级'}怎么练</>, above ? `See level ${above.no}` : 'See this level')}
                 </a>
                 <a class="btn-snow" href={link.go(next.id)}>
-                  {on?.today ? '接着滑' : '上雪练'}
+                  {on?.today ? t('接着滑', 'Keep going') : t('上雪练', 'Ski it')}
                 </a>
               </div>
             </>
@@ -225,11 +254,12 @@ function InstallTip() {
   return (
     <p class="tip">
       <span>
-        添加到主屏幕，没信号也能开，进度也不会被 Safari 清掉。<a href={`${link.about()}#install`}>怎么加</a>
+        {t('添加到主屏幕，没信号也能开，进度也不会被 Safari 清掉。', 'Add this site to your home screen. It opens with no signal, and Safari won’t wipe your progress. ')}
+        <a href={`${link.about()}#install`}>{t('怎么加', 'How to add it')}</a>
       </span>
       <button
         type="button"
-        aria-label="不再提示"
+        aria-label={t('不再提示', 'Don’t show this again')}
         onClick={() => {
           on.value = false;
           localStorage.setItem(TIP, '1');
@@ -249,13 +279,16 @@ function Route() {
     <section class="route" id="route" aria-labelledby="route-h">
       <div class="route-head">
         <h2 id="route-h">
-          <Zh>从八字，一路滑到两条细线</Zh>
+          <Zh>{t('从八字，一路滑到两条细线', 'From first wedge to two thin lines')}</Zh>
         </h2>
         <p>
-          {STAGES.length} 级，主线 {DRILLS.length} 个练习，从上往下越来越难。左边画的是每个练习在雪上留下的痕迹，滑完回头对照一下。
+          {t(
+            `${STAGES.length} 级，主线 ${DRILLS.length} 个练习，从上往下越来越难。左边画的是每个练习在雪上留下的痕迹，滑完回头对照一下。`,
+            `${STAGES.length} levels, ${DRILLS.length} drills on the main path, easiest at the top. The sketch on the left shows the tracks each drill leaves in the snow. After your run, look back and compare.`,
+          )}
         </p>
         <a class="more" href={link.moves()}>
-          按想练的东西挑：全部 {ALL.length} 个动作
+          {t(`按想练的东西挑：全部 ${ALL.length} 个动作`, `Browse all ${ALL.length} drills by skill`)}
         </a>
       </div>
       <div class="route-list">
@@ -271,10 +304,11 @@ function Route() {
                   </div>
                   <p>{s.goal}</p>
                   <p class="level-meta">
-                    {s.official}，{s.terrain}
+                    {t(`${s.official}，`, '')}
+                    {s.terrain}
                   </p>
                   <a class="level-go" href={link.stage(s.id)}>
-                    分 {rungsOf(s.id).length} 步练，看怎样算过关
+                    {t(`分 ${rungsOf(s.id).length} 步练，看怎样算过关`, `${rungsOf(s.id).length} steps, and what it takes to pass`)}
                   </a>
                 </div>
               </header>
@@ -284,8 +318,8 @@ function Route() {
                 ))}
               </ol>
               <a class="level-more" href={link.more(s.id)}>
-                <strong>另有 {extrasOf(s.id).length} 个动作，挑着练</strong>
-                <span>{extrasOf(s.id).map((d) => d.title).join('、')}</span>
+                <strong>{t(`另有 ${extrasOf(s.id).length} 个动作，挑着练`, `${extrasOf(s.id).length} more drills to pick from`)}</strong>
+                <span>{extrasOf(s.id).map((d) => d.title).join(t('、', ', '))}</span>
               </a>
             </section>
           ))}
@@ -304,7 +338,7 @@ export function Home() {
       <Hero />
       <Route />
       <section class="symptoms" aria-labelledby="sym-h">
-        <h2 id="sym-h">哪里滑着不对劲？</h2>
+        <h2 id="sym-h">{t('哪里滑着不对劲？', 'What feels wrong?')}</h2>
         <ul>
           {COMMON.map((id) => FAULTS.find((f) => f.id === id)!).map((f) => (
             <li key={f.id}>
@@ -313,7 +347,7 @@ export function Home() {
           ))}
         </ul>
         <a class="more" href={link.faults()}>
-          全部 {FAULTS.length} 种毛病
+          {t(`全部 ${FAULTS.length} 种毛病`, `All ${FAULTS.length} problems`)}
         </a>
       </section>
     </>

@@ -36,7 +36,7 @@ export const SOURCES: Source[] = [
     short: 'PSIA 西北分会',
     title: 'Exercises / Skiing Fundamentals',
     org: 'PSIA Northwest',
-    used: '双手抱杖、连环横滑、抬内脚、跳换弯、宽站弯等练习的细节。',
+    used: '双手抱杖弯、连环急停、抬内脚、跳换弯、宽站弯等练习的细节。',
     urls: [
       { label: '练习手册', href: 'https://www.psia-nw.org/wp-content/uploads/Exercises-2016.pdf' },
       { label: '滑雪基本功', href: 'https://www.psia-nw.org/wp-content/uploads/2018/11/Skiing-Fundamentals.pdf' },
@@ -47,7 +47,7 @@ export const SOURCES: Source[] = [
     short: '加拿大高山滑雪协会',
     title: 'Drills & Exercises Handbook',
     org: 'Alpine Canada',
-    used: '横杖、双杖框、飞机弯、外侧手摸靴、空手滑、宽站窄站等练习。',
+    used: '双手抱杖弯、取景框小弯、飞机弯、手摸外靴、空手滑、宽站窄站等练习。',
     urls: [{ label: '练习手册', href: 'https://ltad.alpinecanada.org/uploads/documents/Drills_Exercises_Handbook_en.pdf' }],
   },
   {
@@ -66,7 +66,7 @@ export const SOURCES: Source[] = [
     short: 'CYSL 青少年技术考核',
     title: 'CYSL Skills Tasks 2024–25',
     org: '青少年高山滑雪队的技术考核说明',
-    used: '刀片横滑、外脚单板弯的要求。',
+    used: '变向横滑降、单脚刻滑的要求。',
     urls: [{ label: '考核说明', href: 'https://adminskiracing.com/sites/default/files/race_info_docs/2025-02/24-25CYSLSkillsTasks.pdf' }],
   },
   {

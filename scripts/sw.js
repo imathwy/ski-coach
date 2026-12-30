@@ -1,15 +1,21 @@
-/* 离线缓存。版本号和文件清单由 scripts/build.mjs 写入 */
-const CACHE = 'yitang-__VERSION__';
+/* 离线缓存。版本号和文件清单由 scripts/build.mjs 写入。中文、英文各有一份，缓存各存各的，名字不能一样 */
+const NAME = '__NAME__';
+const CACHE = NAME + '-__VERSION__';
 /** 教练的声音单独存，换版本时不清：刚更新完就上山，照样有得念 */
-const VOICE = 'yitang-voice';
+const VOICE = NAME + '-voice';
 const BASE = '__BASE__';
+/** 两种语言共用的静态图放在这里 */
+const POSTERS = '__ROOT__posters/';
+/** 英文版在中文版的目录下面，自己有一份离线脚本，中文版的不管它。英文版里这一项是空的 */
+const OTHER = '__OTHER__';
+const mine = (path) => path.startsWith(BASE) && !(OTHER && `${path}/`.startsWith(OTHER));
 const SHELL = BASE + '__SHELL__';
 const FILES = __FILES__;
 const BLANK = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="750"/>';
 /** 用来停掉还没下完的图和声音：手上有东西没下完，浏览器就不让新版本接手 */
 let halt = new AbortController();
 /** 新旧两版之间传话。不能用 postMessage：它会叫醒睡着的旧版，又要等 30 秒才换得过去。Safari 15.4 才有频道，更早的没法停，只能等 */
-const peers = self.BroadcastChannel && new self.BroadcastChannel('yitang');
+const peers = self.BroadcastChannel && new self.BroadcastChannel(NAME);
 if (peers)
   peers.onmessage = () => {
     halt.abort();
@@ -24,7 +30,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     (async () => {
-      const old = (await caches.keys()).filter((k) => k.startsWith('yitang-') && k !== CACHE && k !== VOICE);
+      const old = (await caches.keys()).filter((k) => k.startsWith(NAME + '-') && k !== CACHE && k !== VOICE);
       await Promise.all(old.map((k) => caches.delete(k)));
       const open = old.length ? await self.clients.matchAll({ type: 'window', includeUncontrolled: true }) : [];
       await self.clients.claim();
@@ -41,7 +47,7 @@ async function reopen(open) {
   await new Promise((done) => setTimeout(done, 1500));
   const still = new Set((await self.clients.matchAll({ type: 'window' })).map((c) => c.id));
   for (const c of open) {
-    if (!still.has(c.id)) continue;
+    if (!still.has(c.id) || !mine(new URL(c.url).pathname)) continue;
     await c.navigate(c.url.split(/[?#]/)[0] + '?again').catch(() => {});
     c.postMessage(''); // 浏览器会留着换下来的旧页面，按“返回”就原样拿出来。收到过消息的，它就不留了
   }
@@ -56,14 +62,14 @@ self.addEventListener('message', (e) => {
 self.addEventListener('fetch', (e) => {
   const { request } = e;
   const url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== location.origin || !url.pathname.startsWith(BASE)) return;
+  const poster = url.pathname.startsWith(POSTERS);
+  if (request.method !== 'GET' || url.origin !== location.origin || !(poster || mine(url.pathname))) return;
   // 打开页面：直接用缓存里的外壳，缆车上没信号也能开
   if (request.mode === 'navigate' && !/\.[a-z0-9]+$/i.test(url.pathname)) {
     e.respondWith(caches.match(SHELL).then((r) => r ?? fetch(request)));
     return;
   }
   // 其他文件：缓存里有就用，没有就下载并存起来（主要是练习的静态图和教练的声音）
-  const poster = url.pathname.startsWith(BASE + 'posters/');
   const voice = url.pathname.startsWith(BASE + 'voice/');
   const store = async (copy) => {
     const c = await caches.open(voice ? VOICE : CACHE);

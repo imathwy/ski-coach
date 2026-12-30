@@ -1,5 +1,7 @@
 import { useSignal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
+import { t } from '../lang';
+import { SITE } from '../meta';
 import { link } from '../router';
 import { inChatApp } from '../session/device';
 import { half } from '../session/session';
@@ -7,14 +9,18 @@ import { backupUrl, merge, unpack } from '../store/backup';
 import { STAGES } from '../content';
 import { EMPTY, Progress, canSave, passedStage, progress, saveProgress } from '../store/progress';
 
-type Mode = 'idle' | 'copied' | 'by-hand' | 'paste' | 'incoming' | 'done' | 'clear';
+type Mode = 'idle' | 'copied' | 'by-hand' | 'paste' | 'incoming' | 'done' | 'clear' | 'cleared';
 
 const count = (p: Progress) => {
   const list = Object.values(p.drills);
   const passed = list.filter((l) => l.passed).length;
   const levels = STAGES.filter((s) => passedStage(p, s.id)).length;
-  const all = [list.length > 0 && `练过 ${list.length} 个`, passed > 0 && `过关 ${passed} 个`, levels > 0 && `过了 ${levels} 级`].filter(Boolean);
-  return all.join('，') || '勾了几条过关标准';
+  const all = [
+    list.length > 0 && t(`练过 ${list.length} 个`, `${list.length} ${list.length === 1 ? 'drill' : 'drills'} practiced`),
+    passed > 0 && t(`过关 ${passed} 个`, `${passed} passed`),
+    levels > 0 && t(`过了 ${levels} 级`, `${levels} ${levels === 1 ? 'level' : 'levels'} passed`),
+  ].filter(Boolean);
+  return all.join(t('，', ', ')) || t('勾了几条过关标准', 'a few checklist items checked');
 };
 
 /** 你的进度：带到别的手机、清除 */
@@ -71,49 +77,69 @@ export function Keep() {
   };
   const cancel = (
     <button type="button" class="btn-line" onClick={() => leave('idle')}>
-      取消
+      {t('取消', 'Cancel')}
     </button>
   );
 
   return (
     <section aria-labelledby="data">
-      <h2 id="data">你的进度</h2>
-      <p>进度只存在这台设备的浏览器里，不上传，也没有统计代码。换手机、清除浏览器数据以前，先复制一份带走。</p>
+      <h2 id="data">{t('你的进度', 'Your progress')}</h2>
+      <p>
+        {t(
+          '进度只存在这台设备的浏览器里，不上传，也没有统计代码。换手机、清除浏览器数据以前，先复制一份带走。',
+          'Your progress stays in this device’s browser. Nothing is uploaded, and there’s no tracking code. Before you switch phones or clear your browser data, copy it and take it with you.',
+        )}
+      </p>
 
       <div class="keep" role="status">
-        {mode.value === 'copied' && <p>复制好了，是一条链接。发给自己，在另一台手机上打开，进度就能并过去。</p>}
+        {mode.value === 'copied' && <p>{t('复制好了，是一条链接。发给自己，在另一台手机上打开，进度就能并过去。', 'Link copied. Send it to yourself and open it on your other phone to merge your progress there.')}</p>}
         {mode.value === 'done' && (
           <p>
-            {canSave.value ? '并好了' : '并进来了，但是浏览器不让这个网站保存，关掉页面就没了'}。现在{count(progress.value)}。<a href={`${link.home()}#route`}>去看路线</a>
+            {canSave.value ? t('并好了。', 'Merged. ') : t('并进来了，但是浏览器不让这个网站保存，关掉页面就没了。', 'Merged, but this browser won’t let the site save, so it’s gone when you close the page. ')}
+            {t(`现在${count(progress.value)}。`, `Now on this device: ${count(progress.value)}. `)}
+            <a href={`${link.home()}#route`}>{t('去看路线', 'See the levels')}</a>
           </p>
         )}
         {mode.value === 'incoming' && incoming.value && (
           <>
             {incoming.value.whole === false ? (
-              <p class="bad">这条链接少了一截，只认出：{count(incoming.value.from)}。最好回到原来的手机，重新复制一次。</p>
+              <p class="bad">
+                {t(
+                  `这条链接少了一截，只认出：${count(incoming.value.from)}。最好回到原来的手机，重新复制一次。`,
+                  `This link is cut short. All we could read: ${count(incoming.value.from)}. If you can, go back to your old phone and copy it again.`,
+                )}
+              </p>
             ) : (
-              <p>链接里有一份进度：{count(incoming.value.from)}。</p>
+              <p>{t(`链接里有一份进度：${count(incoming.value.from)}。`, `This link holds saved progress: ${count(incoming.value.from)}.`)}</p>
             )}
-            {incoming.value.whole === null && <p>这条是旧版本复制的，少了一截也看不出来，先对一下数目。</p>}
-            {inChatApp() && <p>现在是在聊天软件里打开的，并进来也只存在它自己的浏览器里。先点右上角的菜单，选“在浏览器打开”，再并进来。</p>}
-            <p>并进这台设备吗？同一个练习取最近一次，过关记录和勾过的标准不会丢。</p>
+            {incoming.value.whole === null && <p>{t('这条是旧版本复制的，少了一截也看不出来，先对一下数目。', 'It was copied from an older version, so we can’t tell if part of it is missing. Check the numbers first.')}</p>}
+            {inChatApp() && (
+              <p>
+                {t(
+                  '现在是在聊天软件里打开的，并进来也只存在它自己的浏览器里。先点右上角的菜单，选“在浏览器打开”，再并进来。',
+                  'You opened this inside a chat app, and progress merged here stays in that app’s own browser. Open the menu at the top right and choose “Open in browser” before you merge.',
+                )}
+              </p>
+            )}
+            <p>{t('并进这台设备吗？同一个练习取最近一次，过关记录和勾过的标准不会丢。', 'Merge it into this device? For each drill we keep the most recent session. Passes and checked items are never lost.')}</p>
           </>
         )}
-        {mode.value === 'clear' && <p>全部进度都会清掉，找不回来。</p>}
+        {mode.value === 'clear' && <p>{t('全部进度都会清掉，找不回来。', 'This clears all your progress. You can’t get it back.')}</p>}
+        {mode.value === 'cleared' && <p>{t('进度清掉了。', 'Progress cleared.')}</p>}
       </div>
 
       {mode.value === 'by-hand' && (
         <label class="keep-field">
-          这个浏览器不让自动复制。长按下面这段，自己复制：
+          {t('这个浏览器不让自动复制。长按下面这段，自己复制：', 'This browser won’t copy for you. Press and hold the text below and copy it yourself:')}
           <textarea ref={field} readOnly rows={4} value={backupUrl(progress.value)} />
         </label>
       )}
       {mode.value === 'paste' && (
         <label class="keep-field">
-          把复制的链接贴在这里：
+          {t('把复制的链接贴在这里：', 'Paste the copied link here:')}
           <textarea ref={field} rows={4} value={text.value} aria-invalid={bad.value} aria-describedby="keep-bad" onInput={(e) => (text.value = e.currentTarget.value)} />
           <span id="keep-bad" class="bad" role="alert">
-            {bad.value && '这段文字里没有认得的进度，看看是不是没复制全。'}
+            {bad.value && t('这段文字里没有认得的进度，看看是不是没复制全。', 'We can’t find any progress in this text. Check that you copied all of it.')}
           </span>
         </label>
       )}
@@ -122,14 +148,14 @@ export function Keep() {
         {mode.value === 'incoming' ? (
           <>
             <button type="button" class="btn" onClick={() => incoming.value && take(incoming.value.from)}>
-              并进来
+              {t('并进来', 'Merge')}
             </button>
             {cancel}
           </>
         ) : mode.value === 'paste' ? (
           <>
             <button type="button" class="btn" onClick={paste}>
-              并进来
+              {t('并进来', 'Merge')}
             </button>
             {cancel}
           </>
@@ -141,10 +167,10 @@ export function Keep() {
               onClick={() => {
                 saveProgress(EMPTY);
                 half.set(null);
-                leave('idle');
+                leave('cleared');
               }}
             >
-              清掉
+              {t('清掉', 'Clear it all')}
             </button>
             {cancel}
           </>
@@ -152,7 +178,7 @@ export function Keep() {
           <>
             {has && (
               <button type="button" class="btn-line" onClick={() => void copy()}>
-                复制进度
+                {t('复制进度', 'Copy progress')}
               </button>
             )}
             <button
@@ -163,25 +189,30 @@ export function Keep() {
                 mode.value = 'paste';
               }}
             >
-              粘贴进度
+              {t('粘贴进度', 'Paste progress')}
             </button>
             {has && (
               <button type="button" class="btn-line" onClick={() => (mode.value = 'clear')}>
-                清除进度
+                {t('清除进度', 'Clear progress')}
               </button>
             )}
           </>
         )}
       </div>
 
-      <h3 id="install">放到手机主屏幕</h3>
-      <p>没信号也能打开，还能全屏显示。</p>
+      <h3 id="install">{t('放到手机主屏幕', 'Add it to your home screen')}</h3>
+      <p>{t('没信号也能打开，还能全屏显示。', 'It opens with no signal, and in full screen.')}</p>
       <ul class="install">
         <li>
-          <b>iPhone、iPad</b>用 Safari 打开，点分享按钮，选“添加到主屏幕”。一周没打开过的网站，Safari 会清掉它存的数据，从主屏幕打开就不受影响。两边的数据是分开的：已经在 Safari 里练过，就先复制进度，再到主屏幕的“一趟”里粘贴。
+          <b>{t('iPhone、iPad', 'iPhone, iPad')}</b>
+          {t(
+            `用 Safari 打开，点分享按钮，选“添加到主屏幕”。一周没打开过的网站，Safari 会清掉它存的数据，从主屏幕打开就不受影响。两边的数据是分开的：已经在 Safari 里练过，就先复制进度，再到主屏幕的“${SITE}”里粘贴。`,
+            `Open this page in Safari, tap the Share button and choose “Add to Home Screen.” Safari clears the saved data of sites you haven’t opened for a week, but not if you open them from the home screen. The two keep separate data. If you’ve already practiced in Safari, copy your progress first, then paste it in “${SITE}” on your home screen.`,
+          )}
         </li>
         <li>
-          <b>安卓</b>在 Chrome 菜单里选“添加到主屏幕”。
+          <b>{t('安卓', 'Android')}</b>
+          {t('在 Chrome 菜单里选“添加到主屏幕”。', 'In the Chrome menu, choose “Add to Home screen.”')}
         </li>
       </ul>
     </section>

@@ -1,3 +1,4 @@
+import { t } from './lang';
 import { BASE, route } from './router';
 
 const HOUR = 3_600_000;
@@ -27,13 +28,13 @@ export async function register() {
     bar.className = 'update update-new';
     bar.setAttribute('role', 'status');
     const text = document.createElement('span');
-    text.textContent = '有新版本';
+    text.textContent = t('有新版本', 'New version available');
     const yes = document.createElement('button');
     yes.type = 'button';
-    yes.textContent = '更新';
+    yes.textContent = t('更新', 'Update');
     yes.onclick = () => {
       yes.disabled = true;
-      yes.textContent = '正在换';
+      yes.textContent = t('正在换', 'Updating');
       swap();
     };
     bar.append(text, yes);

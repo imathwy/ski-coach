@@ -2,6 +2,7 @@
 
 每个练习一个 MP3，里面一句接一句，每句自己就是一段完整的 MP3，网页按长度切开来放。没改过的句子原样留着。
 写三样东西：public/voice/ 里的声音，src/content/voice-files.json（每句多长），tools/voice/made.json（每句的指纹）。
+英文版的前两样在 public/en/voice/ 和 src/en/content/voice-files.json。
 """
 import hashlib, json, os
 from concurrent.futures import ProcessPoolExecutor
@@ -12,10 +13,11 @@ import pyloudnorm
 import soundfile as sf
 from scipy.signal import butter, sosfilt
 
-from lines import HERE, LINES, VOICE, key, made, tone
+from lines import HERE, LANGS, VOICE, drills, key, made, tone
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
-FILES = f'{ROOT}/src/content/voice-files.json'
+SOUND = {'zh': f'{ROOT}/public/voice', 'en': f'{ROOT}/public/en/voice'}
+FILES = {'zh': f'{ROOT}/src/content/voice-files.json', 'en': f'{ROOT}/src/en/content/voice-files.json'}
 RATE = 24000
 STEP = RATE // 100  # 一格 10 毫秒
 LEAD = 0.25  # 开头垫一点静音：蓝牙耳机刚醒过来时，会吃掉头几个字
@@ -74,13 +76,14 @@ def mp3(x):
 def kept():
     """已经做好的句子：{指纹: 那一段 MP3}"""
     out, keys = {}, made()
-    cuts = json.load(open(FILES)) if os.path.exists(FILES) else {}
-    for who, drills in cuts.items():
-        for id, d in drills.items():
-            if id not in keys.get(who, {}):
-                continue
-            with open(f'{ROOT}/public/voice/{who}/{id}.mp3', 'rb') as f:
-                out.update((k, f.read(n)) for k, n in zip(keys[who][id], d['cut']))
+    for lang in LANGS:
+        cuts = json.load(open(FILES[lang])) if os.path.exists(FILES[lang]) else {}
+        for who, files in cuts.items():
+            for id, d in files.items():
+                if id not in keys[lang][who]:
+                    continue
+                with open(f'{SOUND[lang]}/{who}/{id}.mp3', 'rb') as f:
+                    out.update((k, f.read(n)) for k, n in zip(keys[lang][who][id], d['cut']))
     return out
 
 
@@ -91,26 +94,27 @@ def clip(k):
 
 
 def main():
-    drills = json.load(open(LINES, encoding='utf-8'))
-    keys = {who: {d['id']: [key(who, text, tone(i)) for i, text in enumerate(d['lines'])] for d in drills} for who in VOICE['voices']}
-    have, cuts, total = kept(), {}, 0
-    new = sorted({k for ids in keys.values() for line in ids.values() for k in line} - have.keys())
+    keys = {lang: {who: {d['id']: [key(lang, who, text, tone(i)) for i, text in enumerate(d['lines'])] for d in drills(lang)} for who in VOICE[lang]['voices']} for lang in LANGS}
+    have, total = kept(), 0
+    new = sorted({k for voices in keys.values() for ids in voices.values() for line in ids.values() for k in line} - have.keys())
     with ProcessPoolExecutor(min(8, len(os.sched_getaffinity(0)))) as pool:
         have.update(zip(new, pool.map(clip, new, chunksize=8)))
-    for who, ids in keys.items():
-        cuts[who] = {}
-        os.makedirs(f'{ROOT}/public/voice/{who}', exist_ok=True)
-        for id, line in ids.items():
-            whole = b''.join(have[k] for k in line)
-            with open(f'{ROOT}/public/voice/{who}/{id}.mp3', 'wb') as f:
-                f.write(whole)
-            total += len(whole)
-            cuts[who][id] = {'v': hashlib.sha256(whole).hexdigest()[:8], 'cut': [len(have[k]) for k in line]}
-    with open(FILES, 'w') as f:
-        json.dump(cuts, f, separators=(',', ':'))
+    for lang, voices in keys.items():
+        cuts = {}
+        for who, ids in voices.items():
+            cuts[who] = {}
+            os.makedirs(f'{SOUND[lang]}/{who}', exist_ok=True)
+            for id, line in ids.items():
+                whole = b''.join(have[k] for k in line)
+                with open(f'{SOUND[lang]}/{who}/{id}.mp3', 'wb') as f:
+                    f.write(whole)
+                total += len(whole)
+                cuts[who][id] = {'v': hashlib.sha256(whole).hexdigest()[:8], 'cut': [len(have[k]) for k in line]}
+        with open(FILES[lang], 'w') as f:
+            json.dump(cuts, f, separators=(',', ':'))
     with open(f'{HERE}/made.json', 'w') as f:
-        f.write(json.dumps(keys, indent=1).replace('\n   ', ' ').replace('\n  ]', ' ]') + '\n')
-    print(f'新做 {len(new)} 句，一共 {len(drills)} 个练习、{total / 1e6:.1f} MB')
+        f.write(json.dumps(keys, indent=1).replace('\n    ', ' ').replace('\n   ]', ' ]') + '\n')
+    print(f'新做 {len(new)} 句，一共 {total / 1e6:.1f} MB')
 
 
 if __name__ == '__main__':

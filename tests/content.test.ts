@@ -5,8 +5,11 @@ import { FAULTS } from '../src/content/faults';
 import { RULES, TERMS } from '../src/content/guide';
 import { SOURCES, sourceById } from '../src/content/sources';
 import { VIDEOS } from '../src/content/videos';
+import { EN, t } from '../src/lang';
 
 const width = (s: string) => [...s].length;
+/** 一句完整的话 */
+const SENTENCE = t(/。$/, /[.?]”?$/);
 /** 从缓到陡 */
 const RUNS = ['flat', 'green', 'blue', 'black'];
 
@@ -81,11 +84,11 @@ describe.each(ALL)('$title', (d) => {
     for (const list of [d.steps, d.pass, d.cues.map((c) => c.say), d.mistakes.map((m) => m.name), d.runs.map((r) => r.focus)]) expect(new Set(list).size).toBe(list.length);
   });
   it('要领短到滑的时候记得住', () => {
-    for (const c of d.cues) expect(width(c.say), c.say).toBeLessThanOrEqual(9);
+    for (const c of d.cues) expect(width(c.say), c.say).toBeLessThanOrEqual(t(9, 24));
   });
   it('每个错误都说清楚怎么改，并且小人真的会演示', () => {
     for (const m of d.mistakes) {
-      for (const text of [m.looks, m.why, m.fix]) expect(text).toMatch(/。$/);
+      for (const text of [m.looks, m.why, m.fix]) expect(text).toMatch(SENTENCE);
       const o = d.motion.kind === 'clip' ? [m.clip] : [m.turn, ...(m.legs ?? [])];
       expect(o.flatMap((x) => Object.keys(x ?? {})).length, m.name).toBeGreaterThan(0);
       if (m.legs) expect(d.motion.kind === 'line' && m.legs.length === d.motion.seq.length, `${m.name}：一个弯一项`).toBe(true);
@@ -93,16 +96,16 @@ describe.each(ALL)('$title', (d) => {
   });
   it('每一组只有一个自查问题', () => {
     for (const r of d.runs) {
-      expect(r.check.endsWith('？'), r.check).toBe(true);
-      expect(r.check.match(/？/g)).toHaveLength(1);
+      expect(r.check.endsWith(t('？', '?')), r.check).toBe(true);
+      expect(r.check.match(/[？?]/g)).toHaveLength(1);
       expect(r.dose).toMatch(/\d/);
-      expect(doneWhen(r.check)).not.toMatch(/[？。]$/);
+      expect(doneWhen(r.check)).not.toMatch(/[？。?.]$/);
     }
   });
   it('每一组没做到，都说得出问题在哪、马上怎么改', () => {
     for (const r of d.runs) {
-      expect(r.stuck.why, r.focus).toMatch(/。$/);
-      expect(r.stuck.fix, r.focus).toMatch(/。$/);
+      expect(r.stuck.why, r.focus).toMatch(SENTENCE);
+      expect(r.stuck.fix, r.focus).toMatch(SENTENCE);
       if (r.stuck.see !== undefined) expect(d.mistakes[r.stuck.see], r.focus).toBeDefined();
     }
   });
@@ -112,7 +115,7 @@ describe.each(ALL)('$title', (d) => {
     expect(ALL.indexOf(drillById(d.back)!)).toBeLessThan(ALL.indexOf(d));
     // 第 1 步做不到，退到的那一步也得更早，坡不能比这一级平时滑的更难；平地上做不到的，不叫人上坡去找
     const to = easierThan(d)!;
-    const flat = ({ focus, how }: { focus: string; how: string }) => /平地[上站把]|在平地|滑板车|原地转/.test(focus + how);
+    const flat = ({ focus, how }: { focus: string; how: string }) => !EN && /平地[上站把]|在平地|滑板车|原地转/.test(focus + how);
     expect(to.run === undefined || !!to.drill.runs[to.run]).toBe(true);
     expect(ALL.indexOf(to.drill)).toBeLessThan(ALL.indexOf(d));
     expect(RUNS.indexOf(to.drill.terrain.run)).toBeLessThanOrEqual(Math.max(RUNS.indexOf(d.terrain.run), RUNS.indexOf(stageOf(d).run)));
@@ -143,7 +146,7 @@ describe.each(ALL)('$title', (d) => {
   });
 });
 
-describe('安全', () => {
+describe.skipIf(EN)('安全', () => {
   // 套着腕带横端雪杖，摔倒时两只手甩不开
   it.each(ALL.filter((d) => /横端|端着杖|端平杖/.test(JSON.stringify([d.act, d.steps, d.mistakes, d.runs]))))('$title：双手端杖，先让手退出腕带', (d) => {
     expect(JSON.stringify(d)).toContain('退出腕带');
@@ -155,7 +158,8 @@ describe('改法里提到别的动作', () => {
   const fixes = ALL.flatMap((d) => [...d.runs.map((r) => ({ d, fix: r.stuck.fix })), ...d.mistakes.map((m) => ({ d, fix: m.fix }))]);
   it('名字都加了引号，而且不会叫人去练正在练的这一个', () => {
     for (const { d, fix } of fixes) {
-      const plain = ALL.filter((x) => x !== d && x.title.length > 2 && fix.includes(x.title) && !fix.includes(`“${x.title}”`));
+      // 英文的名字常常就是普通的词，句子里用到不一定是在说那个动作
+      const plain = ALL.filter((x) => !EN && x !== d && x.title.length > 2 && fix.includes(x.title) && !fix.includes(`“${x.title}”`));
       expect(plain.map((x) => `${d.id}：${x.title}`)).toEqual([]);
       expect(drillIn(fix)?.id, fix).not.toBe(d.id);
     }
@@ -211,14 +215,43 @@ describe('写在文档里的数字', () => {
     ['README.md', `${Object.keys(VIDEOS).length} 个动作附上 YouTube 上的真人示范`],
     ['PRODUCT.md', `全站 ${ALL.length} 个动作`],
     ['DESIGN.md', `把 ${ALL.length} 个动作按级别从易到难排成一列`],
+    ['README.en.md', `${STAGES.length} levels, ${DRILLS.length} main drills, ${steps} steps`],
+    ['README.en.md', `all ${ALL.length} drills from easy to hard`],
+    ['README.en.md', `${Object.keys(VIDEOS).length} drills link to real skiers on YouTube`],
   ])('%s：%s', (file, text) => expect(readFileSync(file, 'utf8')).toContain(text));
 });
 
-describe('中文排版', () => {
-  const texts = JSON.stringify({ ALL, STAGES, FAULTS, RULES, TERMS, SOURCES }, (_, v) => (typeof v === 'function' ? undefined : v)).match(/"(?:[^"\\]|\\.)*"/g)!;
+/** 屏幕上会出现的全部教学文字 */
+const texts = JSON.stringify({ ALL, STAGES, FAULTS, RULES, TERMS, SOURCES }, (_, v) => (typeof v === 'function' ? undefined : v)).match(/"(?:[^"\\]|\\.)*"/g)!.map((s) => JSON.parse(s) as string);
+
+describe.skipIf(EN)('中文排版', () => {
   it('汉字之间不用半角标点', () => {
-    const bad = texts.filter((t) => /[\u4e00-\u9fff][,;:!?][\u4e00-\u9fff]/.test(t));
+    const bad = texts.filter((s) => /[\u4e00-\u9fff][,;:!?][\u4e00-\u9fff]/.test(s));
     expect(bad).toEqual([]);
   });
-  it('不用破折号拼句子', () => expect(texts.filter((t) => t.includes('——'))).toEqual([]));
+  it('不用破折号拼句子', () => expect(texts.filter((s) => s.includes('——'))).toEqual([]));
+});
+
+describe.runIf(EN)('英文排版', () => {
+  it('没有剩下的中文，也没有全角标点', () => expect(texts.filter((s) => /[\u3000-\u30ff\u3400-\u9fff\uff00-\uffef]/.test(s))).toEqual([]));
+  it('引号用弯的；不用破折号、分号、感叹号；不多打空格', () => {
+    const prose = texts.filter((s) => s.includes(' ') && !s.startsWith('http'));
+    expect(prose.length).toBeGreaterThan(3000);
+    expect(prose.filter((s) => /["'—;!]| {2}|^ | $| [,.?]/.test(s))).toEqual([]);
+  });
+  it('大字和标题都短，小屏上放得下', () => {
+    for (const d of ALL) {
+      expect(width(d.title), d.title).toBeLessThanOrEqual(26);
+      for (const m of d.mistakes) expect(width(m.name), m.name).toBeLessThanOrEqual(30);
+      for (const r of d.runs) {
+        expect(width(r.focus), r.focus).toBeLessThanOrEqual(30);
+        expect(width(r.dose), r.dose).toBeLessThanOrEqual(28);
+        expect(width(r.check), r.check).toBeLessThanOrEqual(80);
+      }
+      for (const b of [...d.beats, ...d.runs.flatMap((r) => r.demo?.beats ?? [])]) expect(width(b[1]), b[1]).toBeLessThanOrEqual(30);
+    }
+  });
+  it('去掉问号，自查的问题还是一句通顺的话：不用 Did、Is 这些开头', () => {
+    for (const d of ALL) for (const r of d.runs) expect(r.check).not.toMatch(/^(Did|Do|Does|Is|Are|Was|Were|Can|Could|Has|Have|Had|Will) /);
+  });
 });

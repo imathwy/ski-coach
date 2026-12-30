@@ -71,7 +71,7 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 15_000 });
     assert.equal((await page.evaluate(() => caches.keys())).length, 1);
     copy(shell, 'shell-next.html', (s) => s.replace('<title>', '<meta name="release" content="next" /><title>'));
-    copy('sw.js', 'sw.js', (s) => s.replace(/yitang-[0-9a-f]+/, 'yitang-next').replaceAll(shell, 'shell-next.html'));
+    copy('sw.js', 'sw.js', (s) => s.replace(/(NAME \+ '-)[0-9a-f]+/, '$1next').replaceAll(shell, 'shell-next.html'));
     return { page, ctx, site };
   }
 

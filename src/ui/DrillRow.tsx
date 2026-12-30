@@ -1,5 +1,6 @@
 import type { Drill } from '../content';
-import { BASE, link } from '../router';
+import { t } from '../lang';
+import { ROOT, link } from '../router';
 import { progress, statusOf } from '../store/progress';
 import { Forward } from './icons';
 import { StatusTag, TraceMark } from './marks';
@@ -14,7 +15,7 @@ export function DrillRow({ d, main, onPeek }: { d: Drill; main?: boolean; onPeek
         <span class="row-text">
           <strong>
             {d.title}
-            {main && !d.extra && <small>主线</small>}
+            {main && !d.extra && t(<small>主线</small>, <> <small>Main path</small></>)}
           </strong>
           <span>{d.goal}</span>
         </span>
@@ -29,7 +30,7 @@ export function DrillRow({ d, main, onPeek }: { d: Drill; main?: boolean; onPeek
 export function Peek({ id }: { id: string }) {
   return (
     <div class="peek" aria-hidden="true">
-      <img src={`${BASE}posters/${id}.webp`} alt="" width="1200" height="750" loading="lazy" decoding="async" />
+      <img src={`${ROOT}posters/${id}.webp`} alt="" width="1200" height="750" loading="lazy" decoding="async" />
     </div>
   );
 }

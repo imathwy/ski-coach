@@ -1,4 +1,4 @@
-# 改了 src/content/voice.ts 里的话以后，把改过的句子重新合成。没改的不动。
+# 改了 src/content/voice.ts、src/en/content/voice.json 里的话以后，把改过的句子重新合成。没改的不动。
 # 在 Actions 页面手动运行，或者推到 make-voice 分支。做好的文件在这次运行的 voice 产物里，解开放回仓库再提交
 name: Voice
 
@@ -32,7 +32,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: node tools/run-ts.mjs tools/voice/export.ts
+      - run: node tools/run-ts.mjs tools/voice/export.ts && node tools/run-ts.mjs tools/voice/export.ts en
       - id: voice
         run: |
           jq -r '"model=" + .model, "revision=" + .revision' tools/voice/voice.json >> "$GITHUB_OUTPUT"
@@ -40,11 +40,11 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lines
-          path: .work/voice/lines.json
+          path: .work/voice/lines-*.json
           include-hidden-files: true
           retention-days: 3
 
-  # 没有显卡，合成得慢，所以分给好几台机器同时做，全部重做是二十台
+  # 没有显卡，合成得慢，所以分给好几台机器同时做。一种语言全部重做是二十台
   say:
     needs: lines
     if: needs.lines.outputs.parts != '[]'
@@ -77,7 +77,7 @@ jobs:
         with:
           name: lines
           path: .work/voice
-      - run: python tools/voice/make.py --model .work/voice/model --who ${{ matrix.job.who }} --part ${{ matrix.job.part }}
+      - run: python tools/voice/make.py --model .work/voice/model --lang ${{ matrix.job.lang }} --who ${{ matrix.job.who }} --part ${{ matrix.job.part }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wav-${{ matrix.job.name }}
@@ -117,7 +117,9 @@ jobs:
           name: voice
           path: |
             public/voice
+            public/en/voice
             src/content/voice-files.json
+            src/en/content/voice-files.json
             tools/voice/made.json
           if-no-files-found: error
           retention-days: 14

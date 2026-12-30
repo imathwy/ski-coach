@@ -149,6 +149,8 @@ export interface Stage {
   /** 这一级练成的样子 */
   goal: string;
   run: RunLevel;
+  /** 不止一种雪道的，首页标牌旁边写什么。不写就按 run */
+  badge?: string;
   terrain: string;
   /** 首页演示用的弯 */
   demo: Partial<TurnSpec>;

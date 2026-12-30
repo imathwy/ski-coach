@@ -4,9 +4,11 @@ import { ALL, aimName, drillById, drillMotion, drillsOf, easierThan, nextOf, pre
 import type { Drill } from '../content';
 import { faultsFor } from '../content/faults';
 import { sourceById } from '../content/sources';
+import { EN, t } from '../lang';
 import { BASE, link } from '../router';
 import { Dial, KNOBS, NO_DIAL, judge, knobsFor, toTuning } from '../session/coach';
-import { markRun, openRun, progress, saveProgress, statusOf, today } from '../store/progress';
+import { unfinished } from '../session/session';
+import { WHO, markRun, openRun, progress, saveProgress, statusOf, today } from '../store/progress';
 import { Back, Check, Forward, Warn } from '../ui/icons';
 import { RunLabel, StatusTag, TraceMark } from '../ui/marks';
 import { Look, Player, runLook } from '../ui/Player';
@@ -16,10 +18,10 @@ import { Tabs } from '../ui/Tabs';
 
 type Tab = 'how' | 'cues' | 'wrong' | 'tune';
 const TABS: [Tab, string][] = [
-  ['how', '怎么做'],
-  ['cues', '要领'],
-  ['wrong', '做不到？'],
-  ['tune', '自己摆'],
+  ['how', t('怎么做', 'How to')],
+  ['cues', t('要领', 'Cues')],
+  ['wrong', t('做不到？', 'Stuck?')],
+  ['tune', t('自己摆', 'Pose it')],
 ];
 
 /** 单选的行：点一行，小人就演这一行 */
@@ -34,9 +36,9 @@ function Rows({ items, at, name }: { items: { title: string; text: string; why?:
           </button>
           {it.fix && at.value === i && (
             <dl class="remedy">
-              <dt>问题在哪</dt>
+              <dt>{t('问题在哪', 'What’s wrong')}</dt>
               <dd>{it.why}</dd>
-              <dt>马上改</dt>
+              <dt>{t('马上改', 'Fix it now')}</dt>
               <dd>
                 <Fix text={it.fix} />
               </dd>
@@ -54,7 +56,8 @@ function Learn({ d }: { d: Drill }) {
   const from = openRun(progress.value, d);
   const easier = easierThan(d);
   const back = d.back ? drillById(d.back) : undefined;
-  const videos = videosOf(d);
+  /** 英文版先放英文的 */
+  const videos = EN ? [...videosOf(d)].sort((a, b) => Number(!!a.lang) - Number(!!b.lang)) : videosOf(d);
   const tab = useSignal<Tab>('how');
   /** 正在看第几步；null = 看完整动作 */
   const run = useSignal<number | null>(null);
@@ -65,6 +68,11 @@ function Learn({ d }: { d: Drill }) {
   const dial = useSignal<Dial>(NO_DIAL);
   const knob = useSignal<keyof Dial | null>(null);
   const playing = useSignal(false);
+  /** 今天滑到一半：点“上雪练”会接着滑，停在哪一步由那边说 */
+  const going = useSignal(false);
+  useEffect(() => {
+    going.value = unfinished(today())?.drill === d.id;
+  }, [d]);
   const knobs = useMemo(() => knobsFor(drillMotion(d)), [d]);
   const tuning = useMemo(() => toTuning(dial.value), [dial.value]);
 
@@ -77,7 +85,7 @@ function Learn({ d }: { d: Drill }) {
     tab.value === 'cues'
       ? { view: c.view, part: c.part, overlays: [...always, ...(c.overlays ?? [])], pin: c.say }
       : tab.value === 'wrong'
-        ? { view: m.view, part: m.part, overlays: always, wrong: showWrong.value ? err.value : null, pin: showWrong.value ? m.name : '这样才对', tone: showWrong.value ? 'wrong' : 'right' }
+        ? { view: m.view, part: m.part, overlays: always, wrong: showWrong.value ? err.value : null, pin: showWrong.value ? m.name : t('这样才对', 'Like this'), tone: showWrong.value ? 'wrong' : 'right' }
         : tab.value === 'tune'
           ? { view: k?.view ?? 'quarter', part: null, overlays: ['com'], tuning, caption: verdict.say }
           : run.value !== null
@@ -127,7 +135,7 @@ function Learn({ d }: { d: Drill }) {
   }, []);
 
   // 开了语音的，在这里看动作时就把声音下好，到了山上不一定有信号。等几秒再下，先让给 3D 画面
-  const { voice, who = 'f' } = progress.value;
+  const { voice, who = WHO } = progress.value;
   useEffect(() => {
     if (!voice) return;
     const t = setTimeout(() => void import('../session/voice').then((v) => v.stock(who, [d.id]), () => {}), 4000);
@@ -146,12 +154,13 @@ function Learn({ d }: { d: Drill }) {
       <header class="drill-head">
         <a class="crumb" href={d.extra ? link.more(s.id, d) : link.stage(s.id)}>
           <Back size={18} />
-          {s.name}，{d.extra ? '更多动作' : `第 ${drillsOf(s.id).indexOf(d) + 1} 个练习`}
+          {s.name}
+          {d.extra ? t('，更多动作', ', more drills') : t(`，第 ${drillsOf(s.id).indexOf(d) + 1} 个练习`, `, drill ${drillsOf(s.id).indexOf(d) + 1}`)}
         </a>
         <div class="drill-title">
           <h1>{d.title}</h1>
           <a class="btn-snow" href={link.go(d.id)}>
-            上雪练
+            {t('上雪练', 'Ski it')}
           </a>
         </div>
         <p>
@@ -177,7 +186,7 @@ function Learn({ d }: { d: Drill }) {
       </div>
 
       <div class="learn-panel">
-        <Tabs label="看动作" tabs={TABS} at={tab.value} onPick={turnTo} />
+        <Tabs label={t('看动作', 'Watch the drill')} tabs={TABS} at={tab.value} onPick={turnTo} />
         <div class="panel" role="tabpanel" id="panel" aria-labelledby={`tab-${tab.value}`}>
           {tab.value === 'how' && (
             <>
@@ -188,15 +197,16 @@ function Learn({ d }: { d: Drill }) {
               </ol>
               {videos.length > 0 && (
                 <p class="watch">
-                  <span>YouTube 真人示范</span>
+                  <span>{t('YouTube 真人示范', 'Real skiers on YouTube')}</span>
                   {videos.map((v) => (
                     <a key={v.id} href={`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noopener">
-                      {v.by}（{v.lang ?? '英文'}）
+                      {v.by}
+                      {t(`（${v.lang ?? '英文'}）`, v.lang && ` (${v.lang})`)}
                     </a>
                   ))}
                 </p>
               )}
-              <h2 class="runs-h">分 {d.runs.length} 步练会它</h2>
+              <h2 class="runs-h">{t(`分 ${d.runs.length} 步练会它`, `Learn it in ${d.runs.length} steps`)}</h2>
               <p class="where">
                 <RunLabel run={d.terrain.run} note={d.terrain.note} />
               </p>
@@ -213,35 +223,37 @@ function Learn({ d }: { d: Drill }) {
                 log={log}
                 onPick={(i) => pick(run.value === i ? null : i)}
                 onWrong={(on) => (runWrong.value = on)}
-                onward={run.value !== null && run.value + 1 < d.runs.length ? '看下一步' : '对一遍过关标准'}
+                onward={run.value !== null && run.value + 1 < d.runs.length ? t('看下一步', 'Next step') : t('对一遍过关标准', 'Go to the checklist')}
                 onNext={onward}
                 onMark={(i, on) => saveProgress(markRun(progress.peek(), d, i, on, today()))}
                 back={(i) =>
                   i > 0 ? (
                     <button type="button" class="step-back" onClick={() => pick(i - 1)}>
-                      还是不行，退回第 {i} 步
+                      {t(`还是不行，退回第 ${i} 步`, `Still stuck? Go back to step ${i}`)}
                     </button>
                   ) : (
                     easier && (
                       <a class="step-back" href={link.easier(easier)}>
-                        还是不行，退回“{easier.name}”
+                        {t(`还是不行，退回${easier.name}`, `Still stuck? Go back to ${easier.name}`)}
                       </a>
                     )
                   )
                 }
               />
               <a class="btn-snow btn-snow-big" href={link.go(d.id)}>
-                {from > 0 ? `上雪，接着练第 ${from + 1} 步` : log && from < 0 ? '上雪，再练一遍' : '上雪，从第 1 步开始'}
+                {going.value ? t('接着刚才的地方滑', 'Keep going') : from > 0 ? t(`上雪，接着练第 ${from + 1} 步`, `Ski it from step ${from + 1}`) : log && from < 0 ? t('上雪，再练一遍', 'Ski it again') : t('上雪，从第 1 步开始', 'Ski it from step 1')}
               </a>
             </>
           )}
-          {tab.value === 'cues' && <Rows name="要领" at={cue} items={d.cues.map((x) => ({ title: x.say, text: x.feel }))} />}
+          {tab.value === 'cues' && <Rows name={t('要领', 'Cues')} at={cue} items={d.cues.map((x) => ({ title: x.say, text: x.feel }))} />}
           {tab.value === 'wrong' && (
             <>
-              <Rows name="常见错误" at={err} items={d.mistakes.map((x) => ({ title: x.name, text: x.looks, why: x.why, fix: x.fix }))} />
+              <Rows name={t('常见错误', 'Common mistakes')} at={err} items={d.mistakes.map((x) => ({ title: x.name, text: x.looks, why: x.why, fix: x.fix }))} />
               {back && (
                 <p class="easier">
-                  改了还是不行，先退回去练<a href={link.drill(back.id)}>{back.title}</a>。
+                  {t('改了还是不行，先退回去练', 'Tried the fix and still stuck? Go back and work on ')}
+                  <a href={link.drill(back.id)}>{back.title}</a>
+                  {t('。', ' first.')}
                 </p>
               )}
             </>
@@ -277,7 +289,7 @@ function Learn({ d }: { d: Drill }) {
                   knob.value = null;
                 }}
               >
-                回到示范
+                {t('回到示范', 'Back to the demo')}
               </button>
             </div>
           )}
@@ -298,7 +310,7 @@ export function DrillPage({ d }: { d: Drill }) {
 
       <div class="drill-body">
         <section class="pass" aria-labelledby="pass-h">
-          <h2 id="pass-h">做到这些，就过关</h2>
+          <h2 id="pass-h">{t('做到这些，就过关', 'Do these and you pass')}</h2>
           <ul>
             {d.pass.map((x) => (
               <li key={x}>
@@ -312,17 +324,17 @@ export function DrillPage({ d }: { d: Drill }) {
         <section class="track" aria-labelledby="track-h">
           <TraceMark drill={d} size={150} />
           <div>
-            <h2 id="track-h">回头看雪痕</h2>
+            <h2 id="track-h">{t('回头看雪痕', 'Look back at your tracks')}</h2>
             <p>{d.trace}</p>
           </div>
         </section>
 
         <section class="why" aria-labelledby="why-h">
-          <h2 id="why-h">为什么练它</h2>
+          <h2 id="why-h">{t('为什么练它', 'Why this drill')}</h2>
           <p>{d.why}</p>
           {related.length > 0 && (
             <>
-              <p>有下面这些毛病，也适合练它：</p>
+              <p>{t('有下面这些毛病，也适合练它：', 'It also helps with these problems:')}</p>
               <ul class="links">
                 {related.map((f) => (
                   <li key={f.id}>
@@ -334,22 +346,25 @@ export function DrillPage({ d }: { d: Drill }) {
           )}
           <p>
             <a href={link.moves(d.aim)}>
-              练“{aimName(d)}”的一共有 {ALL.filter((x) => x.aim === d.aim).length} 个动作
+              {t(`练“${aimName(d)}”的一共有 ${ALL.filter((x) => x.aim === d.aim).length} 个动作`, `All ${ALL.filter((x) => x.aim === d.aim).length} drills for “${aimName(d)}”`)}
             </a>
           </p>
           <p class="cite">
-            {d.sources[0] === 'common' ? '出处：教练常用练习，公开资料里没有单独条目。' : `出处：${d.sources.map((x) => sourceById(x).short).join('、')}。`}
-            <a href={`${BASE}about/#sources`}>看资料</a>
+            {d.sources[0] === 'common'
+              ? t('出处：教练常用练习，公开资料里没有单独条目。', 'Source: a common coaching drill. The public handbooks have no entry for it. ')
+              : t(`出处：${d.sources.map((x) => sourceById(x).short).join('、')}。`, `${d.sources.length > 1 ? 'Sources' : 'Source'}: ${d.sources.map((x) => sourceById(x).short).join(', ')}. `)}
+            <a href={`${BASE}about/#sources`}>{t('看资料', 'See the sources')}</a>
           </p>
         </section>
       </div>
 
-      <nav class="around" aria-label="前后练习">
+      <nav class="around" aria-label={t('前后练习', 'Previous and next drill')}>
         {prev ? (
           <a href={link.drill(prev.id)} class="around-prev">
             <Back />
             <span>
-              上一个<strong>{prev.title}</strong>
+              {t('上一个', 'Previous ')}
+              <strong>{prev.title}</strong>
             </span>
           </a>
         ) : (
@@ -358,7 +373,8 @@ export function DrillPage({ d }: { d: Drill }) {
         {next && (
           <a href={link.drill(next.id)} class="around-next">
             <span>
-              下一个<strong>{next.title}</strong>
+              {t('下一个', 'Next ')}
+              <strong>{next.title}</strong>
             </span>
             <Forward />
           </a>

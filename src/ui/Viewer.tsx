@@ -2,6 +2,7 @@ import { useSignal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import type { Stage, Tick } from '../engine/stage';
+import { t } from '../lang';
 
 interface Props {
   /** 给读屏软件的画面说明 */
@@ -115,16 +116,16 @@ export function Viewer({ label, poster, playing, zoom, onStage, onTick, onOrbit,
       <img src={poster} alt="" width="1200" height="750" decoding="async" />
       <canvas ref={canvas} role="img" aria-label={label} />
       {children}
-      {state.value === 'loading' && late.value && <p class="viewer-note">3D 小人还在下载，先看图和文字。</p>}
+      {state.value === 'loading' && late.value && <p class="viewer-note">{t('3D 小人还在下载，先看图。', 'The 3D skier is still loading.')}</p>}
       {state.value === 'cut' && (
         <p class="viewer-note" role="status">
-          {retry.value === 'offline' ? '还没网，先看图和文字。' : '3D 小人没下载下来，多半是网断了一下。'}
+          {retry.value === 'offline' ? t('还没网，先看图和文字。', 'Still offline. Use the picture and text for now.') : t('3D 小人没下载下来，多半是网断了一下。', 'The 3D skier didn’t load. The connection probably dropped.')}
           <button type="button" onClick={() => void again()}>
-            {retry.value === 'busy' ? '正在试' : '再试一次'}
+            {retry.value === 'busy' ? t('正在试', 'Trying') : t('再试一次', 'Try again')}
           </button>
         </p>
       )}
-      {state.value === 'failed' && <p class="viewer-note">这台设备打不开 3D 画面。先看图和文字，要领和练习都在下面。</p>}
+      {state.value === 'failed' && <p class="viewer-note">{t('这台设备打不开 3D 画面。先看图和文字，要领和练习都在下面。', 'This device can’t show 3D. Go by the picture and text. The cues and drills are all below.')}</p>}
     </div>
   );
 }

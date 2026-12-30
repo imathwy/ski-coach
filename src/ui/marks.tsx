@@ -1,11 +1,12 @@
 import { drillMotion, runMotion } from '../content';
 import type { Drill } from '../content';
 import type { Run } from '../engine/scene';
+import { t } from '../lang';
 import type { Status } from '../store/progress';
 import { Check } from './icons';
 import { traceGlyph } from './trace';
 
-const RUN_NAME: Record<Run, string> = { flat: '平地', green: '绿道', blue: '蓝道', black: '黑道' };
+const RUN_NAME: Record<Run, string> = { flat: t('平地', 'Flat ground'), green: t('绿道', 'Green run'), blue: t('蓝道', 'Blue run'), black: t('黑道', 'Black run') };
 
 /** 雪道牌：绿圆、蓝方、黑菱，形状和颜色都能认 */
 export function RunSign({ run, no, size = 28 }: { run: Run; no?: number; size?: number }) {
@@ -50,10 +51,10 @@ export function StatusTag({ s }: { s: Status }) {
   return s === 'passed' ? (
     <span class="tag tag-passed">
       <Check size={16} />
-      过关
+      {t('过关', 'Passed')}
     </span>
   ) : (
-    <span class="tag tag-doing">在练</span>
+    <span class="tag tag-doing">{t('在练', 'In progress')}</span>
   );
 }
 

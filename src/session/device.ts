@@ -1,5 +1,7 @@
 /** 手机能力：语音、防锁屏、震动。都可能没有，没有就安静地跳过 */
 
+import { EN, t } from '../lang';
+
 /** 念要点用的播放器。整个网站只有一个：iPhone 认的是“这一个播放器点开过没有” */
 let player: HTMLAudioElement | undefined;
 let opened = false;
@@ -56,24 +58,24 @@ export async function play(url: string) {
 }
 
 /**
- * 手机自己的中文声音，合成好的那份没下到时才用。
+ * 手机自己的声音，合成好的那份没下到时才用。
  * 粤语也标成 zh，不能选它；要先挑不用联网的，用得上它的时候多半没信号；同一台手机上常常有好几个，挑不那么僵硬的
  */
-const zh = () => {
+const own = () => {
   if (typeof speechSynthesis === 'undefined') return undefined;
   const rank = (v: SpeechSynthesisVoice) => {
     const s = `${v.name} ${v.voiceURI}`;
-    return (v.localService ? 8 : 0) + (/premium|natural|优化|高级/i.test(s) ? 4 : /enhanced|neural|增强/i.test(s) ? 2 : 0) + (/CN|Hans/i.test(v.lang) ? 1 : 0);
+    return (v.localService ? 8 : 0) + (t(/premium|natural|优化|高级/i, /premium|natural/i).test(s) ? 4 : t(/enhanced|neural|增强/i, /enhanced|neural/i).test(s) ? 2 : 0) + (/CN|Hans|US/i.test(v.lang) ? 1 : 0);
   };
-  const all = speechSynthesis.getVoices().filter((v) => /^(zh|cmn)/i.test(v.lang) && !/yue|HK|MO/i.test(v.lang));
+  const all = speechSynthesis.getVoices().filter((v) => (EN ? /^en/i.test(v.lang) : /^(zh|cmn)/i.test(v.lang) && !/yue|HK|MO/i.test(v.lang)));
   return all.sort((a, b) => rank(b) - rank(a))[0];
 };
 
 export function speak(text: string) {
   if (typeof speechSynthesis === 'undefined') return;
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'zh-CN';
-  const v = zh();
+  u.lang = EN ? 'en-US' : 'zh-CN';
+  const v = own();
   if (v) u.voice = v;
   speechSynthesis.cancel();
   speechSynthesis.speak(u);

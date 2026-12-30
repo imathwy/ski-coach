@@ -6,7 +6,7 @@ import type { Answer } from '../store/progress';
  * 上雪流程。教练在缆车上说一句，滑一步，停下来问一句，没做到就改一句再滑。
  *
  *   开始 → [准备 → 滑 → 自查 →（没做到）问题在哪、怎么改 → 再滑 / 退一步 / 往下] × 每一步
- *        → 正常滑一趟 → 过关标准 → 结束
+ *        → 整个动作连起来滑一趟 → 过关标准 → 结束
  */
 export type Step = { kind: 'warm'; drill: Drill } | { kind: 'run'; index: number } | { kind: 'free' };
 

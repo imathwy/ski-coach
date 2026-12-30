@@ -2,10 +2,19 @@ import { signal } from '@preact/signals';
 import { drillById, stageById } from './content';
 import { faultById } from './content/faults';
 import type { Aim, Drill, Easier, StageId } from './content';
+import { EN } from './lang';
 import { metaOf } from './meta';
 
-/** 站点根路径，结尾带斜杠 */
+/** 这种语言的根路径，结尾带斜杠。中文版在最外层，英文版在下面的 en/ 里 */
 export const BASE: string = import.meta.env.BASE_URL;
+/** 两种语言共用的文件放在最外层：静态图、图标、许可证 */
+export const ROOT = EN ? BASE.replace(/en\/$/, '') : BASE;
+
+/** 同一页的另一种语言 */
+export function twin(pathname: string): string {
+  const page = pathname.startsWith(BASE) ? pathname.slice(BASE.length) : '';
+  return `${EN ? ROOT : `${ROOT}en/`}${page}`;
+}
 
 export type Route =
   | { name: 'home' }
@@ -32,6 +41,28 @@ export const link = {
   fault: (id: string) => `${BASE}fix/${id}/`,
   about: () => `${BASE}about/`,
 };
+
+/** 这一页的地址 */
+export function pathOf(r: Route): string {
+  switch (r.name) {
+    case 'stage':
+      return link.stage(r.id);
+    case 'moves':
+      return link.moves();
+    case 'drill':
+      return link.drill(r.id);
+    case 'go':
+      return link.go(r.id);
+    case 'faults':
+      return link.faults();
+    case 'fault':
+      return link.fault(r.id);
+    case 'about':
+      return link.about();
+    default:
+      return link.home();
+  }
+}
 
 export function parse(pathname: string, base = BASE): Route {
   const rel = pathname.startsWith(base) ? pathname.slice(base.length) : `${pathname}/` === base ? '' : pathname;
@@ -75,7 +106,8 @@ export function startRouter() {
   document.addEventListener('click', (e) => {
     if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const a = (e.target as Element | null)?.closest?.('a');
-    if (!a || a.target || a.hasAttribute('download') || a.origin !== location.origin) return;
+    // 换语言是去另一个网站，要整页打开
+    if (!a || a.target || a.hreflang || a.hasAttribute('download') || a.origin !== location.origin) return;
     if (!a.pathname.startsWith(BASE) || /\.[a-z0-9]+$/i.test(a.pathname)) return;
     if (a.pathname === location.pathname && a.hash) return;
     e.preventDefault();

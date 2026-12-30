@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals';
 import { DRILLS, STAGES, drillById, drillsOf, stageById } from '../content';
 import type { Drill, StageId } from '../content';
+import { t } from '../lang';
 
 /** 自查答案：y 做到了 / n 没做到 / u 说不准 */
 export type Answer = 'y' | 'n' | 'u';
@@ -25,11 +26,13 @@ export interface Progress {
   exams?: Partial<Record<StageId, boolean[]>>;
   /** 滑行中用语音提醒 */
   voice?: boolean;
-  /** 用谁的声音，没选过就是女声 */
+  /** 用谁的声音，自己选过才有 */
   who?: Who;
 }
 
 export type Who = 'f' | 'm';
+/** 没选过声音时用哪个。英文先用母语是英语的那个 */
+export const WHO: Who = t('f', 'm');
 
 export const EMPTY: Progress = { v: 1, drills: {} };
 export type Status = 'new' | 'doing' | 'passed';

@@ -25,6 +25,10 @@ body {
   accent-color: var(--pine);
   caret-color: var(--hot);
 }
+/* 汉字要松一点，拉丁字母不用 */
+html[lang='en'] body {
+  line-height: 1.55;
+}
 h1,
 h2,
 h3,
@@ -153,13 +157,48 @@ a:hover {
   min-height: 3rem;
   padding: 0 0.75rem;
 }
-/* 四个入口，最窄的手机上也要排得下 */
-@media (max-width: 22.49rem) {
+/* 换语言 */
+.top nav .lang {
+  font-weight: 600;
+  color: var(--pine-soft);
+}
+/* 四个入口加上换语言，手机上也要排得下。最窄的手机上去掉“路线”：点名字回首页，也看得到 */
+@media (max-width: 29.99rem) {
   .top nav {
     margin-right: -0.5rem;
   }
   .top nav a {
     padding: 0 0.5rem;
+  }
+}
+@media (max-width: 22.49rem) {
+  .top nav a:first-child {
+    display: none;
+  }
+}
+/* 英文的名字和入口都长一些 */
+@media (max-width: 39.99rem) {
+  html[lang='en'] .brand {
+    font-size: 1.5rem;
+  }
+}
+@media (max-width: 31.99rem) {
+  html[lang='en'] .top nav a:first-child {
+    display: none;
+  }
+}
+/* 各家手机自带的字宽窄不一，留出一成多的余地 */
+@media (max-width: 23.39rem) {
+  html[lang='en'] .brand {
+    padding-right: 0.25rem;
+    font-size: 1.375rem;
+  }
+  html[lang='en'] .top nav {
+    margin-right: -0.3125rem;
+    font-size: 0.9375rem;
+  }
+  html[lang='en'] .top nav a {
+    padding: 0 0.3125rem;
   }
 }
 .top nav a:hover,

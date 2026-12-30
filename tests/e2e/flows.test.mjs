@@ -39,7 +39,7 @@ describe('功能', { concurrency: 4 }, () => {
     assert.equal(await on(), 'stork-3');
     await page.waitForFunction(() => document.querySelector('.gauge .off span')?.textContent === '内脚');
     const run = page.locator('#stork-3 .run');
-    for (const word of ['滑多少', '做到', '没做到', '改法']) assert.ok(await run.locator('dt', { hasText: word }).first().isVisible(), word);
+    for (const word of ['滑多少', '算做到', '做不到', '改法']) assert.ok(await run.locator('dt', { hasText: word }).first().isVisible(), word);
 
     // 看错的样子，再看对的
     await page.click('#stork-1 .run-name');
@@ -367,7 +367,7 @@ describe('功能', { concurrency: 4 }, () => {
     assert.match(await text(page, '.go-at'), /最后一趟/);
     await page.click('.go-main');
     await hold(page);
-    assert.equal(await text(page, '.go-foot .go-main'), '还差一点，下次接着练');
+    assert.equal(await text(page, '.go-foot .go-main'), '先到这里，下次接着练');
     for (const box of await page.locator('.go-ticks input').all()) await box.check();
     await page.click('.go-main');
     assert.equal(await text(page, '.go h1'), '过关了');
@@ -375,6 +375,31 @@ describe('功能', { concurrency: 4 }, () => {
     await page.waitForFunction(() => location.pathname.endsWith('/s/parallel/'));
     assert.match(await text(page, '.rung:has(#cradle-1) header'), /双手抱杖弯[\s\S]*过关/);
     assert.equal(await page.locator('#cradle-1.is-done, #cradle-2.is-done, #cradle-3.is-done, #cradle-4.is-done').count(), 4);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  it('上雪滑到一半退出来：动作页的按钮写着接着滑，点进去就在刚才那一步', async () => {
+    const { page, ctx, errors } = await open('go/parallel/');
+    const big = () => text(page, '.btn-snow-big');
+    await page.click('.go-main');
+    await page.click('.go-main');
+    await hold(page);
+    await page.click('.go-no');
+    await page.click('.go-foot .go-side:has-text("先往下练")');
+    assert.match(await text(page, '.go-at'), /第 2 步/);
+    await page.click('.go-close');
+    await page.waitForFunction(() => location.pathname.endsWith('/d/parallel/'));
+    // 第 1 步还没做到，但是点进去不是第 1 步
+    assert.equal(await big(), '接着刚才的地方滑');
+    await page.reload();
+    await page.waitForFunction(() => document.querySelector('.btn-snow-big').textContent.includes('接着刚才的地方滑'));
+    await page.click('.btn-snow-big');
+    assert.match(await text(page, '.go-at'), /第 2 步/);
+    // 换一天再来，从没做到的那一步练起
+    await page.evaluate(() => localStorage.removeItem('yitang.session'));
+    await page.goto(`${env.site.url}d/parallel/`);
+    assert.equal(await big(), '上雪，从第 1 步开始');
     assert.deepEqual(errors, []);
     await ctx.close();
   });
@@ -719,7 +744,7 @@ describe('功能', { concurrency: 4 }, () => {
     await page.click('.go-main');
     await miss(page);
     // 只退到缺的那一步，不热身，直接站上去
-    assert.equal(await text(page, '.go-foot .go-main'), '先练“横穿时抬山上脚”');
+    assert.equal(await text(page, '.go-foot .go-main'), '先练“单脚直滑”第 3 步');
     await page.click('.go-foot .go-main');
     await page.waitForFunction(() => location.pathname.endsWith('/go/one-foot/'));
     await page.waitForSelector('.go-ready');
@@ -741,7 +766,10 @@ describe('功能', { concurrency: 4 }, () => {
     await hold(page);
     const asked = await text(page, '.go h1');
     await page.click('.go-side:has-text("说不准")');
-    await page.click('.go-side:has-text("再滑这一步")');
+    // 叫人再滑一趟，大按钮就是再滑一趟，不是“做到了”
+    assert.equal(await text(page, '.go-foot .go-main'), '再滑这一步');
+    await settled(page);
+    await page.click('.go-foot .go-main');
     await page.waitForSelector('.go-ready');
     assert.ok((await text(page, '.go .lead')).includes(asked));
     await ctx.close();
@@ -789,7 +817,7 @@ describe('功能', { concurrency: 4 }, () => {
     await page.waitForFunction(() => scrollY === 0);
     await page.goBack();
     await page.waitForFunction((v) => Math.abs(scrollY - v) < 40, y);
-    assert.match(await page.title(), /^一趟/);
+    assert.match(await page.title(), /^逐弯/);
     await page.goForward();
     await page.click('.crumb');
     await page.waitForFunction(() => location.pathname.endsWith('/s/transition/'));
@@ -846,7 +874,7 @@ describe('功能', { concurrency: 4 }, () => {
     await chat.page.locator('.keep', { hasText: '在浏览器打开' }).waitFor();
     await chat.ctx.close();
 
-    // 主屏幕里的“一趟”：粘贴
+    // 主屏幕里的那一个：粘贴
     const home = await open('about/');
     await home.page.click('button:text-is("粘贴进度")');
     await home.page.fill('.keep-field textarea', '随便一段话');
@@ -865,6 +893,7 @@ describe('功能', { concurrency: 4 }, () => {
     await page.click('button:text-is("清掉")');
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('yitang.progress')).drills), {});
     assert.equal(await page.evaluate(() => localStorage.getItem('yitang.session')), null, '练到一半的那次也要清掉');
+    assert.equal(await text(page, '.keep'), '进度清掉了。');
     assert.deepEqual(errors, []);
     await ctx.close();
   });

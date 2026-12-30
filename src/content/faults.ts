@@ -77,7 +77,7 @@ export const FAULTS: Fault[] = [
   {
     id: 'no-lines',
     symptom: '想刻滑，雪上却总是一片刷痕',
-    cause: '入弯时先拧了一下脚。板尾只要滑开过，这个弯就回不到细线了。',
+    cause: '入弯时先拧了一下脚，板尾一滑开，前半个弯就糊了。',
     fix: '在缓坡上慢下来，只倾脚踝，等板子自己转。',
     show: { drill: 'carve', mistake: 0 },
     drills: ['railroad', 'crab', 'j-turn', 'carve-garland', 'carve'],
@@ -110,7 +110,7 @@ export const FAULTS: Fault[] = [
     id: 'light-transition',
     symptom: '换弯时人往上飘，板子抓不住雪',
     cause: '换弯靠猛地站起来，雪板一下子没了压力。',
-    fix: '人留在低处，换弯时收腿，让板子从身体下面过去。',
+    fix: '速度快了以后，人留在低处，换弯时收腿，让板子从身体下面过去。',
     show: { drill: 'retraction', mistake: 0 },
     drills: ['retraction', 'short-carve', 'white-pass'],
   },

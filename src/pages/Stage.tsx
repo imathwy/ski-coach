@@ -2,6 +2,7 @@ import { useSignal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { STAGES, aimName, drillById, drillsOf, easierThan, extrasOf, rungsOf } from '../content';
 import type { Drill, Stage as Level } from '../content';
+import { t } from '../lang';
 import { link } from '../router';
 import { markRun, passedStage, progress, saveProgress, statusOf, tickExam, today } from '../store/progress';
 import { useHeld } from '../ui/held';
@@ -41,14 +42,16 @@ function More({ list, at, onPick }: { list: Drill[]; at: Drill; onPick: (d: Dril
             <div class="extra" hidden={!on}>
               <p>{d.act}</p>
               <p>
-                练的是<a href={link.moves(d.aim)}>{aimName(d)}</a>。
+                {t('练的是', 'Works on: ')}
+                <a href={link.moves(d.aim)}>{aimName(d)}</a>
+                {t('。', '')}
               </p>
               <p class="run-act">
                 <a class="btn-snow" href={link.go(d.id)}>
-                  上雪练
+                  {t('上雪练', 'Ski it')}
                 </a>
                 <a class="btn-line" href={link.drill(d.id)}>
-                  分 {d.runs.length} 步练会它
+                  {t(`分 ${d.runs.length} 步练会它`, `Learn it in ${d.runs.length} steps`)}
                 </a>
               </p>
             </div>
@@ -150,13 +153,13 @@ export function StagePage({ s }: { s: Level }) {
     if (run > 0)
       return (
         <button type="button" class="step-back" onClick={() => show(i - 1, true)}>
-          还是不行，退回第 {run} 步
+          {t(`还是不行，退回第 ${run} 步`, `Still stuck? Go back to step ${run}`)}
         </button>
       );
     const easier = easierThan(drill);
     if (!easier) return null;
     const to = find(easier.drill.id, easier.run ?? 0);
-    const say = `还是不行，退回“${easier.name}”`;
+    const say = t(`还是不行，退回${easier.name}`, `Still stuck? Go back to ${easier.name}`);
     return to < 0 ? (
       <a class="step-back" href={link.easier(easier)}>
         {say}
@@ -178,7 +181,7 @@ export function StagePage({ s }: { s: Level }) {
         <header class="drill-head">
           <a class="crumb" href={`${link.home()}#${s.id}`}>
             <Back size={18} />
-            全部级别
+            {t('全部级别', 'All levels')}
           </a>
           <div class="stage-title">
             <RunSign run={s.run} no={s.no} size={52} />
@@ -187,8 +190,9 @@ export function StagePage({ s }: { s: Level }) {
           </div>
           <p>{s.goal}</p>
           <p class="stage-meta">
-            <span>适合：{s.fit}</span>
-            {s.terrain}。
+            <span>{t(`适合：${s.fit}`, `Start here if ${s.fit[0].toLowerCase()}${s.fit.slice(1)}`)}</span>
+            {s.terrain}
+            {t('。', '.')}
           </p>
         </header>
 
@@ -213,10 +217,10 @@ export function StagePage({ s }: { s: Level }) {
 
         <div class="learn-panel ladder">
           <Tabs
-            label="这一级练什么"
+            label={t('这一级练什么', 'What to practice at this level')}
             tabs={[
-              ['steps', '一步一步练'],
-              ['more', `更多动作 ${extras.length}`],
+              ['steps', t('一步一步练', 'Step by step')],
+              ['more', t(`更多动作 ${extras.length}`, `${extras.length} more drills`)],
             ]}
             at={tab.value}
             onPick={turnTo}
@@ -224,13 +228,17 @@ export function StagePage({ s }: { s: Level }) {
           <div class="panel" role="tabpanel" id="panel" aria-labelledby={`tab-${tab.value}`}>
             {tab.value === 'more' ? (
               <>
-                <p>不用全会。觉得哪里弱，就挑一两个，一天只练这一两个。</p>
+                <p>{t('不用全会。觉得哪里弱，就挑一两个，一天只练这一两个。', 'You don’t need them all. Pick one or two for your weak spots, and stick to those for the day.')}</p>
                 <More list={extras} at={extra.value} onPick={showExtra} />
               </>
             ) : (
               <>
                 <p>
-                  {rungs.length} 步，{count > 0 ? `做到了 ${count} 步。` : '点哪一步，小人就演哪一步。'}做不到？<a href="#stuck">先找问题</a>
+                  {count > 0
+                    ? t(`${rungs.length} 步，做到了 ${count} 步。`, `${rungs.length} steps, ${count} done. `)
+                    : t(`${rungs.length} 步，点哪一步，小人就演哪一步。`, `${rungs.length} steps. Pick one and the 3D skier shows it. `)}
+                  {t('做不到？', 'Stuck? ')}
+                  <a href="#stuck">{t('先找问题', 'Find the problem first')}</a>
                 </p>
                 {drills.map((d) => {
                   const mine = now.drill === d;
@@ -254,14 +262,20 @@ export function StagePage({ s }: { s: Level }) {
                         log={p.drills[d.id]}
                         onPick={(i) => show(i0 + i)}
                         onWrong={(on) => (wrong.value = on)}
-                        onward={!rungs[at.value + 1] ? '对一遍过关标准' : rungs[at.value + 1].drill === d ? '看下一步' : `接着练“${rungs[at.value + 1].drill.title}”`}
+                        onward={
+                          !rungs[at.value + 1]
+                            ? t('对一遍过关标准', 'Go to the checklist')
+                            : rungs[at.value + 1].drill === d
+                              ? t('看下一步', 'Next step')
+                              : t(`接着练“${rungs[at.value + 1].drill.title}”`, `Next: “${rungs[at.value + 1].drill.title}”`)
+                        }
                         onNext={(i) => onward(i0 + i)}
                         onMark={(i, on) => saveProgress(markRun(progress.peek(), d, i, on, today()))}
                         back={(i) => back(i0 + i)}
                       />
                       {mine && (
                         <a class="btn-snow" href={link.go(d.id)}>
-                          上雪练
+                          {t('上雪练', 'Ski it')}
                         </a>
                       )}
                     </section>
@@ -275,7 +289,7 @@ export function StagePage({ s }: { s: Level }) {
                     showExtra(extra.value);
                   }}
                 >
-                  练腻了？这一级还有 {extras.length} 个动作，挑着练
+                  {t(`练腻了？这一级还有 ${extras.length} 个动作，挑着练`, `Want a change? This level has ${extras.length} more drills to pick from`)}
                 </button>
               </>
             )}
@@ -285,7 +299,7 @@ export function StagePage({ s }: { s: Level }) {
 
       <div class="drill-body stage-body">
         <section class="exam" aria-labelledby="exam">
-          <h2 id="exam">怎样算过关</h2>
+          <h2 id="exam">{t('怎样算过关', 'What it takes to pass')}</h2>
           <p>{s.exam.how}</p>
           <ul class="ticks">
             {s.exam.items.map((x, i) => (
@@ -302,30 +316,30 @@ export function StagePage({ s }: { s: Level }) {
               <p class="exam-done">
                 <strong>
                   <Check size={26} />
-                  {s.name}过关了
+                  {t(`${s.name}过关了`, `${s.name} passed`)}
                 </strong>
-                {next ? `下一级是${next.name}：${next.goal}` : '整条路线走完了。回头挑一级最弱的，再走一遍。'}
+                {next ? t(`下一级是${next.name}：${next.goal}`, `Next level: ${next.name}. ${next.goal}`) : t('整条路线走完了。回头挑一级最弱的，再走一遍。', 'That’s every level. Go back to your weakest one and ski it again.')}
               </p>
             ) : (
-              <p class="exam-wait">做到一条勾一条，全勾上再去下一级。</p>
+              <p class="exam-wait">{t('做到一条勾一条，全勾上再去下一级。', 'Check off each one as you get it. Once they’re all checked, move up a level.')}</p>
             )}
           </div>
           {passed && next && (
             <a class="btn" href={link.stage(next.id)}>
-              去第 {next.no} 级
+              {t(`去第 ${next.no} 级`, `Go to level ${next.no}`)}
             </a>
           )}
         </section>
 
         <section class="stuck" aria-labelledby="stuck">
-          <h2 id="stuck">做不到？先找问题</h2>
+          <h2 id="stuck">{t('做不到？先找问题', 'Stuck? Find the problem first')}</h2>
           <ul>
             {s.stuck.map((k) => (
               <li key={k.see}>
                 <h3>{k.see}</h3>
                 <p>{k.why}</p>
                 <button type="button" class="step-back" onClick={() => leaveStuck(() => show(find(k.go, k.run), true))}>
-                  退回“{drillById(k.go)!.title}”第 {k.run + 1} 步
+                  {t(`退回“${drillById(k.go)!.title}”第 ${k.run + 1} 步`, `Go back to step ${k.run + 1} of “${drillById(k.go)!.title}”`)}
                 </button>
                 {k.more && (
                   <button
@@ -338,24 +352,26 @@ export function StagePage({ s }: { s: Level }) {
                       })
                     }
                   >
-                    换个练法：{drillById(k.more)!.title}
+                    {t(`换个练法：${drillById(k.more)!.title}`, `Try it another way: ${drillById(k.more)!.title}`)}
                   </button>
                 )}
               </li>
             ))}
           </ul>
           <p class="stuck-more">
-            都不像？<a href={link.faults()}>按毛病查</a>
+            {t('都不像？', 'None of these? ')}
+            <a href={link.faults()}>{t('按毛病查', 'Browse all problems')}</a>
           </p>
         </section>
       </div>
 
-      <nav class="around" aria-label="前后级别">
+      <nav class="around" aria-label={t('前后级别', 'Previous and next level')}>
         {prev ? (
           <a href={link.stage(prev.id)} class="around-prev">
             <Back />
             <span>
-              上一级<strong>{prev.name}</strong>
+              {t('上一级', 'Previous level ')}
+              <strong>{prev.name}</strong>
             </span>
           </a>
         ) : (
@@ -364,7 +380,8 @@ export function StagePage({ s }: { s: Level }) {
         {next && (
           <a href={link.stage(next.id)} class="around-next">
             <span>
-              下一级<strong>{next.name}</strong>
+              {t('下一级', 'Next level ')}
+              <strong>{next.name}</strong>
             </span>
             <Forward />
           </a>

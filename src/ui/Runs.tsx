@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { doneWhen, drillIn } from '../content';
 import type { Drill } from '../content';
+import { t } from '../lang';
 import { link } from '../router';
 import type { DrillLog } from '../store/progress';
 import { useHeld } from './held';
@@ -20,7 +21,7 @@ export function Fix({ text }: { text: string }) {
       {text}
       {other && (
         <a class="step-back" href={link.drill(other.id)}>
-          去看“{other.title}”
+          {t(`去看“${other.title}”`, `See “${other.title}”`)}
         </a>
       )}
     </>
@@ -69,22 +70,22 @@ export function Runs({ d, at, wrong, log, onPick, onWrong, onward, onNext, onMar
               {done ? (
                 <span class="run-mark">
                   <Check size={18} />
-                  做到了
+                  {t('做到了', 'Got it')}
                 </span>
               ) : (
-                log?.runs[i] === 'n' && <span class="run-mark">上次没做到</span>
+                log?.runs[i] === 'n' && <span class="run-mark">{t('上次没做到', 'Not yet')}</span>
               )}
             </button>
             <div class="run" hidden={!on}>
               <p>{r.how}</p>
               <dl>
-                <dt>滑多少</dt>
+                <dt>{t('滑多少', 'How much')}</dt>
                 <dd>{r.dose}</dd>
-                <dt>做到</dt>
+                <dt>{t('算做到', 'Done when')}</dt>
                 <dd>{doneWhen(r.check)}</dd>
-                <dt class="no">没做到</dt>
+                <dt class="no">{t('做不到', 'If not')}</dt>
                 <dd>{r.stuck.why}</dd>
-                <dt>改法</dt>
+                <dt>{t('改法', 'Fix')}</dt>
                 <dd>
                   <Fix text={r.stuck.fix} />
                   {back?.(i)}
@@ -93,7 +94,7 @@ export function Runs({ d, at, wrong, log, onPick, onWrong, onward, onNext, onMar
               {!log?.passed && (
                 <label class="did">
                   <input type="checkbox" checked={done} onChange={(e) => onMark(i, e.currentTarget.checked)} />
-                  <span>这一步在雪上做到了</span>
+                  <span>{t('这一步在雪上做到了', 'I can do this on snow')}</span>
                 </label>
               )}
               <p class="run-act">
@@ -102,7 +103,7 @@ export function Runs({ d, at, wrong, log, onPick, onWrong, onward, onNext, onMar
                 </button>
                 {r.stuck.see !== undefined && (
                   <button type="button" class="btn-line" onClick={() => onWrong(!wrong)}>
-                    {wrong ? '看对的样子' : '看错的样子'}
+                    {wrong ? t('看对的样子', 'See it done right') : t('看错的样子', 'See the mistake')}
                   </button>
                 )}
               </p>

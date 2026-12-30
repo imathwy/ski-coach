@@ -1,4 +1,4 @@
-/** 打印一级或几级的全部文字，方便通读校对：npm run -s proof -- stork parallel。每一级先主线，再“更多动作” */
+/** 打印一级或几级的全部文字，方便通读校对：npm run -s proof -- stork parallel，最后加 en 是英文版。每一级先主线，再“更多动作” */
 import { STAGES, aimName, doneWhen, drillById, drillsOf, extrasOf, videosOf } from '../src/content';
 import type { Demo, Drill, MotionDef, PracticeRun } from '../src/content';
 

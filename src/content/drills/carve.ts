@@ -234,7 +234,7 @@ export const CARVE: Drill[] = [
       {
         focus: '两根杖都有声音', how: '滑中弯，注意听两边。',
         dose: '3 趟', check: '外侧的沙沙声一直没断？',
-        stuck: { why: '人往弯里倒，外侧的手被带离了雪面。', fix: '外侧肩膀往下沉，去找外靴。', see: 0 },
+        stuck: { why: '人往弯里倒，外侧的杖尖就离开了雪面。', fix: '外侧肩膀往下沉，去找外靴。', see: 0 },
       },
       {
         focus: '外侧杖更重', how: '弯中特意把外侧杖压得更重。',
@@ -292,7 +292,7 @@ export const CARVE: Drill[] = [
       {
         name: '倒着去摸',
         looks: '手是伸了，重量却在内脚上。',
-        why: '身体倒进弯里去够，重心没有留在外脚上方。',
+        why: '身体倒进了弯里，重心没有留在外脚上方。',
         fix: '摸到的同时，试着抬一下内脚。',
         view: 'front', part: 'chest',
         turn: { ang: 0.1, tilt: -4, out: 0.36 },
@@ -311,7 +311,7 @@ export const CARVE: Drill[] = [
         stuck: { why: '腿没有弯下去，光靠弯腰够不着。', fix: '先蹲低，再从腰的侧面折过去。', see: 0 },
       },
       {
-        focus: '一低一高', how: '弯中最低，换弯最高，节奏匀。',
+        focus: '一低一高', how: '弯中最低，换弯最高，节奏匀。这么大的起伏，只在这个练习里做。',
         dose: '4 趟', check: '换弯时真的站起来了？',
         stuck: { why: '一直蹲着，没有放平就进了下一个弯。', fix: '摸完就慢慢站起来，站到最高再换另一边。' },
       },
@@ -350,7 +350,7 @@ export const CARVE: Drill[] = [
         name: '入弯先拧',
         looks: '前半个弯是糊的，后半个弯才刻住。',
         why: '怕弯太大，想早一点拐过来。',
-        fix: '换弯以后数一拍，再加角度。',
+        fix: '先倾脚踝，数一拍，再加角度。',
         view: 'top', part: 'feet',
         turn: { skid: 18, skidLag: -0.06, lead: -0.02 },
       },

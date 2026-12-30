@@ -5,15 +5,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ALL } from '../src/content';
 import { SAY, linesOf } from '../src/content/voice';
 import FILES from '../src/content/voice-files.json';
-import MADE from '../tools/voice/made.json';
-import VOICE from '../tools/voice/voice.json';
+import { EN, t } from '../src/lang';
+import ALL_MADE from '../tools/voice/made.json';
+import ALL_VOICE from '../tools/voice/voice.json';
 
 const device = vi.hoisted(() => ({ play: vi.fn(async (_: string) => {}), speak: vi.fn((_: string) => {}), hush: vi.fn(() => {}) }));
 vi.mock('../src/session/device', () => device);
 
+/** 这种语言的声音 */
+const VOICE = { model: ALL_VOICE.model, ...ALL_VOICE[t('zh', 'en')] };
+const MADE = (ALL_MADE as Record<string, Record<string, Record<string, string[]>>>)[t('zh', 'en')];
+const SOUND = t('public/voice', 'public/en/voice');
 const WHO = ['f', 'm'] as const;
 const sha = (b: string | Buffer) => createHash('sha256').update(b).digest('hex');
-const mp3 = (who: string, id: string) => readFileSync(`public/voice/${who}/${id}.mp3`);
+const mp3 = (who: string, id: string) => readFileSync(`${SOUND}/${who}/${id}.mp3`);
 /** 每一帧 24 毫秒，40 kbps 的声音正好 120 字节 */
 const FRAME = 120;
 
@@ -23,11 +28,11 @@ describe('教练念的话', () => {
     for (const d of ALL) expect(SAY[d.id].steps.length, d.id).toBe(d.runs.length);
   });
 
-  it('念得出来：只有汉字和停顿，一句不超过 34 个字', () => {
+  it(t('念得出来：只有汉字和停顿，一句不超过 34 个字', '念得出来：只有字母和停顿，一句不超过 130 个字母'), () => {
     for (const d of ALL)
       for (const s of linesOf(d.id)) {
-        expect(s, d.id).toMatch(/^[一-龥][一-龥，、。？]*[。？]$/);
-        expect(s.length, s).toBeLessThanOrEqual(34);
+        expect(s, d.id).toMatch(t(/^[一-龥][一-龥，、。？]*[。？]$/, /^[A-Z][A-Za-z ,.?']*[.?]$/));
+        expect(s.length, s).toBeLessThanOrEqual(t(34, 130));
       }
   });
 });
@@ -39,15 +44,15 @@ describe('合成好的声音', () => {
     for (const who of WHO)
       for (const d of ALL) {
         const want = linesOf(d.id).map((s, i) => sha([VOICE.model, VOICE.voices[who].speaker, VOICE.tones[tone(i)], s].join('|')).slice(0, 16));
-        expect((MADE as Record<string, Record<string, string[]>>)[who][d.id], `${who} ${d.id}`).toEqual(want);
+        expect(MADE[who][d.id], `${who} ${d.id}`).toEqual(want);
       }
   });
 
   it('文件都在，没有多的，每一句都是一段完整的 MP3，念得不拖也不赶', () => {
     for (const who of WHO) {
-      const [word, comma, stop, base] = VOICE.voices[who].pace;
+      const [word, comma, stop, base] = VOICE.voices[who].pace!;
       const files = (FILES as Record<string, Record<string, { v: string; cut: number[] }>>)[who];
-      expect(readdirSync(`public/voice/${who}`).sort()).toEqual(ALL.map((d) => `${d.id}.mp3`).sort());
+      expect(readdirSync(`${SOUND}/${who}`).sort()).toEqual(ALL.map((d) => `${d.id}.mp3`).sort());
       for (const d of ALL) {
         const bytes = mp3(who, d.id);
         const { v, cut } = files[d.id];
@@ -63,10 +68,10 @@ describe('合成好的声音', () => {
           // 开头垫的四分之一秒静音不算。和这个声音平时的语速比
           const sec = (n / FRAME) * 0.024 - 0.25;
           const count = (r: RegExp) => lines[i].match(r)?.length ?? 0;
-          const want = count(/[一-龥]/g) * word + count(/[，、]/g) * comma + (count(/[。？]/g) - 1) * stop + base;
+          const want = count(/[一-龥A-Za-z]/g) * word + count(/[，、,]/g) * comma + (count(/[。？.?]/g) - 1) * stop + base;
           expect(sec / want, `${who} ${lines[i]}`).toBeGreaterThan(0.6);
           // 数拍子的句子，一拍一停，本来就慢
-          expect(sec / want, `${who} ${lines[i]}`).toBeLessThan(/一[，、]?二/.test(lines[i]) ? 1.8 : 1.6);
+          expect(sec / want, `${who} ${lines[i]}`).toBeLessThan(/一[，、]?二|one, two/i.test(lines[i]) ? 1.8 : 1.6);
         }
       }
     }
@@ -89,7 +94,8 @@ it('不同的话，不会用上同一段声音', () => {
     }
 });
 
-describe('滑的时候轮着念', () => {
+// 轮着念的办法两种语言一样，查一次就够
+describe.skipIf(EN)('滑的时候轮着念', () => {
   const blob = (n: number) => new Blob([new Uint8Array(n)]);
   const cradle = FILES.f.cradle;
   const size = cradle.cut.reduce((a, b) => a + b, 0);

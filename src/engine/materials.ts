@@ -43,8 +43,8 @@ export function toon(ramp: Texture, color: number, o: { map?: Texture; vertexCol
       .replace('#include <color_fragment>', `#include <color_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, ${glsl(C.hot)}, uHot);`)
       .replace(
         '#include <opaque_fragment>',
-        `// 黄色直接压暗会发绿；背光处往琥珀色偏一点
-  float lum = dot(outgoingLight, vec3(0.333)) / max(0.01, dot(diffuseColor.rgb, vec3(0.333)));
+        // 黄色直接压暗会发绿；背光处往琥珀色偏一点
+        `float lum = dot(outgoingLight, vec3(0.333)) / max(0.01, dot(diffuseColor.rgb, vec3(0.333)));
   float warm = (1.0 - smoothstep(0.5, 1.05, lum)) * smoothstep(0.25, 0.8, diffuseColor.r - diffuseColor.b);
   outgoingLight *= mix(vec3(1.0), vec3(1.42, 1.04, 0.6), warm);
   float edge = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);

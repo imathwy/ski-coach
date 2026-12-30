@@ -14,7 +14,14 @@ for (const [name, size, inset, radius] of [['icon-192', 192, 0.12, 0.2], ['icon-
   await q.screenshot({ path: `public/${name}.png`, omitBackground: true });
   await q.close();
 }
-await p.evaluate(() => window.og());
-await p.waitForTimeout(400);
-await p.screenshot({ path: 'public/share.jpg', type: 'jpeg', quality: 86 });
+await p.close();
+for (const [lang, file] of [['zh', 'share'], ['en', 'share-en']]) {
+  const q = await b.newPage({ viewport: { width: 1200, height: 630 } });
+  await q.goto(url);
+  await q.waitForFunction(() => window.og);
+  await q.evaluate((l) => window.og(l), lang);
+  // 没有显卡的机器上，前面那些帧要画一阵子，截图得等它们画完
+  await q.screenshot({ path: `public/${file}.jpg`, type: 'jpeg', quality: 86, timeout: 180_000 });
+  await q.close();
+}
 await b.close();

@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { describe, it } from 'node:test';
-import { env, open, setup } from './browser.mjs';
+import { env, open, setup, t } from './browser.mjs';
 
 setup();
 /** 只改了几个练习时，ONLY="stork tap" 就只走这几个 */
 const only = process.env.ONLY?.split(' ');
-const ids = [...readFileSync('dist/sitemap.xml', 'utf8').matchAll(/\/d\/([\w-]+)\//g)].map((m) => m[1]).filter((id) => !only || only.includes(id));
+const ids = [...new Set([...readFileSync('dist/sitemap.xml', 'utf8').matchAll(/\/d\/([\w-]+)\//g)].map((m) => m[1]))].filter((id) => !only || only.includes(id));
 /** 小手机的浏览器窗口、最小的手机、常见手机的浏览器窗口、两种横屏 */
 const SIZES = [[375, 553], [320, 568], [390, 664], [844, 390], [667, 375]];
 
@@ -28,14 +28,23 @@ const JOBS = SIZES.flatMap((size) => Array.from({ length: PARTS }, (_, i) => [..
 describe('矮屏', { concurrency: JOBS.length }, () => {
   it('首页：小屏、横屏，第一屏就看得到“上雪练”，两个按钮并排', async () => {
     const { page, ctx } = await open('');
+    const bad = [];
     for (const [width, height] of [...SIZES, [360, 560], [360, 640], [412, 732], [740, 360], [1024, 600]]) {
       await page.setViewportSize({ width, height });
-      await page.waitForTimeout(100);
-      const r = await page.evaluate(() => ({ act: document.querySelector('.next-act').getBoundingClientRect(), snow: document.querySelector('.next-act .btn-snow').getBoundingClientRect(), view: document.querySelector('.hero-view').getBoundingClientRect(), wide: document.documentElement.scrollWidth }));
-      assert.ok(r.act.bottom <= height, `${width}×${height}：低了 ${Math.round(r.act.bottom - height)}px`);
-      assert.ok(r.snow.top - r.act.top < 2, `${width}×${height}：按钮折成了两行`);
-      assert.ok(r.view.height >= 100 && r.wide <= width, `${width}×${height}`);
+      // 每一级第一个练习的介绍长短不一，长的要写两行
+      for (let level = 1; level <= 7; level++) {
+        await page.locator('.levels input').fill(String(level));
+        await page.locator(`.levels-names .on:nth-child(${level})`).waitFor();
+        await page.waitForTimeout(50);
+        const r = await page.evaluate(() => {
+          const [act, snow, view] = ['.next-act', '.next-act .btn-snow', '.hero-view'].map((sel) => document.querySelector(sel).getBoundingClientRect());
+          return { low: Math.round(act.bottom - innerHeight), folded: snow.top - act.top >= 2, small: view.height < 100, wide: document.documentElement.scrollWidth > innerWidth };
+        });
+        const what = [r.low > 0 && `按钮低了 ${r.low}px`, r.folded && '按钮折成了两行', r.small && '小人太矮', r.wide && '横向溢出'].filter(Boolean);
+        if (what.length) bad.push(`${width}×${height} 第 ${level} 级：${what.join('，')}`);
+      }
     }
+    assert.deepEqual(bad, []);
     await ctx.close();
   });
   it('手机上，画面里的牌子和按钮只待在下面两角，图例靠边，不挡小人的头', async () => {
@@ -56,6 +65,24 @@ describe('矮屏', { concurrency: JOBS.length }, () => {
           });
         });
         assert.deepEqual(bad, [], `${path} ${width}×${height}`);
+      }
+    }
+    await ctx.close();
+  });
+  it('点开每一步，左上角的步名不压右上角的图例', async () => {
+    const { page, ctx } = await open('about/');
+    for (const id of ['stork-bar', 'inside-foot', 'one-foot', 'skate']) {
+      await page.goto(`${env.site.url}d/${id}/`);
+      await page.locator('.run-name').first().click();
+      await page.locator('.now').waitFor();
+      for (const [width, height] of [...SIZES, [740, 360], [768, 1024], [1024, 768]]) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(100);
+        const over = await page.evaluate(() => {
+          const [now, legend] = ['.now', '.legend'].map((sel) => document.querySelector(sel).getBoundingClientRect());
+          return Math.round(Math.min(now.right - legend.left, now.bottom - legend.top));
+        });
+        assert.ok(over <= 1, `${id} ${width}×${height}：压了 ${over}px`);
       }
     }
     await ctx.close();
@@ -86,10 +113,10 @@ describe('矮屏', { concurrency: JOBS.length }, () => {
           await tap('.go-side');
           await on('unsure');
           await fits(page, (await page.locator('.go-trace').count()) ? '.go-trace' : '.go .lead', `${id} 说不准 ${n}`);
-          await tap('.go-no');
+          await tap('.go-foot button', t('没做到', 'Not yet'));
           await on('fix');
           await fits(page, '.go .lead', `${id} 改法 ${n}`);
-          await tap('.go-foot button', '再滑这一步');
+          await tap('.go-foot button', t('再滑这一步', 'Do this step again'));
           await on('ready');
           await fits(page, '.go-dose', `${id} 记住改法 ${n}`);
           await tap('.go-main');
@@ -99,16 +126,16 @@ describe('矮屏', { concurrency: JOBS.length }, () => {
           await tap('.go-no');
           await on('fix');
           await fits(page, '.go .lead', `${id} 两次没做到 ${n}`);
-          await tap('.go-text', '不像');
+          await tap('.go-text', t('不像', 'That’s not it'));
           await on('which');
           await page.locator('.go-pick button').nth(n % 3).dispatchEvent('click');
           await on('fix');
           await fits(page, '.go .lead', `${id} 自己认的错误 ${n}`);
-          await tap('.go-foot button', '再滑这一步');
+          await tap('.go-foot button', t('再滑这一步', 'Do this step again'));
           await on('ready');
           await fits(page, '.go-dose', `${id} 记住自己认的错误 ${n}`);
           const at = await page.locator('.go-at').textContent();
-          await tap('.go-side', '跳过');
+          await tap('.go-side', t('跳过', 'Skip'));
           await page.waitForFunction((x) => document.querySelector('.go-at')?.textContent !== x, at);
         }
       }

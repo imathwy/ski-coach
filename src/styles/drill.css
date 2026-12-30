@@ -129,6 +129,10 @@
 .verdict.bad strong {
   color: var(--hot-ink);
 }
+/* 英文多出一行。先把地方留好，拖的时候下面的滑杆才不会跟着跳 */
+html[lang='en'] .verdict {
+  min-height: 7rem;
+}
 .knob {
   display: grid;
   grid-template: 'name name name' auto 'low bar high' auto / 4.25rem 1fr 4.25rem;
@@ -638,11 +642,24 @@ li:not(.on) > .extra-name:hover {
     padding: 1.25rem var(--gutter) 2rem 1.5rem;
   }
 }
+/* 英文的视角和“慢放”都宽，窄一点的电脑屏上挤紧些，才排得下一行 */
+@media (min-width: 60rem) and (max-width: 66rem) and (min-height: 32.01rem) {
+  html[lang='en'] .controls {
+    grid-template-columns: auto minmax(4.5rem, 1fr) auto auto;
+    column-gap: 0.5rem;
+  }
+  html[lang='en'] .views button {
+    padding: 0 0.3125rem;
+  }
+}
 @media (orientation: landscape) and (max-height: 32rem) {
   .learn-stage .player,
   .fault-stage .player {
     height: calc(100 * var(--vh));
     min-height: 18rem;
+  }
+  html[lang='en'] .verdict {
+    min-height: 8.5rem;
   }
   .controls,
   .is-slim .controls {

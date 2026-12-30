@@ -20,7 +20,7 @@ export function load(who: Who, id: string): Promise<string[]> {
     const { v, cut } = files[who][id];
     p = fetch(`${BASE}${path}?${v}`).then(async (r) => {
       const all = r.ok ? await r.blob() : null;
-      if (all?.size !== cut.reduce((a, b) => a + b, 0)) throw new Error('声音没下完整');
+      if (all?.size !== cut.reduce((a, b) => a + b, 0)) throw new Error('incomplete');
       let at = 0;
       return cut.map((n) => URL.createObjectURL(all.slice(at, (at += n), 'audio/mpeg')));
     });
@@ -51,7 +51,7 @@ export function coach(who: Who, id: string, order: number[]): () => void {
     const url = await Promise.race([load(who, id).then((f) => f[n], () => null), late]);
     if (!on) return;
     try {
-      if (!url) throw new Error('没下到');
+      if (!url) throw new Error('not loaded');
       await play(url);
     } catch (e) {
       // 念到一半被停掉、被下一句换掉，不算放不出来

@@ -4,7 +4,10 @@ import { chromium, webkit } from 'playwright-core';
 import { serve } from '../../scripts/serve.mjs';
 
 const GL = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
-const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'zh-CN' };
+/** 测哪种语言的网站。英文的在 -en 结尾的文件里 */
+export const EN = process.env.E2E_LANG === 'en';
+export const t = (zh, en) => (EN ? en : zh);
+const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: t('zh-CN', 'en-US') };
 
 /** E2E_BROWSER=webkit 换成 Safari 的内核，先装好：npx playwright-core install --with-deps webkit */
 export const SAFARI = process.env.E2E_BROWSER === 'webkit';
@@ -18,6 +21,7 @@ export const env = { site: null, browser: null };
 export function setup() {
   before(async () => {
     env.site = await serve();
+    if (EN) env.site.url += 'en/';
     env.browser = await launch();
   });
   after(async () => {
@@ -41,6 +45,11 @@ export async function open(path, opts = {}, b = env.browser) {
 }
 
 export const ready = (page) => page.waitForSelector('.viewer.is-ready', { timeout: 30_000 });
+/** 等到 check 说行。waitForFunction 等不了 Promise */
+export async function until(check, what, ms = 15_000) {
+  for (const end = Date.now() + ms; Date.now() < end; await new Promise((ok) => setTimeout(ok, 200))) if (await check()) return;
+  throw new Error(`等不到：${what}`);
+}
 export const text = (page, sel) => page.locator(sel).first().innerText();
 
 /** 上雪模式刚换一屏时不收点击，等到能点 */

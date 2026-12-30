@@ -2,6 +2,7 @@ import { useSignal } from '@preact/signals';
 import { useLayoutEffect } from 'preact/hooks';
 import { AIMS, ALL, STAGES } from '../content';
 import type { Aim } from '../content';
+import { t } from '../lang';
 import { link } from '../router';
 import { DrillRow, Peek } from '../ui/DrillRow';
 import { RunSign } from '../ui/marks';
@@ -27,11 +28,11 @@ export function MovesPage() {
   return (
     <div class="moves">
       <header class="page-head">
-        <h1>想练什么？</h1>
-        <p>从上往下越来越难。带“主线”的，是这一级一步一步要练的；其余的挑着练。</p>
-        <div class="aims" role="group" aria-label="想练什么">
+        <h1>{t('想练什么？', 'What do you want to work on?')}</h1>
+        <p>{t('从上往下越来越难。带“主线”的，是这一级一步一步要练的；其余的挑着练。', 'Easiest at the top. Drills marked “Main path” are the ones each level takes you through step by step. Pick from the rest as you like.')}</p>
+        <div class="aims" role="group" aria-label={t('想练什么', 'What to work on')}>
           <button type="button" aria-pressed={!aim.value} onClick={() => pick(null)}>
-            全部
+            {t('全部', 'All')}
           </button>
           {AIMS.map((a) => (
             <button type="button" key={a.id} aria-pressed={aim.value === a.id} onClick={() => pick(a.id)}>
@@ -40,7 +41,7 @@ export function MovesPage() {
           ))}
         </div>
         <p class="aims-count" role="status">
-          {list.length} 个动作
+          {t(`${list.length} 个动作`, `${list.length} drills`)}
         </p>
       </header>
       <div class="route-list">

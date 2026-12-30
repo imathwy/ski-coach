@@ -4,7 +4,10 @@ import { expect, it, vi } from 'vitest';
 
 type Handler = (e: object) => void;
 const ORIGIN = 'https://example.com';
-const src = readFileSync('scripts/sw.js', 'utf8').replace('__BASE__', '/ski-coach/').replace('__FILES__', '[]');
+const sw = readFileSync('scripts/sw.js', 'utf8').replace('__FILES__', '[]').replaceAll('__ROOT__', '/ski-coach/');
+/** 中文版的在最外层，英文版的在下面的 en/ 里 */
+const ZH = sw.replace('__NAME__', 'yitang').replace('__BASE__', '/ski-coach/').replace('__OTHER__', '/ski-coach/en/');
+const EN = sw.replace('__NAME__', 'turns').replace('__BASE__', '/ski-coach/en/').replace('__OTHER__', '');
 
 /** 开着的频道。发消息的那一个自己收不到 */
 class Channel {
@@ -19,12 +22,12 @@ class Channel {
 }
 
 /** 装上离线脚本，缓存是空的，网一直卡着：started = 图下到一半才卡住；channel = 浏览器有没有频道 */
-function worker({ started = false, channel = true } = {}) {
+function worker({ started = false, channel = true, src = ZH } = {}) {
   const on: Record<string, Handler> = {};
   const caches = {
     match: vi.fn(async (_: Request, __: CacheQueryOptions) => undefined),
     open: async () => ({ put: async (_: Request, res: Response) => void (await res.arrayBuffer()), delete: async () => true }),
-    keys: async () => ['yitang-0', 'yitang-voice', 'yitang-__VERSION__', '别的网站'],
+    keys: async () => ['yitang-0', 'yitang-voice', 'yitang-__VERSION__', 'turns-0', 'turns-voice', 'turns-__VERSION__', '别的网站'],
     delete: vi.fn(async (_: string) => true),
   };
   const fetch = async (_: Request, o: RequestInit = {}) => {
@@ -102,4 +105,17 @@ it('Safari 15.4 以前没有频道：停不了，别的照旧', async () => {
   expect(await settled(ask('posters/cradle.webp').answer)).toBe(false);
   skip();
   expect(self.skipWaiting).toHaveBeenCalled();
+});
+
+it('两种语言各管各的：清缓存只清自己的，也不去接对方的网页', async () => {
+  const [zh, en] = [worker(), worker({ src: EN })];
+  await Promise.all([zh.activate(), en.activate()]);
+  expect(zh.caches.delete.mock.calls).toEqual([['yitang-0']]);
+  expect(en.caches.delete.mock.calls).toEqual([['turns-0']]);
+  // 没人接（answer 是空的），就由浏览器自己去下载
+  for (const path of ['en', 'en/', 'en/d/stork/', 'en/assets/x.js', 'en/voice/f/stork.mp3']) expect(zh.ask(path).answer, path).toBeUndefined();
+  expect(zh.ask('d/stork/').answer).toBeDefined();
+  expect(en.ask('en/assets/x.js').answer).toBeDefined();
+  expect(en.ask('posters/stork.webp').answer, '静态图是共用的').toBeDefined();
+  expect(en.ask('assets/x.js').answer).toBeUndefined();
 });
