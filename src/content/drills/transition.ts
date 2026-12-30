@@ -338,7 +338,7 @@ export const TRANSITION: Drill[] = [
       '弯的后半段立刃、弯腿，把速度吃掉。',
       '借着反弹放平，马上点下一杖。',
     ],
-    beats: [[0, '点杖'], [0.1, '转腿'], [0.23, '立刃，压'], [0.37, '弯腿吃力']],
+    beats: [[0, '点杖'], [0.1, '转腿'], [0.22, '立刃，压'], [0.33, '弯腿吃力']],
     cues: [
       { say: '弯要圆', feel: '板头先往山下走，再横过来。一上来就横，就成了刹车。', view: 'top', part: 'feet', overlays: ['fall'] },
       { say: '胸口不动', feel: '山下的同伴一直看得到你的正面。', view: 'front', part: 'chest', overlays: ['facing'] },

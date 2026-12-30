@@ -388,7 +388,7 @@ export const MORE_TRANSITION: Drill[] = [
       '在空中换刃，两块板一起落地。',
       '脚踝接住，踩住新的外脚，滑完这个弯。',
     ],
-    beats: [[0, '跳过去'], [0.075, '轻轻落地，踩外脚'], [0.24, '把弯滑完'], [0.38, '弯下去，准备跳']],
+    beats: [[0.075, '轻轻落地，踩外脚'], [0.24, '把弯滑完'], [0.35, '弯下去，准备跳'], [0.455, '跳过去']],
     cues: [
       { say: '往山下跳', feel: '落地的时候，人已经在板子的另一边了。', view: 'front', part: 'hips', overlays: ['com'] },
       { say: '两板一起离地', feel: '起跳和落地，都只听到一声。', view: 'side', part: 'feet' },
@@ -504,7 +504,7 @@ export const MORE_TRANSITION: Drill[] = [
         focus: '横滑越来越短', how: '每次少溜一点，最后只剩小弯。',
         dose: '3 趟', check: '只剩小弯以后，换弯时板子还是先平一下？',
         stuck: { why: '节奏一快，平的那一下就没了。', fix: '回到上一步，把“平”字喊出来。', see: 0 },
-        demo: { turn: undefined, move: { kind: 'turns', spec: short }, beats: [[0, '点杖，放平'], [0.08, '转腿'], [0.2, '立刃，压'], [0.38, '弯腿吃力']] },
+        demo: { turn: undefined, move: { kind: 'turns', spec: short }, beats: [[0, '点杖，放平'], [0.08, '转腿'], [0.22, '立刃，压'], [0.33, '弯腿吃力']] },
       },
     ],
     pass: ['一趟里横滑和小弯换 3 次，中间不停', '横滑的时候，左右偏出不到一个板长'],

@@ -133,7 +133,7 @@ export const STAGES: Stage[] = [
     terrain: '蓝道，熟练后上缓一点的黑道',
     demo: {
       T: 3.8, v: 3.7, A: 46, slope: 14, skid: 20, knee: 6, ang: 0.88, tilt: 5, sep: 0.88, out: 0.85,
-      flexA: 0.55, flexT: 0.3, wedge: 0, tipLead: 0.08, plant: true, poles: true, stance: 0.28,
+      flexA: 0.55, flexT: 0.3, flexLag: 0.06, wedge: 0, tipLead: 0.08, plant: true, poles: true, stance: 0.28,
     },
     exam: {
       how: '在蓝道上，一条压雪车道那么宽（约 5 米），连续滑小弯。',

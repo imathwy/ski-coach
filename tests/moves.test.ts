@@ -118,6 +118,18 @@ describe('字幕说快说慢，速度就真的变', () => {
   it.each(captions((say) => /让它快|起速/.test(say)))('%s：%s', (_, _say, m, from, to) => expect(change(m, from, to)).toBeGreaterThan(0.15));
 });
 
+describe('字幕说弯腿吃力，人正好最低', () => {
+  it.each([['点杖小弯', 'short-turn', null], ['点杖小弯第 1 步', 'short-turn', 0], ['横滑接小弯第 3 步', 'slip-turn', 2]] as const)('%s', (_, id, run) => {
+    const d = drillById(id)!;
+    const m = run === null ? drillMotion(d) : runMotion(d, run);
+    const ps = span(0, 0.5, 200);
+    const heights = ps.map((p) => pose(m, p).head[1]);
+    const low = ps[heights.indexOf(Math.min(...heights))];
+    const now = beatsOf(d, run).filter(([at]) => at <= low);
+    expect(now[now.length - 1][1]).toBe('弯腿吃力');
+  });
+});
+
 describe('板子打开多大', () => {
   it('葫芦步最宽跟肩差不多', () => {
     for (const m of [full('swizzle'), step('swizzle', 1)]) {
