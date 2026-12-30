@@ -1,5 +1,5 @@
 import type { Drill } from '../types';
-import { GET_UP, HOP_GLIDE, SCOOTER, STAR, WEDGE_ARC } from '../moves';
+import { GET_UP, HOP_GLIDE, SCOOTER, STAR, WEDGE_ARC, WEDGE_STOP } from '../moves';
 import { BACKSEAT, BACKSEAT_CLIP, FALL_IN } from '../presets';
 import { stageById } from '../stages';
 
@@ -73,7 +73,7 @@ export const WEDGE: Drill[] = [
         focus: '板头一点点挪', how: '板尾不动，板头像表针一样往旁边挪，原地转一整圈。',
         dose: '左右各 1 圈', check: '转完一圈，两块板没有踩到一起？',
         stuck: { why: '一步迈得太大，后一只板没地方放。', fix: '每次只挪一只靴子那么长，两只脚轮着来。' },
-        demo: { clip: STAR, view: 'top', beats: [[0, '一只板头先挪'], [0.06, '另一只跟上'], [0.13, '一次一只靴子长'], [0.3, '板尾留在原地'], [0.5, '换个方向，再挪回来'], [0.63, '两只脚轮着来']] },
+        demo: { clip: STAR, view: 'top', beats: [[0, '一只板头先挪'], [0.065, '另一只跟上'], [0.15, '一次一只靴子长'], [0.4, '板尾留在原地'], [0.66, '两只脚轮着来'], [0.92, '半圈了，接着挪满一圈']] },
       },
       {
         focus: '摔倒，再站起来', how: '要摔就往侧面倒，膝盖弯着，别用手撑。滑停了，板子横过来，收到山下侧，再撑着站起来。',
@@ -138,6 +138,11 @@ export const WEDGE: Drill[] = [
         focus: '小腿贴住鞋舌', how: '直着滑下去，别的都不做，只感觉小腿前侧。',
         dose: '3 趟，滑到自己停下', check: '从头到尾都碰着鞋舌？',
         stuck: { why: '板子一加速，人就往后躲。', fix: '出发前先把鞋舌压紧，手伸到看得见的地方，再放板子走。', see: 0 },
+        demo: {
+          clip: { T: 5.4, loop: 'once', slope: 6, dir: 0, speed: [[0, 0], [0.12, 0.4], [0.62, 3], [0.74, 2.8], [1, 0.7]], flex: [[0, 0.26], [0.16, 0.34], [1, 0.34]], fore: 0.02, pitch: 0.04 },
+          view: 'side',
+          beats: [[0, '先压住鞋舌，再放板子走'], [0.28, '别的都不做'], [0.55, '小腿一直贴着'], [0.8, '滑到自己停下']],
+        },
       },
       {
         focus: '蹲下，站起', how: '边滑边慢慢蹲、慢慢站，一趟做 3 到 4 次。',
@@ -183,16 +188,7 @@ export const WEDGE: Drill[] = [
     back: 'straight',
     why: '能停，才敢滑。推开板尾、让内侧的刃刮住雪，速度就被雪吃掉了。',
     terrain: { run: 'green', note: '魔毯区，坡底有平地' },
-    motion: {
-      kind: 'clip',
-      spec: {
-        T: 6, loop: 'once', slope: 6, dir: 0,
-        speed: [[0, 2.8], [0.3, 3.1], [0.52, 2], [0.78, 0.15], [0.84, 0], [1, 0]],
-        wedge: [[0, 0], [0.26, 0], [0.48, 19], [0.74, 27], [1, 27]],
-        wedgeEdge: [[0, 9], [0.4, 9], [0.74, 13], [1, 12]],
-        flex: [[0, 0.24], [0.26, 0.2], [0.5, 0.36], [0.76, 0.46], [1, 0.36]],
-      },
-    },
+    motion: { kind: 'clip', spec: WEDGE_STOP },
     view: 'front',
     steps: [
       '平行直滑出发，小腿贴住鞋舌。',
@@ -221,7 +217,8 @@ export const WEDGE: Drill[] = [
         why: '只推开了脚跟，脚踝没有往里倾。',
         fix: '两只脚的大脚趾侧往下踩，让内侧的刃咬住雪。',
         view: 'front', part: 'shins',
-        clip: { wedgeEdge: 1 },
+        // 停不住，和正确的不在一个地方，整段换过去演
+        clip: { wedgeEdge: 1, speed: [[0, 2.8], [0.3, 3.1], [0.6, 3.3], [1, 3.6]] }, reroute: true,
       },
     ],
     runs: [
@@ -263,6 +260,7 @@ export const WEDGE: Drill[] = [
         focus: '停在指定位置', how: '出发前先选一个标志，在它旁边停住。',
         dose: '5 次', check: '误差在一个板长以内？',
         stuck: { why: '推得太晚，或者推到一半不敢再推大。', fix: '提前五米就开始推。先推大，快到了再微调。' },
+        demo: { clip: { ...WEDGE_STOP, props: [{ kind: 'stub', at: [0.95, 10.4] }] }, view: 'quarter', beats: [[0, '看好标志，平行滑'], [0.26, '提前推脚跟'], [0.5, '先推大，再微调'], [0.8, '停在标志旁']] },
       },
     ],
     pass: ['能停在自己选的位置，误差一个板长以内', '一趟里能快慢变化 3 次', '停住时小腿还贴着鞋舌'],

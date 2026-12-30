@@ -1,4 +1,4 @@
-import { Leg, Motion, TurnSpec, clip, line, turns } from '../engine/motion';
+import { Motion, TurnSpec, clip, line, turns } from '../engine/motion';
 import { CARVE } from './drills/carve';
 import { DYNAMIC } from './drills/dynamic';
 import { PARALLEL } from './drills/parallel';
@@ -84,9 +84,9 @@ export function runMotion(d: Drill, i: number): Motion {
 /** 把错误动作的参数叠到正确动作上。除了 reroute 那一种，路径都不变，才能在同一个位置对比 */
 export const mistakeMotion = (d: Drill, i: number): Motion =>
   once(`${d.id}!${i}`, () => {
-    const { turn, clip: over } = d.mistakes[i];
+    const { turn, clip: over, legs } = d.mistakes[i];
     if (d.motion.kind === 'clip') return clip({ ...d.motion.spec, ...over });
-    return d.motion.kind === 'line' ? line(d.motion.spec, d.motion.seq as Leg[], turn) : turns({ ...d.motion.spec, ...turn } as Partial<TurnSpec>);
+    return d.motion.kind === 'line' ? line(d.motion.spec, d.motion.seq.map((leg, k) => ({ ...leg, ...legs?.[k] })), turn) : turns({ ...d.motion.spec, ...turn } as Partial<TurnSpec>);
   });
 
 /** 演的是连续弯，还是从头到尾只走一遍的动作 */

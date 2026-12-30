@@ -37,6 +37,8 @@ export interface Mistake {
   /** 覆盖到正确动作上的参数 */
   turn?: Partial<TurnSpec>;
   clip?: Partial<ClipSpec>;
+  /** 连着变的弯里，错只出在后面几个：一个弯一项，盖在那个弯上 */
+  legs?: Partial<TurnSpec>[];
   /** 连走的路线都不一样，例如弯没滑完就换、停不住一路溜下去。这种不能叠在正确动作上比，小人整段换过去演 */
   reroute?: true;
 }

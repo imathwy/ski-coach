@@ -1,6 +1,6 @@
 import type { Drill } from '../types';
 import { TRAVERSE } from '../drills/stem';
-import { HOP_BAR, HOP_BARS, HOP_GLIDE, PACE, SCUFF, TURN_STOP, WIDTHS, garland, mirror } from '../moves';
+import { HOP_BAR, HOP_BARS, HOP_LINE, PACE, REST_TURN_STOP, SCUFF, WIDTHS, fromRest, garland, mirror, tailDown } from '../moves';
 import { A_FRAME, BACKSEAT, BACKSEAT_CLIP } from '../presets';
 import { stageById } from '../stages';
 
@@ -285,16 +285,16 @@ export const MORE_PARALLEL: Drill[] = [
     back: 'parallel',
     why: '连着滑的时候，上一个弯没有收完，自己往往不知道。一个一个停下来滑，哪个弯没收住，马上就看得出来。',
     terrain: { run: 'blue', note: '宽的蓝道，靠一侧停，停下先看山上' },
-    motion: { kind: 'clip', spec: TURN_STOP },
+    motion: { kind: 'clip', spec: REST_TURN_STOP },
     view: 'quarter',
-    start: 0.3,
+    start: 0.46,
     steps: [
       '横着停好，看清山上没有人。',
       '站高，放平，让板头往山下走。',
       '踩住外脚，转到板子横过来，再往山上拐一点。',
       '板子自己停住。站稳，数到三，再滑另一边。',
     ],
-    beats: [[0, '看清山上，出发'], [0.07, '站高，放平'], [0.2, '踩住外脚'], [0.44, '继续转，别急着停'], [0.66, '往山上拐一点'], [0.84, '自己停住，数到三']],
+    beats: [[0, '横着站好，看清山上'], [0.15, '站高，放平，板头往山下走'], [0.36, '踩住外脚'], [0.56, '继续转，别急着停'], [0.73, '往山上拐一点'], [0.87, '自己停住，数到三']],
     cues: [
       { say: '让弯来刹车', feel: '没有哪一下是特意刹的，弯滑完了，速度就没了。', view: 'quarter', part: 'outside' },
       { say: '停在山下脚上', feel: '停住以后，山上脚抬得起来。', view: 'front', part: 'lower', overlays: ['load'] },
@@ -306,7 +306,7 @@ export const MORE_PARALLEL: Drill[] = [
         why: '一快就慌，等不到弯自己收住。',
         fix: '踩住外脚数“一、二、三”，让板头走到横过来。',
         view: 'top', part: 'feet',
-        clip: { yaw: [[0, -62], [0.08, -58], [0.26, 20], [0.4, 84], [0.6, 112], [0.76, 116], [1, 114]], edge: [[0, -7], [0.1, 0], [0.3, 10], [0.46, 26], [0.7, 24], [1, 16]] },
+        clip: { yaw: fromRest([[0, -62], [0.08, -58], [0.26, 20], [0.4, 84], [0.6, 112], [0.76, 116], [1, 114]], -88), edge: fromRest([[0, -7], [0.1, 0], [0.3, 10], [0.46, 26], [0.7, 24], [1, 16]], -13) },
       },
       {
         name: '停的时候往山上靠',
@@ -314,7 +314,7 @@ export const MORE_PARALLEL: Drill[] = [
         why: '想快点停，就把身体往山上躲。',
         fix: '山下侧的肩膀放低，重量一直留在外脚。',
         view: 'front', part: 'chest',
-        clip: { torsoLean: [[0, 4], [0.12, 0], [0.4, 8], [0.64, 26], [1, 24]], loadR: [[0, 0.3], [0.1, 0.5], [0.24, 0.74], [0.5, 0.6], [0.7, 0.28], [1, 0.3]] },
+        clip: { torsoLean: fromRest([[0, 4], [0.12, 0], [0.4, 8], [0.64, 26], [1, 24]], 8), loadR: fromRest([[0, 0.3], [0.1, 0.5], [0.24, 0.74], [0.5, 0.6], [0.7, 0.28], [1, 0.3]], 0.24) },
       },
     ],
     runs: [
@@ -327,7 +327,7 @@ export const MORE_PARALLEL: Drill[] = [
         focus: '换到另一边', how: '同样的弯，滑另一边。',
         dose: '4 次', check: '两边停得一样干脆？',
         stuck: { why: '不顺手的那只脚踩不实，人就往山上躲。', fix: '进弯前先抬一下内脚，确认站到了外脚上。', see: 1 },
-        demo: { clip: mirror(TURN_STOP) },
+        demo: { clip: mirror(REST_TURN_STOP) },
       },
       {
         focus: '停点对成两条线', how: '左右轮着滑。左边的停点对成一条竖线，右边的也对成一条。',
@@ -425,7 +425,7 @@ export const MORE_PARALLEL: Drill[] = [
       '再滑两个很圆的弯，感觉自己慢下来。',
       '慢下来以后，再把弯放开。',
     ],
-    beats: [[0, '弯放直一点，让它快'], [0.27, '开始滑圆'], [0.435, '滑到横过来，慢下来'], [0.837, '准备再放开']],
+    beats: [[0, '弯放直一点，让它快'], [0.27, '开始滑圆'], [0.435, '滑到横过来，慢下来'], [0.837, '再把弯放开']],
     cues: [
       { say: '快慢靠弯的形状', feel: '没有哪一下是特意刹的，弯圆了，自己就慢。', view: 'top', part: 'feet' },
       { say: '快了，手往前', feel: '板子一加速，两只手跟着往山下送。', view: 'side', part: 'hands' },
@@ -503,7 +503,7 @@ export const MORE_PARALLEL: Drill[] = [
         why: '重心在后面，板尾抬不起来。',
         fix: '起跳前小腿先压住鞋舌，从脚掌蹬出去。',
         view: 'side', part: 'feet',
-        clip: { fore: -0.18, pitch: -0.24, tailL: [[0.12, 0], [0.167, -9], [0.21, 0], [0.4533, 0], [0.5, -9], [0.545, 0], [0.7867, 0], [0.834, -9], [0.88, 0]], tailR: [[0.12, 0], [0.167, -9], [0.21, 0], [0.4533, 0], [0.5, -9], [0.545, 0], [0.7867, 0], [0.834, -9], [0.88, 0]] },
+        clip: { fore: -0.18, pitch: -0.24, ...tailDown(HOP_BARS, 0.13) },
       },
       {
         name: '落地往前栽',
@@ -519,7 +519,7 @@ export const MORE_PARALLEL: Drill[] = [
         focus: '先跳雪上的线', how: '用杖尖在雪上划一条横线，滑过去跳。',
         dose: '6 次', check: '板头板尾都没有压到线？',
         stuck: { why: '看着自己的脚，起跳就晚了。', fix: '离线还有一个板长时，眼睛就看到线后面去。' },
-        demo: { clip: HOP_GLIDE, view: 'side', beats: [[0, '看着线'], [0.3, '弯下去'], [0.45, '跳'], [0.56, '脚踝接住'], [0.74, '继续滑']] },
+        demo: { clip: HOP_LINE, view: 'quarter', beats: [[0, '看着线'], [0.3, '弯下去'], [0.44, '跳过去'], [0.55, '脚踝接住'], [0.74, '继续滑']] },
       },
       {
         focus: '跳过一根', how: '横一根杖，跳过去，不碰到它。',

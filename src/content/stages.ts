@@ -6,14 +6,12 @@ const ease = (x: number) => {
 };
 
 /**
- * 半犁式的八字：入弯推开，在 a 到 b 之间收拢，弯尾再推开，准备下一个弯。
+ * 半犁式的八字：换弯时推开，在 a 到 b 之间收拢，并着滑完，到下一次换弯再推开。
  * 返回半开角（度）；q 是半个循环的进度，0 = 换弯，0.5 = 板头正对山下。
  */
 export const closeBetween = (a: number, b: number) => (q: number) => {
-  const open = 15;
-  if (q > 0.86) return open * ease((q - 0.86) / 0.14) * 0.75;
-  if (q < 0.08) return open * (0.75 + 0.25 * ease(q / 0.08));
-  return open * (1 - ease((q - a) / (b - a)));
+  const push = (x: number) => ease((x + 0.06) / 0.22);
+  return 15 * (q > 0.94 ? push(q - 1) : push(q) * (1 - ease((q - a) / (b - a))));
 };
 export const stemWedge = closeBetween(0.34, 0.62);
 

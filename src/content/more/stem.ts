@@ -307,11 +307,11 @@ export const MORE_STEM: Drill[] = [
     mistakes: [
       {
         name: '肩膀跟着晃',
-        looks: '上身左右摇，板子反而没怎么动。',
+        looks: '上身左右摇，摇得比板子还厉害。',
         why: '用肩膀带着转，腿没有自己动。',
         fix: '两只手指着山下的一棵树，手不动，只动脚。',
         view: 'front', part: 'chest',
-        turn: { sep: 0, twist: 26, ang: 0.2, tilt: -8 },
+        turn: { sep: 0, twist: 28, ang: 0.2, tilt: -8 },
       },
       {
         name: '八字越推越大',
@@ -327,7 +327,7 @@ export const MORE_STEM: Drill[] = [
         focus: '慢慢换脚', how: '八字直滑，左脚重一下，右脚重一下，慢慢来。',
         dose: '3 趟', check: '每换一次脚，板头就偏一点？',
         stuck: { why: '只是膝盖在动，重量没有真的换过去。', fix: '踩右脚的时候，试试左脚能不能轻轻抬起来。' },
-        demo: { turn: { T: 4.4, A: 24 } },
+        demo: { turn: { T: 4.4, A: 14 } },
       },
       {
         focus: '在走道里扭', how: '想象一条一个板长宽的走道，扭着滑下去。',
@@ -385,7 +385,7 @@ export const MORE_STEM: Drill[] = [
         why: '少了八字撑着，心里没底，就用肩膀去甩。',
         fix: '整趟都滑大一点的弯，胸口留在山下，让板子自己转。',
         view: 'front', part: 'chest',
-        turn: { sep: -0.1, twist: 24, tilt: -8 },
+        legs: [{}, {}, {}, { sep: 0.2, twist: 10, tilt: -4 }, ...Array.from({ length: 4 }, () => ({ sep: -0.1, twist: 26, tilt: -8 }))],
       },
     ],
     runs: [

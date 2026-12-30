@@ -12,6 +12,13 @@ export const TRAVERSE: ClipSpec = {
   flex: [[0, 0.3], [0.5, 0.36], [1, 0.3]],
 };
 
+/** 横穿半条雪道就停：板头往山上带一点，自己停住，再回头看刚才的线 */
+const TRAVERSE_LOOK: ClipSpec = {
+  ...TRAVERSE, T: 7, dir: [[0, 68], [0.6, 68], [0.8, 96], [1, 98]], speed: [[0, 2.6], [0.2, 3.2], [0.6, 3.1], [0.8, 0.5], [0.86, 0], [1, 0]],
+  edge: [[0, 9], [0.1, 11], [0.62, 11], [0.76, 15], [1, 12]], torso: [[0, 60], [0.26, 58], [0.42, 38], [0.8, 38], [0.93, 132], [1, 134]],
+  head: [[0, 52], [0.3, 50], [0.44, 40], [0.8, 44], [0.92, 208], [1, 212]], flex: [[0, 0.3], [0.45, 0.36], [0.76, 0.42], [1, 0.3]],
+};
+
 /** 横滑降的站位，溜多快、立多少刃由各处自己填 */
 const SLIP: ClipSpec = { T: 5, loop: 'cycle', slope: 15, dir: 0, yaw: 84, speed: 1.2, loadR: 0.72, torso: 42, tipLead: 0.1 };
 
@@ -27,7 +34,7 @@ export const STEM: Drill[] = [
     back: 'wedge-turn',
     why: '每个弯的结尾都是一段斜滑降。这里的站位，就是平行式进弯之前要的站位。',
     terrain: { run: 'green', note: '宽的绿道或缓蓝道，横穿前先看山上' },
-    motion: { kind: 'clip', spec: TRAVERSE },
+    motion: { kind: 'clip', spec: TRAVERSE_LOOK },
     view: 'front',
     steps: [
       '两板平行横过雪道，山上侧的板稍稍靠前。',
@@ -139,7 +146,11 @@ export const STEM: Drill[] = [
         why: '重心压到了脚尖，板头比板尾重。',
         fix: '重量放回脚弓正上方，让板头板尾一样重。',
         view: 'top', part: 'feet',
-        clip: { yaw: 54, fore: 0.12 },
+        // 横不住，人就不再直着往下溜，整段换过去演
+        clip: {
+          loop: 'once', fore: 0.12, dir: [[0, 4], [0.25, 18], [0.6, 46], [1, 54]], yaw: [[0, 82], [0.25, 68], [0.6, 55], [1, 55]],
+          speed: [[0, 1.2], [0.3, 1.6], [0.7, 3], [1, 3.6]], edge: 5, torso: [[0, 42], [1, 34]],
+        }, reroute: true,
       },
       {
         name: '腿绷直',

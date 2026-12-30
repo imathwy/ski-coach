@@ -1,6 +1,6 @@
 import type { ClipSpec } from '../../engine/motion';
 import type { Drill } from '../types';
-import { BACKWARD_PACE, BACKWARD_STOP, HERRINGBONE, HOP_GLIDE, HOP_ROW, HOP_SPOT, SIDE_STEP, STAR, STEP_TURN, STOP_MARK, WEDGE_ARC } from '../moves';
+import { BACKWARD_PACE, BACKWARD_STOP, FIVE_STEPS, HERRINGBONE, HOP_GLIDE, HOP_ROW, HOP_SPOT, SIDE_STEP, STAR, STEP_STOP, STEP_TURN, STOP_MARK, WEDGE_ARC } from '../moves';
 import { BACKSEAT, BACKSEAT_CLIP, FALL_IN } from '../presets';
 import { stageById } from '../stages';
 
@@ -133,6 +133,7 @@ export const MORE_WEDGE: Drill[] = [
         focus: '走五步，停一下', how: '缓坡上往上走五步，停住站稳，再走五步。',
         dose: '4 组', check: '停住的时候，板子没有往下溜？',
         stuck: { why: '停下来膝盖就直了，内刃松开了。', fix: '停住也弯着膝盖，继续往里收。', see: 0 },
+        demo: { clip: FIVE_STEPS, beats: [[0, '左脚迈'], [0.16, '右脚迈'], [0.32, '一步踩实，再迈一步'], [0.74, '停住，内刃还咬着'], [0.88, '站稳，再走五步']] },
       },
       {
         focus: '连着走二十步', how: '一口气走二十步，杖在身后轻轻撑。',
@@ -184,7 +185,7 @@ export const MORE_WEDGE: Drill[] = [
         why: '怕踩到自己的板子，眼睛离不开脚。',
         fix: '看着要去的地方，脚下的事交给脚。',
         view: 'side', part: 'head',
-        clip: { pitch: 0.42, flex: 0.2 },
+        clip: { pitch: 0.4, flex: 0.2, nod: 38 },
       },
     ],
     runs: [
@@ -192,12 +193,13 @@ export const MORE_WEDGE: Drill[] = [
         focus: '原地转半圈', how: '平地上，板尾不动，板头一点点挪，转半圈，再转回来。',
         dose: '左右各 2 次', check: '转完以后，板尾差不多还在原地？',
         stuck: { why: '一步迈得太大，板尾跟着乱跑。', fix: '想象两块板尾钉在雪里，只挪板头。' },
-        demo: { clip: STAR, beats: [[0, '内侧板头先挪'], [0.06, '另一只跟上'], [0.12, '一次一只靴子长'], [0.5, '换个方向挪回来'], [0.62, '板尾留在原地']] },
+        demo: { clip: STAR, beats: [[0, '内侧板头先挪'], [0.065, '另一只跟上'], [0.15, '一次一只靴子长'], [0.45, '板尾留在原地'], [0.92, '半圈了，再挪回来']] },
       },
       {
         focus: '往一边踏到停', how: '滑起来以后，往左踏步拐，拐到停。下一次往右。',
         dose: '左右各 4 次', check: '拐的时候，没有推出八字？',
         stuck: { why: '外脚没有跟上来，留在外面就成了八字。', fix: '内脚站稳以后，再把外脚整个抬过来。' },
+        demo: { clip: STEP_STOP, beats: [[0, '直着滑起来'], [0.09, '内脚先迈，外脚跟上'], [0.36, '一直往同一边踏'], [0.6, '快横过来了，慢下来'], [0.74, '拐到停']] },
       },
       {
         focus: '左右各拐一次', how: '缓坡上踏着小步，先拐一边，再拐另一边。',
@@ -250,7 +252,7 @@ export const MORE_WEDGE: Drill[] = [
         why: '腿没有出力，想用胳膊把自己带起来。',
         fix: '手固定在身前，只用脚踝和膝盖蹬。',
         view: 'front', part: 'hands',
-        clip: { arms: 'wide', pitch: -0.12, hops: [[0.1, 0.035], [0.4333, 0.035], [0.7667, 0.035]] },
+        clip: { arms: 'fling', pitch: -0.12, hops: [[0.1, 0.035], [0.4333, 0.035], [0.7667, 0.035]] },
       },
     ],
     runs: [
@@ -310,7 +312,7 @@ export const MORE_WEDGE: Drill[] = [
         why: '一着急就往后躲，板头没有重量，刃刮不住雪。',
         fix: '小腿顶住鞋舌，从脚跟往外推。',
         view: 'side', part: 'hips',
-        clip: { ...BACKSEAT_CLIP, wedgeEdge: 5 },
+        clip: { ...BACKSEAT_CLIP, wedgeEdge: 5, speed: [[0, 2.6], [0.24, 3.2], [0.6, 3.3], [0.84, 2.4], [1, 1.7]] }, reroute: true,
       },
       {
         name: '一只脚推得多',
@@ -326,6 +328,7 @@ export const MORE_WEDGE: Drill[] = [
         focus: '停在记号前', how: '记号放远一点，慢慢滑过去，停在它前面，不碰到它。',
         dose: '6 次', check: '停下来，离记号不到两个板长？',
         stuck: { why: '开始推得太晚，到跟前才使劲。', fix: '离记号还有四个板长，就先推开一点。', see: 0 },
+        demo: { clip: { ...STOP_MARK, props: [{ kind: 'stub', at: [0, 12] }] }, beats: [[0, '看好记号，小八字滑'], [0.3, '还远，就先推开一点'], [0.55, '越推越开'], [0.8, '停在记号前面，没碰到']] },
       },
       {
         focus: '停在记号旁', how: '这次停在记号正旁边，伸手能摸到。',
@@ -442,7 +445,8 @@ export const MORE_WEDGE: Drill[] = [
         why: '身体歪在弯里，内脚其实还在撑着你。',
         fix: '外侧的手往外靴伸，把人带到外脚上方。',
         view: 'front', part: 'chest',
-        turn: { ...FALL_IN, inside: undefined },
+        // 刚离地就掉回来
+        turn: { ...FALL_IN, inside: { lift: 0.075, tail: 6, from: 0.48, to: 0.74 } },
       },
       {
         name: '仰着抬',
@@ -508,7 +512,7 @@ export const MORE_WEDGE: Drill[] = [
         why: '心里没底，就想盯着板子。',
         fix: '先回头看清楚，再松开刃。',
         view: 'quarter', part: 'head',
-        clip: { head: 180, torso: 180, pitch: 0.34 },
+        clip: { head: 180, torso: 180, pitch: 0.34, nod: 38 },
       },
       {
         name: '往山下仰',
@@ -524,6 +528,7 @@ export const MORE_WEDGE: Drill[] = [
         focus: '倒着溜三个板长', how: '最缓的地方，倒着溜一小段就停住。',
         dose: '6 次', check: '每次都停得住？',
         stuck: { why: '板头没有打开，内刃咬不到雪。', fix: '板头再往外开一点，膝盖往里收。' },
+        demo: { clip: BACKWARD_STOP, beats: [[0, '回头看山下，慢慢溜'], [0.4, '膝盖往里收，板头打开'], [0.7, '停住']] },
       },
       {
         focus: '快一点，慢一点', how: '内刃松一点就快，立起来就慢，来回换。',
@@ -534,7 +539,7 @@ export const MORE_WEDGE: Drill[] = [
         focus: '停在记号旁', how: '先在坡下看好一个记号，倒着溜过去，在它旁边停住。',
         dose: '6 次', check: '离记号不到一个板长？',
         stuck: { why: '眼睛回到了脚上，不知道离记号还有多远。', fix: '一直从肩膀上方看着记号。还有三个板长，就开始立内刃。', see: 0 },
-        demo: { clip: BACKWARD_STOP, beats: [[0, '看着记号，慢慢溜'], [0.42, '膝盖往里收，内刃立起来'], [0.7, '停在记号旁']] },
+        demo: { clip: { ...BACKWARD_STOP, props: [{ kind: 'stub', at: [-0.95, 4.7] }] }, beats: [[0, '看着记号，慢慢溜'], [0.42, '膝盖往里收，内刃立起来'], [0.7, '停在记号旁']] },
       },
     ],
     pass: ['倒着滑 20 米，速度没有越来越快', '随时能停住'],
