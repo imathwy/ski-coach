@@ -1,5 +1,6 @@
 /** 走过的路和离地的跳：连续弯、单段动作都用 */
-import { clamp, keys, lerp, mod } from './math';
+import { SKI } from './body';
+import { clamp, keys, lerp, mod, smooth } from './math';
 import type { Channels } from './pose';
 
 /** 一个循环切成多少份来积分 */
@@ -43,9 +44,11 @@ export function integrate(T: number, dir: (p: number) => number, speed: (p: numb
 
 const smax = (a: number, b: number) => 0.5 * (a + b + Math.sqrt((a - b) * (a - b) + 0.003));
 
-/** 犁式时，为了让板头靠拢、板尾分开，靴子需要的横向间距 */
+/** 八字时两个板尖隔多远（米）。板头本身有宽度，这样中间正好空出一个拳头 */
+const TIP_GAP = 0.17;
+/** 犁式时，为了让板头靠拢、板尾分开，靴子需要的横向间距。从并着到推开，一点点过渡 */
 export const wedgeStance = (halfAngle: number, stance: number) =>
-  halfAngle <= 0.001 ? stance : smax(stance, 0.1 + 2 * 0.9 * Math.sin(halfAngle));
+  halfAngle <= 0 ? stance : lerp(stance, smax(stance, TIP_GAP + 2 * SKI.front * Math.sin(halfAngle)), smooth(halfAngle / 0.05));
 
 /* ---------------------------------------------------------------- 跳跃 */
 

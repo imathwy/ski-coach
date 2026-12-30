@@ -32,6 +32,8 @@ export interface ArmChannels {
   toBoot: number;
   /** 0..1：把手放到同侧膝盖上 */
   toKnee: number;
+  /** 0..1：两手背到身后，把横着的杖贴在后腰上 */
+  toBack: number;
   /** 手贴在膝盖的哪一侧：1 = 外侧，-1 = 内侧，0 = 正上方 */
   press: number;
   pole: PoleMode;
@@ -311,6 +313,7 @@ export function solvePose(ch: Channels): Pose {
         const side = 1 - Math.abs(a.press);
         target = mix3(target, add(mad(mad(knee, ski.frame.lat, sg * a.press * 0.105), UP, 0.03 + 0.055 * side), mul(ski.frame.fwd, 0.02 + 0.05 * side)), a.toKnee);
       }
+      if (a.toBack > 0) target = mix3(target, toWorld(waist, chestFrame, sg * 0.23, 0.01, -0.15), a.toBack);
       const elbowHint = norm(add(add(mul(UP, -0.6), mul(armFrame.lat, sg * 0.75)), mul(armFrame.fwd, -0.35)));
       const { elbow, hand } = solveArm(sh, target, elbowHint);
       arms[s] = { shoulder: sh, elbow, hand, poleGrip: hand, poleTip: hand };
@@ -472,5 +475,5 @@ function mixArm(a: ArmChannels, b: ArmChannels, t: number): ArmChannels {
   if (a.pole.mode === 'free' && b.pole.mode === 'free') pole = { mode: 'free', dir: norm(mix3(a.pole.dir, b.pole.dir, t)) };
   else if (a.pole.mode === 'drag' && b.pole.mode === 'drag')
     pole = { mode: 'drag', side: lerp(a.pole.side, b.pole.side, t), back: lerp(a.pole.back, b.pole.back, t) };
-  return { hand: mix3(a.hand, b.hand, t), toBoot: lerp(a.toBoot, b.toBoot, t), toKnee: lerp(a.toKnee, b.toKnee, t), press: lerp(a.press, b.press, t), pole };
+  return { hand: mix3(a.hand, b.hand, t), toBoot: lerp(a.toBoot, b.toBoot, t), toKnee: lerp(a.toKnee, b.toKnee, t), toBack: lerp(a.toBack, b.toBack, t), press: lerp(a.press, b.press, t), pole };
 }

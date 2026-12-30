@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALL, MotionDef, STAGES, drillMotion, mistakeMotion, runDef, runMotion } from '../src/content';
-import { BODY, SKI } from '../src/engine/body';
-import { DEG, TAU, V3, cross, dist, dot, headingFwd, headingLeft, mod, norm, sub } from '../src/engine/math';
+import { BODY, SKI, skiHalfWidth } from '../src/engine/body';
+import { DEG, TAU, V3, cross, dist, dot, headingFwd, headingLeft, lerp, mad, mod, norm, sub } from '../src/engine/math';
 import { Motion, sampleMotion, turns } from '../src/engine/motion';
 import { Channels, Pose, Side, solvePose } from '../src/engine/pose';
 
@@ -39,8 +39,30 @@ function kneeAngle(p: Pose, s: Side) {
   return Math.acos(dot(norm(sub(hip, knee)), norm(sub(ankle, knee)))) / DEG;
 }
 
+/** 从上往下看，两块板之间空出多少（米），负数就是叠在一起。一块抬过另一块上方 3 厘米以上，不算叠 */
+const ALONG = Array.from({ length: 24 }, (_, i) => lerp(-SKI.back, SKI.front, i / 23));
+function skiGap(p: Pose) {
+  let gap = Infinity;
+  if (p.ch.bare) return gap;
+  const [L, R] = SIDES.map((s) => ALONG.map((d) => mad(p.ski[s].origin, p.ski[s].frame.fwd, d)));
+  L.forEach((a, i) =>
+    R.forEach((b, k) => {
+      if (Math.abs(a[1] - b[1]) < 0.03) gap = Math.min(gap, Math.hypot(a[0] - b[0], a[2] - b[2]) - skiHalfWidth(ALONG[i]) - skiHalfWidth(ALONG[k]));
+    }),
+  );
+  return gap;
+}
+
 describe.each([...right, ...wrong])('$name', ({ motion }) => {
   const all = poses(motion);
+
+  it('两块板不叠在一起，八字的板头之间留得下一个拳头', () => {
+    for (const p of all) {
+      const open = (p.ch.yawR - p.ch.yawL) / 2 / DEG;
+      const down = Math.max(p.ch.liftL, p.ch.liftR) < 0.02;
+      expect(skiGap(p)).toBeGreaterThan(down && open > 4 && open < 40 ? 0.06 : 0);
+    }
+  });
 
   it('每个关节都有确定的位置', () => {
     for (const p of all) expect(numbers(p).every(Number.isFinite)).toBe(true);
@@ -160,6 +182,37 @@ describe.each([...right, ...wrong])('$name', ({ motion }) => {
 });
 
 const angle = (a: number) => mod(a + Math.PI, TAU) - Math.PI;
+
+describe('一路在变的弯：弯里踩着重量，站多宽、八字多大都不变，等换弯放平了再变', () => {
+  const lines = right.filter((x) => x.def.kind === 'line');
+  it.each(lines.map((x) => [x.name, x.motion] as const))('%s', (_, m) => {
+    const seen = new Map<number, [number, number]>();
+    for (let k = 0; k < 480; k++) {
+      const { i, q } = m.bend!(k / 480);
+      if (q < 0.2 || q > 0.8) continue;
+      const c = m.at(k / 480);
+      const now: [number, number] = [c.stance, c.yawR - c.yawL];
+      const first = seen.get(i) ?? now;
+      seen.set(i, first);
+      expect(now[0]).toBeCloseTo(first[0], 3);
+      expect(now[1]).toBeCloseTo(first[1], 3);
+    }
+    expect(seen.size).toBe(m.bends);
+  });
+});
+
+describe('倒着滑，眼睛看得到山下', () => {
+  const back = right.filter(({ motion }) => PHASES.every((p) => Math.cos(motion.at(p).yawL) < -0.8) && motion.at(0.3).speed > 0);
+  it('倒滑八字在里面', () => expect(back.length).toBeGreaterThan(1));
+  // 脖子最多再转八十度，剩下的靠眼睛斜着看
+  it.each(back.map((x) => [x.name, x.motion] as const))('%s', (_, m) => {
+    for (const p of PHASES) {
+      const c = m.at(p);
+      expect(Math.abs(angle(c.headYaw - c.dir)) / DEG).toBeLessThan(60);
+      expect(Math.abs(angle(c.headYaw - c.torsoYaw)) / DEG).toBeLessThan(80);
+    }
+  });
+});
 
 describe('正面真的是正面：上身从头到尾不朝山下的动作，都写明了朝哪', () => {
   // 转圈的动作哪边都朝过，没有正面

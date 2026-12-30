@@ -1,6 +1,6 @@
 import type { ClipSpec } from '../../engine/motion';
 import type { Drill } from '../types';
-import { BACKWARD, BACKWARD_STOP, HERRINGBONE, HOP_GLIDE, HOP_ROW, HOP_SPOT, SIDE_STEP, STAR, STEP_TURN, STOP_MARK, WEDGE_ARC } from '../moves';
+import { BACKWARD_PACE, BACKWARD_STOP, HERRINGBONE, HOP_GLIDE, HOP_ROW, HOP_SPOT, SIDE_STEP, STAR, STEP_TURN, STOP_MARK, WEDGE_ARC } from '../moves';
 import { BACKSEAT, BACKSEAT_CLIP, FALL_IN } from '../presets';
 import { stageById } from '../stages';
 
@@ -125,7 +125,7 @@ export const MORE_WEDGE: Drill[] = [
         dose: '左右各 10 下', check: '两块板的板尾没有互相踩到？',
         stuck: { why: '两只脚站得太近，板尾没有地方放。', fix: '两脚先站宽一点，再打开板头。' },
         demo: {
-          clip: { ...HERRINGBONE, slope: 0, fore: 0.02, pitch: 0, steps: [{ foot: 'L', from: 0.05, to: 0.4, side: 0.6, lift: 0.1 }, { foot: 'R', from: 0.55, to: 0.9, side: 0.6, lift: 0.1 }] },
+          clip: { ...HERRINGBONE, slope: 0, fore: 0.02, pitch: 0, steps: HERRINGBONE.steps!.map((s) => ({ ...s, fwd: 0, lift: 0.1 })) },
           beats: [[0, '抬左脚'], [0.4, '放下，踩内刃'], [0.52, '抬右脚'], [0.9, '放下，踩内刃']],
         },
       },
@@ -164,7 +164,7 @@ export const MORE_WEDGE: Drill[] = [
       '外侧板跟着抬起来，并到旁边。',
       '一小步一小步重复，直到拐过去。',
     ],
-    beats: [[0, '站稳，直着滑'], [0.05, '内脚先迈'], [0.11, '外脚跟上'], [0.165, '再迈一步'], [0.22, '再跟上'], [0.28, '再来一次'], [0.42, '站稳，滑一会儿'], [0.55, '换边，内脚先迈'], [0.61, '外脚跟上'], [0.665, '再迈一步'], [0.72, '再跟上'], [0.78, '再来一次'], [0.92, '站稳，滑一会儿']],
+    beats: [[0, '站稳，直着滑'], [0.035, '内脚先迈，外脚跟上'], [0.2, '一小步一小步，别停'], [0.44, '站稳，滑一会儿'], [0.535, '换边，内脚先迈'], [0.7, '一小步一小步，别停'], [0.94, '站稳，滑一会儿']],
     cues: [
       { say: '先站过去，再抬', feel: '要抬的那只脚已经空了，一提就起来。', view: 'front', part: 'hips', overlays: ['com'] },
       { say: '步子要小', feel: '板头每次只挪一只靴子那么长，板尾差不多不动。', view: 'top', part: 'feet' },
@@ -192,7 +192,7 @@ export const MORE_WEDGE: Drill[] = [
         focus: '原地转半圈', how: '平地上，板尾不动，板头一点点挪，转半圈，再转回来。',
         dose: '左右各 2 次', check: '转完以后，板尾差不多还在原地？',
         stuck: { why: '一步迈得太大，板尾跟着乱跑。', fix: '想象两块板尾钉在雪里，只挪板头。' },
-        demo: { clip: STAR, beats: [[0, '内侧板头先挪'], [0.06, '另一只跟上'], [0.12, '一次一个拳头宽'], [0.5, '换个方向挪回来'], [0.62, '板尾留在原地']] },
+        demo: { clip: STAR, beats: [[0, '内侧板头先挪'], [0.06, '另一只跟上'], [0.12, '一次一只靴子长'], [0.5, '换个方向挪回来'], [0.62, '板尾留在原地']] },
       },
       {
         focus: '往一边踏到停', how: '滑起来以后，往左踏步拐，拐到停。下一次往右。',
@@ -488,7 +488,7 @@ export const MORE_WEDGE: Drill[] = [
     back: 'wedge-stop',
     why: '国标 4 级就有这一项。倒着滑看不见脚，只能靠脚底感觉重量在哪，平衡进步很快。',
     terrain: { run: 'green', note: '又宽又缓、没什么人的绿道' },
-    motion: { kind: 'clip', spec: { ...BACKWARD, T: 5, speed: [[0, 1.4], [0.3, 2.1], [0.7, 1]], crossL: [[0, -13], [0.3, -8], [0.7, -16]], crossR: [[0, -13], [0.3, -8], [0.7, -16]], inner: [[0, 9], [0.3, 4], [0.7, 14]] } },
+    motion: { kind: 'clip', spec: BACKWARD_PACE },
     view: 'quarter',
     steps: [
       '横着站稳，看清身后没人，再把板尾慢慢转向山下。',

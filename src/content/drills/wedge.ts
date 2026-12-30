@@ -1,5 +1,5 @@
 import type { Drill } from '../types';
-import { GET_UP, HOP_GLIDE, SCOOTER, STAR } from '../moves';
+import { GET_UP, HOP_GLIDE, SCOOTER, STAR, WEDGE_ARC } from '../moves';
 import { BACKSEAT, BACKSEAT_CLIP, FALL_IN } from '../presets';
 import { stageById } from '../stages';
 
@@ -231,7 +231,7 @@ export const WEDGE: Drill[] = [
         stuck: { why: '用整只脚往外推，板头跟着动了。', fix: '想着脚尖钉在原地，只有脚跟往两边抹。' },
         demo: {
           clip: {
-            T: 4, loop: 'cycle', slope: 0, dir: 0, speed: 0,
+            T: 4, loop: 'cycle', slope: 0, dir: 0, speed: 0, stance: 0.24,
             wedge: [[0, 0], [0.12, 0], [0.42, 21], [0.6, 21], [0.9, 0]],
             flex: [[0, 0.22], [0.12, 0.2], [0.42, 0.36], [0.6, 0.36], [0.9, 0.22]],
           },
@@ -326,6 +326,10 @@ export const WEDGE: Drill[] = [
         focus: '踩右脚，往左转', how: '一次只做一个弯，转到自己停下来。然后换另一边。',
         dose: '左右各 4 个', check: '停住那一下，内脚一提就起来？',
         stuck: { why: '两只脚都在使劲，或者靠身体歪过去转。', fix: '停下来原地试：把右脚踩实，左脚轻到能抬起来，再出发。', see: 0 },
+        demo: {
+          clip: { ...WEDGE_ARC, loadR: [[0, 0.5], [0.12, 0.52], [0.28, 0.84], [0.8, 0.84], [0.88, 1], [0.96, 1], [1, 0.9]], liftL: [[0, 0], [0.87, 0], [0.91, 0.09], [0.95, 0.09], [0.99, 0]] },
+          beats: [[0, '两脚一样重'], [0.13, '踩实右脚'], [0.36, '踩住，等它转'], [0.76, '转到停'], [0.87, '内脚提一提，提得动']],
+        },
       },
       {
         focus: '踩住，数到二', how: '连着转，每次踩住外脚以后数两下，再换。',
@@ -336,6 +340,7 @@ export const WEDGE: Drill[] = [
         focus: '横过来，再换脚', how: '每个弯都转到板子横着雪道，速度降下来，再转下一个。',
         dose: '4 趟', check: '滑到底，速度和刚出发差不多？',
         stuck: { why: '弯只转了一半就换脚，板子一直朝着山下。', fix: '等板头指向雪道边，觉得快停下来了，再换脚。' },
+        demo: { turn: { A: 74, T: 12, v: 2.4, surge: 0.36 }, beats: [[0, '横着，慢慢换脚'], [0.1, '踩实外脚'], [0.26, '踩住，继续转'], [0.4, '横过来，慢下来了']] },
       },
       {
         focus: '左右弯一样大', how: '找一段宽道，滑完停下来回头看雪痕。',
@@ -400,6 +405,7 @@ export const WEDGE: Drill[] = [
         focus: '外手去够外靴', how: '弯中外侧手尽量往外靴伸，够不到也没关系。',
         dose: '3 趟', check: '伸手的时候，外脚踩得更实了？',
         stuck: { why: '弯腰往前够，重量跑到了脚尖，没有落到外脚。', fix: '从腰的侧面折下去，手贴着裤缝往下滑。' },
+        demo: { turn: { arms: 'touch', tilt: 26, ang: 0.8, out: 0.9, flexA: 0.5 }, beats: [[0, '两脚一样重'], [0.09, '外手往外靴伸'], [0.24, '贴着裤缝往下够'], [0.4, '慢慢回平']] },
       },
       {
         focus: '收起翅膀，照样踩外脚', how: '前半趟张开手臂，后半趟手放回身前，重量照样压外脚。',

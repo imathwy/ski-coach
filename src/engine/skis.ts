@@ -1,5 +1,5 @@
 import { BackSide, BufferAttribute, BufferGeometry, DynamicDrawUsage, Material, Mesh, MeshBasicMaterial } from 'three';
-import { SKI } from './body';
+import { SKI, skiHalfWidth } from './body';
 import { DEG, clamp, smooth } from './math';
 import { C } from './palette';
 import type { SkiPose } from './pose';
@@ -28,16 +28,7 @@ function stations(): number[] {
 }
 const S = stations();
 
-function halfWidth(s: number): number {
-  let w = SKI.waistHalf + (s * s) / (2 * SKI.sidecut);
-  const nose = 0.17;
-  const k = (s - (SKI.front - nose)) / nose;
-  if (k > 0) w = SKI.tipHalf * Math.pow(Math.max(0, 1 - Math.pow(k, 2.3)), 0.52);
-  const t = (-SKI.back + 0.05 - s) / 0.05;
-  if (t > 0) w = SKI.tailHalf * (1 - 0.3 * t * t * t);
-  return Math.max(0.004, w);
-}
-const HALF = S.map(halfWidth);
+const HALF = S.map(skiHalfWidth);
 
 /** 板底离雪面的高度：侧切压弯 + 板头翘起 */
 function rise(s: number, bend: number): number {

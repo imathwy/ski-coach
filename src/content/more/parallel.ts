@@ -153,7 +153,7 @@ export const MORE_PARALLEL: Drill[] = [
     back: 'cradle',
     why: '双手抱杖，管得住手，肩膀还是可能抢着转。杖放到身后，肩膀没法往前抢，只能让腿自己转。',
     terrain: { run: 'blue', note: '平整、人少的缓蓝道' },
-    motion: { kind: 'turns', spec: { ...demo, v: 4, arms: 'behind', plant: false } },
+    motion: { kind: 'turns', spec: { ...demo, v: 4, arms: 'behind', plant: false, sep: 0.95, ang: 0.85, tilt: 5 } },
     view: 'back',
     steps: [
       '停下来，手先退出腕带。两根杖并着，横放到身后，贴着腰。',
@@ -379,7 +379,7 @@ export const MORE_PARALLEL: Drill[] = [
         why: '膝盖锁在一起，两条腿没法各干各的。',
         fix: '膝盖之间留一个拳头的缝，手抬在身前。',
         view: 'front', part: 'chest',
-        turn: { stance: 0.12, ang: 0.05, tilt: -9, arms: 'wide' },
+        turn: { stance: 0.15, ang: 0.05, tilt: -9, arms: 'wide' },
       },
     ],
     runs: [
@@ -398,7 +398,7 @@ export const MORE_PARALLEL: Drill[] = [
         focus: '一个弯换一种', how: '宽，窄，刚刚好，每个弯都换。',
         dose: '3 趟', check: '弯的大小一直没变？',
         stuck: { why: '心思都在脚的距离上，弯就乱了。', fix: '先把弯数出来：“一、二、三”，脚跟着数字换。', see: 1 },
-        demo: { move: { kind: 'line', spec: demo, seq: [0.6, 0.14, 0.32, 0.6, 0.14, 0.32].map((stance) => ({ stance })) }, beats: [[0, '宽'], [0.167, '窄'], [0.333, '刚刚好'], [0.5, '宽'], [0.667, '窄'], [0.833, '刚刚好']] },
+        demo: { move: { kind: 'line', spec: demo, seq: [0.6, 0.15, 0.32, 0.6, 0.15, 0.32].map((stance) => ({ stance })) }, beats: [[0, '宽'], [0.167, '窄'], [0.333, '刚刚好'], [0.5, '宽'], [0.667, '窄'], [0.833, '刚刚好']] },
       },
     ],
     pass: ['三种站距都能连续滑 4 个弯', '不用想，就能回到最顺的那一种'],

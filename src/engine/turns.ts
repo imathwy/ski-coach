@@ -8,7 +8,7 @@
  *   p = 0.75 右弯弯中
  */
 import { ArmSpec, arm } from './arms';
-import { DEG, TAU, clamp, fract, keys, lerp, mod, plateau } from './math';
+import { DEG, TAU, clamp, fract, keys, lerp, mod, plateau, ramp } from './math';
 import type { Motion } from './motion';
 import { G, Hop, flight, hopping, integrate, leap, wedgeStance } from './path';
 import type { Channels, Side } from './pose';
@@ -51,6 +51,8 @@ export function mixInside(a: Inside | undefined, b: Inside | undefined, t: numbe
 export interface TurnSpec {
   T: number;
   v: number;
+  /** 快慢随弯变多少：板头朝山下时快这么多，横过来时慢这么多（0.2 = 两成） */
+  surge: number;
   /** 换弯时板头偏离滚落线的角度 */
   A: number;
   slope: number;
@@ -110,6 +112,7 @@ export interface TurnSpec {
 export const TURN: TurnSpec = {
   T: 7,
   v: 4.6,
+  surge: 0,
   A: 60,
   slope: 12,
   skid: 14,
@@ -143,6 +146,10 @@ export const TURN: TurnSpec = {
 const warpOf = (hold: number, p: number) => p - (hold / (2 * TAU)) * Math.sin(2 * TAU * p);
 const rateOf = (hold: number, p: number) => 1 - hold * Math.cos(2 * TAU * p);
 
+/** 此刻多快。过了滚落线一点点最快，刚换完弯最慢 */
+const SURGE_LAG = 0.03;
+const pace = (s: TurnSpec, p: number) => s.v * (1 - s.surge * Math.cos(2 * TAU * (p - SURGE_LAG)));
+
 /** 雪面支撑力的水平分量 / 法向分量。换弯留平板时，板子给不出侧向力，倾斜随之归零 */
 function support(s: TurnSpec, p: number): { gx: number; gz: number; dir: number } {
   const W = warpOf(s.hold, p);
@@ -151,11 +158,12 @@ function support(s: TurnSpec, p: number): { gx: number; gz: number; dir: number 
   const n = G * Math.cos(s.slope * DEG);
   const d = 0.25 - Math.abs(mod(p, 0.5) - 0.25);
   const flat = 1 - s.hold * Math.exp(-((d / 0.05) ** 2));
-  const side = s.v * rate;
+  const side = pace(s, p) * rate;
+  const along = (s.v * s.surge * 2 * TAU * Math.sin(2 * TAU * (p - SURGE_LAG))) / s.T;
   return {
     dir,
-    gx: ((side * Math.cos(dir)) / n) * flat,
-    gz: ((-side * Math.sin(dir) - G * Math.sin(s.slope * DEG)) / n) * flat,
+    gx: ((side * Math.cos(dir) + along * Math.sin(dir)) / n) * flat,
+    gz: ((along * Math.cos(dir) - side * Math.sin(dir) - G * Math.sin(s.slope * DEG)) / n) * flat,
   };
 }
 
@@ -279,7 +287,7 @@ export function turnChannels(s: TurnSpec, p: number): Channels {
     dir,
     dirL: dir,
     dirR: dir,
-    speed: s.v,
+    speed: pace(s, p),
     air: 0,
     bare: s.bare,
     printL: -1,
@@ -317,7 +325,7 @@ export function turns(spec: Partial<TurnSpec>): Motion {
   const path = integrate(
     s.T,
     (p) => -s.A * DEG * Math.cos(TAU * warpOf(s.hold, p)),
-    () => s.v,
+    (p) => pace(s, p),
   );
   const hop = jumps(s);
   return {
@@ -351,6 +359,11 @@ export interface Leg extends Partial<TurnSpec> {
   wait?: number;
 }
 
+/** 站多宽、八字开多大：弯里压着重量，脚挪不动，只在换弯、板子放平的那一小段里变 */
+const WIDTH = ['stance', 'wedge', 'spread'] as const;
+/** 换弯前后各留多少时间来变，占半个弯的几成 */
+const SHIFT = 0.17;
+
 /**
  * 大小、快慢一路在变的弯。seq 里每一项是半个弯，左右左右往下排，个数要成双。
  * over 盖在每一个弯上，错误动作用：别改 T、v、A，路线才不变
@@ -363,7 +376,7 @@ export function line(spec: Partial<TurnSpec>, seq: readonly Leg[], over: Partial
   let sum = 0;
   const starts = spans.map((x) => (sum += x) - x);
 
-  /** 此刻在第几个弯、滑到几成。大小和快慢从这个弯慢慢变到下一个弯 */
+  /** 此刻在第几个弯、滑到几成。大小和快慢从这个弯慢慢变到下一个弯，脚的距离等到换弯才变 */
   const state = (p: number) => {
     const t = mod(p, 1) * T;
     let i = legs.length - 1;
@@ -377,13 +390,25 @@ export function line(spec: Partial<TurnSpec>, seq: readonly Leg[], over: Partial
       const [x, y] = [a[n], b[n]];
       if (n !== 'T' && typeof x === 'number' && typeof y === 'number') (s as unknown as Record<string, number>)[n] = lerp(x, y, k);
     });
+    // 离哪一次换弯近，就看那一次：变到一半，正好是换弯
+    const early = t - starts[i] < spans[i] / 2;
+    const [from, to] = early ? [legs[(i + legs.length - 1) % legs.length], a] : [a, b];
+    const w = (SHIFT * Math.min(from.T, to.T)) / 2;
+    const near = ramp(early ? t - starts[i] : t - starts[i] - spans[i], -w, w);
+    for (const n of WIDTH) {
+      const [x, y] = [from[n], to[n]];
+      if (typeof x === 'number' && typeof y === 'number') s[n] = lerp(x, y, near);
+    }
     return { s, i, q, P: (i % 2) / 2 + q / 2 };
   };
   const dir = (p: number) => {
     const { s, P } = state(p);
     return -s.A * DEG * Math.cos(TAU * P);
   };
-  const speed = (p: number) => state(p).s.v;
+  const speed = (p: number) => {
+    const { s, P } = state(p);
+    return pace(s, P);
+  };
   const path = integrate(T, dir, speed);
   const n = G * Math.cos(base.slope * DEG);
   const down = G * Math.sin(base.slope * DEG);

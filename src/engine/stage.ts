@@ -247,8 +247,8 @@ export class Stage {
     }
     l.phase += dt / l.now.T;
     const c = turnChannels(l.now, fract(l.phase));
-    l.x += Math.sin(c.dir) * l.now.v * dt;
-    l.z += Math.cos(c.dir) * l.now.v * dt;
+    l.x += Math.sin(c.dir) * c.speed * dt;
+    l.z += Math.cos(c.dir) * c.speed * dt;
     // 慢慢拉回雪道中线，避免参数渐变后跑偏
     l.x *= 1 - 0.05 * dt;
     c.x = l.x;

@@ -35,7 +35,7 @@ export type ArmSpec =
   | 'dropped'
   | 'wide';
 
-const READY: ArmChannels = { hand: [0.33, -0.33, 0.35], toBoot: 0, toKnee: 0, press: 0, pole: { mode: 'free', dir: [0.14, -0.8, -0.52] } };
+const READY: ArmChannels = { hand: [0.33, -0.33, 0.35], toBoot: 0, toKnee: 0, toBack: 0, press: 0, pole: { mode: 'free', dir: [0.14, -0.8, -0.52] } };
 
 export interface ArmState {
   /** 转弯信号：+1 左弯弯中，-1 右弯弯中 */
@@ -79,7 +79,7 @@ export function arm(spec: ArmSpec, side: 'L' | 'R', st: ArmState): ArmChannels {
     case 'chest':
       return at([-0.07, -0.13 - 0.03 * (side === 'L' ? 1 : -1), 0.27]);
     case 'behind':
-      return at([0.2, -0.31, -0.38], { mode: 'bar', row });
+      return at([0.23, -0.31, -0.24], { mode: 'bar', row }, { toBack: 1 });
     case 'knees':
       return at([0.22, -0.42, 0.24], READY.pole, { toKnee: 1 });
     case 'press':
