@@ -1,9 +1,9 @@
-/** 条件不好的时候：断网、网慢、旧标签页没关、存不了、没有 WebGL、没有脚本、减弱动态效果 */
+/** 条件不好的时候：断网、网慢、旧标签页没关、存不了、夜间模式、没有 WebGL、没有脚本、减弱动态效果 */
 import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { serve } from '../../scripts/serve.mjs';
-import { env, open, ready, setup, text } from './browser.mjs';
+import { SAFARI, env, open, ready, setup, text } from './browser.mjs';
 
 setup();
 
@@ -162,6 +162,23 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await page.click('button:text-is("并进来")');
     assert.match(await text(page, '.keep'), /关掉页面就没了/);
     await ctx.close();
+  });
+
+  it('手机开着夜间模式，浏览器还要强行反色：颜色一点不变，雪上看得清', async () => {
+    const shots = [];
+    for (const dark of [false, true]) {
+      const { page, ctx } = await open('icon.svg', { colorScheme: dark ? 'dark' : 'light', reducedMotion: 'reduce' });
+      if (dark && !SAFARI) await (await ctx.newCDPSession(page)).send('Emulation.setAutoDarkModeOverride', { enabled: true });
+      for (const [i, path] of ['go/stork/', 'about/'].entries()) {
+        await page.goto(env.site.url + path);
+        await page.waitForLoadState('networkidle');
+        await page.evaluate(() => document.fonts.ready);
+        if (path === 'about/') await page.click('button:text-is("粘贴进度")');
+        (shots[i] ??= []).push(await page.screenshot());
+      }
+      await ctx.close();
+    }
+    for (const [light, dark] of shots) assert.ok(light.equals(dark), '夜间模式下颜色变了');
   });
 
   it('系统要求减弱动态效果：小人先停着', async () => {

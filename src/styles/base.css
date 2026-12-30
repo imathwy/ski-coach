@@ -4,6 +4,8 @@
   box-sizing: border-box;
 }
 html {
+  /* 声明深色也管得了，浏览器和微信的夜间模式才不会自作主张把页面反色：雪地画面不会跟着变，字就看不清了。颜色全由这里定，深色下照样是浅色 */
+  color-scheme: light dark;
   background: var(--snow);
   color: var(--pine);
   -webkit-text-size-adjust: 100%;
