@@ -176,14 +176,14 @@ export function GoPage({ d }: { d: Drill }) {
     };
   }, [screen, voice, say]);
 
-  // 换一屏，就从标题重新读起；底色也跟着换
-  useEffect(() => {
+  // 换一屏，就从标题重新读起；底色也跟着换。赶在画出来之前，不然会闪一下上一屏的底色和提示条
+  useLayoutEffect(() => {
     document.documentElement.dataset.tone = screen === 'ride' ? 'pocket' : 'snowgo';
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', screen === 'ride' ? '#06201A' : '#FFD21F');
     window.scrollTo(0, 0);
     title.current?.focus({ preventScroll: true });
   }, [screen, s.value.step]);
-  useEffect(
+  useLayoutEffect(
     () => () => {
       delete document.documentElement.dataset.tone;
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#F4F8FB');
