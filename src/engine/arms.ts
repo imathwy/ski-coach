@@ -39,6 +39,8 @@ export type ArmSpec =
   | 'dropped'
   /** 错误示范：点完杖，那只手留在身后，过半拍才回来 */
   | 'trail'
+  /** 错误示范：起跳时两只手往上甩 */
+  | 'fling'
   | 'wide';
 
 const READY: ArmChannels = { hand: [0.33, -0.33, 0.35], toBoot: 0, toKnee: 0, toBack: 0, press: 0, pole: { mode: 'free', dir: [0.14, -0.8, -0.52] }, pin: 0, spot: [0, 0] };
@@ -62,6 +64,8 @@ export interface ArmState {
   turn: number;
   /** 这只手在点杖；不点就没有 */
   tap?: Tap | null;
+  /** 正在跳：0 = 还站着，1 = 刚蹬起来 */
+  hop?: number;
 }
 
 /** 手端在哪，杖尖落在手的外侧、前方多远（米）。不写前方多远，就按杖长算 */
@@ -148,7 +152,8 @@ export function arm(spec: ArmSpec, side: Side, st: ArmState): ArmChannels {
     case 'behind':
       return at([0.23, -0.31, -0.24], { mode: 'bar', row }, { toBack: 1 });
     case 'knees':
-      return at([0.22, -0.42, 0.24], READY.pole, { toKnee: 1 });
+      // 弯外侧的手按实，里侧的手抬起来一点，看得出在按哪边
+      return at([0.24, -0.36, 0.3], READY.pole, { toKnee: 1 - 0.6 * inn });
     case 'press':
       return at([0.24, -0.42, 0.24], READY.pole, { toKnee: 1, press: out - inn });
     case 'raise': {
@@ -169,6 +174,8 @@ export function arm(spec: ArmSpec, side: Side, st: ArmState): ArmChannels {
       const behind = at(mix3(READY.hand as V3, [0.4, -0.42, -0.24], ramp(inn, 0, 0.6)));
       return st.tap ? tap(st.tap, TOUCH.one, behind) : behind;
     }
+    case 'fling':
+      return at(mix3([0.4, -0.38, 0.16], [0.6, 0.32, 0.24], st.hop ?? 0), { mode: 'free', dir: [0.3, -0.72, -0.62] });
     case 'wide': {
       const open = at([0.52, -0.12, 0.05], { mode: 'free', dir: [0.35, -0.6, -0.7] });
       return st.tap ? tap(st.tap, TOUCH.wide, open) : open;

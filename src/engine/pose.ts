@@ -82,6 +82,8 @@ export interface Channels {
   torsoLean: number;
   torsoYaw: number;
   headYaw: number;
+  /** 低头多少（弧度），0 = 平视 */
+  nod: number;
   fore: number;
   pitch: number;
   /** 雪面支撑力的方向（水平分量 / 法向分量）。重心必须落在这条线上，人才站得住 */
@@ -305,8 +307,10 @@ export function solvePose(ch: Channels): Pose {
 
     const waist = mad(pelvis, upP, BODY.lumbar);
     const neck = mad(waist, upT, BODY.thorax);
-    const headUp = norm(mix3(UP, upS, 0.35));
-    const headFrame = frameFrom(headUp, headingFwd(ch.headYaw));
+    const look = headingFwd(ch.headYaw);
+    const level = norm(mix3(UP, upS, 0.35));
+    const headUp = ch.nod ? norm(mad(mul(level, Math.cos(ch.nod)), look, Math.sin(ch.nod))) : level;
+    const headFrame = frameFrom(headUp, look);
     const head = add(mad(neck, norm(mix3(upS, UP, 0.5)), BODY.neck + BODY.headR * 0.6), mul(headFrame.fwd, 0.035));
 
     const arms = {} as Record<Side, ArmPose>;

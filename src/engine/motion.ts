@@ -10,9 +10,9 @@ export * from './clip';
 
 export type Loop = 'cycle' | 'once';
 
-/** 摆在雪上的东西：横放的杖，或者短桩 */
+/** 摆在雪上的东西：横放的杖、短桩，或者用杖尖划的一条横线 */
 export interface Prop {
-  kind: 'bar' | 'stub';
+  kind: 'bar' | 'stub' | 'line';
   at: [x: number, z: number];
 }
 

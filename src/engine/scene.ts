@@ -54,6 +54,7 @@ function corduroy(): CanvasTexture {
 
 const RUN_COLOR = { flat: C.runGreen, green: C.runGreen, blue: C.runBlue, black: C.runBlack } as const;
 export type Run = keyof typeof RUN_COLOR;
+const KINDS = ['bar', 'stub', 'line'] as const satisfies readonly Prop['kind'][];
 
 export class Hill {
   readonly scene = new Scene();
@@ -129,6 +130,7 @@ export class Hill {
     this.props = {
       bar: prop(new CylinderGeometry(0.016, 0.016, 1.24, 8).rotateZ(Math.PI / 2).translate(0, 0.022, 0), C.pine),
       stub: prop(new CylinderGeometry(0.024, 0.036, 0.42, 12).translate(0, 0.21, 0), 0xff7a3c),
+      line: prop(new PlaneGeometry(2.4, 0.045).rotateX(-Math.PI / 2).translate(0, 0.004, 0), 0x7fa3b8),
     };
   }
 
@@ -145,7 +147,7 @@ export class Hill {
   lay(m: Pick<Motion, 'props' | 'drift' | 'loop'>) {
     this.laid = m;
     this.lastTile = NaN;
-    for (const k of ['bar', 'stub'] as const) this.props[k].visible = !!m.props?.some((o) => o.kind === k);
+    for (const k of KINDS) this.props[k].visible = !!m.props?.some((o) => o.kind === k);
   }
 
   toWorld(x: number, y: number, z: number, out: Vector3): Vector3 {
@@ -207,16 +209,16 @@ export class Hill {
   /** 摆的东西跟着循环往山下重复：身后留一点，身前多摆一些 */
   private place(z: number) {
     const { props = [], loop, drift } = this.laid;
-    const seat = { bar: 0, stub: 0 };
+    const seat = { bar: 0, stub: 0, line: 0 };
     for (const o of props) {
       const lap = loop === 'cycle' ? Math.max(1, drift[1]) : Infinity;
       const [from, to] = lap === Infinity ? [0, 0] : [Math.ceil((z - 12 - o.at[1]) / lap), Math.floor((z + 28 - o.at[1]) / lap)];
       for (let k = from; k <= to && seat[o.kind] < Hill.PROPS; k++) {
-        this.m4.compose(this.pv.set(o.at[0] + drift[0] * k, 0, o.at[1] + drift[1] * k), o.kind === 'bar' ? this.turn.identity() : this.q, this.sv.setScalar(1));
+        this.m4.compose(this.pv.set(o.at[0] + drift[0] * k, 0, o.at[1] + drift[1] * k), o.kind === 'stub' ? this.q : this.turn.identity(), this.sv.setScalar(1));
         this.props[o.kind].setMatrixAt(seat[o.kind]++, this.m4);
       }
     }
-    for (const k of ['bar', 'stub'] as const) {
+    for (const k of KINDS) {
       this.props[k].count = seat[k];
       this.props[k].instanceMatrix.needsUpdate = true;
     }

@@ -95,6 +95,8 @@ export interface TurnSpec {
   late?: boolean;
   /** 边转边踏步，每个循环踏多少步 */
   steps?: number;
+  /** 踏步抬脚时，板尾抬高多少度。负的就是板头翘着、板尾拖着 */
+  stepTail?: number;
   /** 换弯处放慢，留出平板滑行的时间 0..0.9 */
   hold: number;
   /** 内侧板少立多少度（A 字腿，错误动作用） */
@@ -292,13 +294,20 @@ export function turnChannels(s: TurnSpec, p: number, beat?: Beat): Channels {
     liftL = 0.13 * upL;
     loadR = keys([[0.0, 0.04], [0.17, 0.04], [0.29, 0.86], [0.5, 0.96], [0.67, 0.96], [0.79, 0.14]], 1)(P);
   }
+  let wobble = 0;
   if (s.steps) {
     const k = fract(P * s.steps);
     const upL = Math.max(0, Math.sin(TAU * k));
     const upR = Math.max(0, -Math.sin(TAU * k));
-    liftL = 0.13 * upL;
-    liftR = 0.13 * upR;
-    bias = 0.5 + 0.18 * loadShape + 0.1 * Math.sin(TAU * k);
+    // 踏得越慢，步子越大，身体越要整个移到那只脚上方，一步一晃
+    const big = clamp(14 / s.steps, 0.6, 2.6);
+    liftL = liftR = 0.075 + 0.055 * big;
+    liftL *= upL;
+    liftR *= upR;
+    wobble = 5 * DEG * Math.max(0, big - 1) * Math.sin(TAU * k);
+    pitchL = (s.stepTail ?? 0) * DEG * upL;
+    pitchR = (s.stepTail ?? 0) * DEG * upR;
+    bias = 0.5 + 0.18 * loadShape + 0.1 * big * Math.sin(TAU * k);
     loadR = 0.5 + 0.48 * Math.sin(TAU * k);
     const open = 7 * DEG * Math.sign(sig);
     yawL += open * upL;
@@ -317,7 +326,7 @@ export function turnChannels(s: TurnSpec, p: number, beat?: Beat): Channels {
 
   const flex = s.flexA + (s.flexT - s.flexA) * (0.5 + 0.5 * Math.cos(2 * TAU * (W - s.flexLag)));
   const torsoYaw = yaw * (1 - s.sep) + s.twist * DEG * sig;
-  const torsoLean = lean * (1 - s.ang) - s.tilt * DEG * rel;
+  const torsoLean = lean * (1 - s.ang) - s.tilt * DEG * rel - wobble;
 
   // 眼睛先到：头总是比板子早一点转向要去的地方
   const ahead = -s.A * DEG * Math.cos(TAU * warpOf(s.hold, p + 0.07));
@@ -353,6 +362,7 @@ export function turnChannels(s: TurnSpec, p: number, beat?: Beat): Channels {
     torsoLean,
     torsoYaw,
     headYaw: torsoYaw * 0.5 + ahead * 0.32,
+    nod: 0,
     fore: s.fore,
     pitch: s.pitch,
     gx,

@@ -1,6 +1,6 @@
 /** 单段动作：每个量各写一串关键帧。两块板各走各的动作（爬坡、蹬冰、葫芦步）也在这里 */
 import { ArmSpec, Tap, arm, pushing, tapping, touchOf, touchSpot } from './arms';
-import { DEG, Key, V3, clamp, headingFwd, headingLeft, keys, mod, smooth } from './math';
+import { DEG, Key, V3, clamp, headingFwd, headingLeft, keys, mod, smooth, ramp } from './math';
 import type { Loop, Motion, Prop } from './motion';
 import { G, Hop, N, hopping, integrate, leap, sample, wedgeStance } from './path';
 import type { Channels, Side } from './pose';
@@ -47,6 +47,8 @@ export interface ClipSpec {
   /** 上身朝向（度，绝对值，0 = 山下） */
   torso?: Track;
   head?: Track;
+  /** 低头多少度，0 = 平视 */
+  nod?: Track;
   loadR?: Track;
   flex?: Track;
   fore?: Track;
@@ -255,9 +257,10 @@ function walk(c: ClipSpec, dir: Fn, speed: Fn, base: Record<Side, Fn>, stance: n
       return clamp((p - a) / Math.max(1e-6, b - a), 0, 1);
     };
   };
-  /** 抬哪只脚，重量就在另一只脚上 */
+  /** 抬哪只脚，重量就在另一只脚上。只走一遍的动作，迈第一步以前、走完以后，两脚一起站 */
+  const both = (list: Key[]): Key[] => (wrap ? list : [[Math.max(0, list[0][0] - 0.35 / c.T), 0.5], ...list, [Math.min(1, list[list.length - 1][0] + 0.45 / c.T), 0.5]]);
   const load = steps.length
-    ? keys([...steps].sort((a, b) => a.from - b.from).flatMap((x): Key[] => [[x.from, x.foot === 'L' ? 1 : 0], [x.to, x.foot === 'L' ? 1 : 0]]), wrap ? 1 : undefined)
+    ? keys(both([...steps].sort((a, b) => a.from - b.from).flatMap((x): Key[] => [[x.from, x.foot === 'L' ? 1 : 0], [x.to, x.foot === 'L' ? 1 : 0]])), wrap ? 1 : undefined)
     : () => 0.5;
   return {
     drift: [mid('x', N) - mid('x', 0), mid('z', N) - mid('z', 0)] as [number, number],
@@ -292,6 +295,7 @@ export function clip(c: ClipSpec): Motion {
   const torsoLean = track(c.torsoLean, 0);
   const torso = c.torso === undefined ? (p: number) => yaw(p) * 0.5 : track(c.torso, 0);
   const head = c.head === undefined ? (p: number) => torso(p) * 0.7 : track(c.head, 0);
+  const nod = track(c.nod, 0);
   const loadR = c.loadR === undefined && feet ? feet.load : track(c.loadR, 0.5);
   const flex = track(c.flex, 0.3);
   const fore = track(c.fore, 0);
@@ -311,6 +315,12 @@ export function clip(c: ClipSpec): Motion {
   const path = feet ? null : integrate(c.T, (p) => dir(p) * DEG, speed);
   const force = c.still && path ? { gx: (p: number) => -path.x(p) / 0.85, gz: () => 0 } : clipForce(c, dir, speed);
   const hop = hopping(c.hops, c.T, c.loop === 'cycle');
+  /** 起跳时手往上甩到几成：蹬起来甩到最高，落地再放下 */
+  const flung = (p: number) =>
+    (c.hops ?? []).reduce((most, [from]) => {
+      const t = (per ? mod(p - from + 0.5, 1) - 0.5 : p - from) * c.T;
+      return Math.max(most, ramp(t, -0.24, 0.08) * (1 - ramp(t, 0.22, 0.75)));
+    }, 0);
   /** 站着不滑，板子才会在雪上印出一格一格 */
   const prints = !!feet && c.speed === 0;
 
@@ -354,8 +364,8 @@ export function clip(c: ClipSpec): Motion {
       const k = push ? push(p) : 0;
       return {
         ...b,
-        armL: { ...(push ? pushing(k, tL) : arm(arms, 'L', { turn: sig, tap: tL })), empty: !hasPoles },
-        armR: { ...(push ? pushing(k, tR) : arm(arms, 'R', { turn: sig, tap: tR })), empty: !hasPoles },
+        armL: { ...(push ? pushing(k, tL) : arm(arms, 'L', { turn: sig, tap: tL, hop: flung(p) })), empty: !hasPoles },
+        armR: { ...(push ? pushing(k, tR) : arm(arms, 'R', { turn: sig, tap: tR, hop: flung(p) })), empty: !hasPoles },
       };
     },
   };
@@ -392,6 +402,7 @@ export function clip(c: ClipSpec): Motion {
         torsoLean: torsoLean(p) * DEG,
         torsoYaw: torso(p) * DEG,
         headYaw: head(p) * DEG,
+        nod: nod(p) * DEG,
         fore: fore(p),
         pitch: pitch(p),
         gx: force.gx(p) + sit(p) * Math.cos(y),
