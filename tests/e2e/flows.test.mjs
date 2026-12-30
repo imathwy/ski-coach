@@ -584,6 +584,8 @@ describe('功能', { concurrency: 4 }, () => {
 
   it('首页：标题、小人、卡片说的总是同一级；练习都过了，就去对过关标准', async () => {
     const { page, ctx, errors } = await open('go/stork/');
+    // 站点放在哪个地址下都要对：绑了自己的域名，前面就没有 /ski-coach/
+    const base = new URL(env.site.url).pathname;
     const seen = async () => ({ level: await text(page, '.hero-info h2'), at: await page.locator('.levels input').inputValue(), card: await text(page, '.next-drill strong'), go: await page.locator('.next-act .btn').getAttribute('href') });
     const keep = (p) => page.evaluate((p) => localStorage.setItem('yitang.progress', JSON.stringify(p)), p);
     const log = (last, runs, passed) => ({ last, times: 1, runs, ...(passed ? { passed: last } : {}) });
@@ -593,32 +595,32 @@ describe('功能', { concurrency: 4 }, () => {
     await keep({ v: 1, stage: 'parallel', drills: {} });
     await page.goto(env.site.url);
     await page.waitForSelector('.next-how:has-text("今天没滑完")');
-    assert.deepEqual(await seen(), { level: '鹤弯', at: '4', card: '鹤弯', go: '/ski-coach/s/stork/' });
+    assert.deepEqual(await seen(), { level: '鹤弯', at: '4', card: '鹤弯', go: `${base}s/stork/` });
     // 自己拨到别的级别，就听自己的
     await page.locator('.levels input').focus();
     await page.keyboard.press('ArrowRight');
-    assert.deepEqual(await seen(), { level: '换弯与小弯', at: '5', card: '换弯平板一拍', go: '/ski-coach/s/transition/' });
+    assert.deepEqual(await seen(), { level: '换弯与小弯', at: '5', card: '换弯平板一拍', go: `${base}s/transition/` });
 
     // 前几天练的：最近的那个看日期，不看存在哪
     await page.evaluate(() => localStorage.removeItem('yitang.session'));
     await keep({ v: 1, stage: 'stork', drills: { stork: log('2026-01-09', ['y', null, null, null]), 'one-foot': log('2026-01-02', ['y', null, null]), glide: log('2026-01-03', ['y', null, null, null]) } });
     await page.reload();
     await page.waitForSelector('.next-how:has-text("上次练到一半")');
-    assert.deepEqual(await seen(), { level: '鹤弯', at: '4', card: '鹤弯', go: '/ski-coach/s/stork/' });
+    assert.deepEqual(await seen(), { level: '鹤弯', at: '4', card: '鹤弯', go: `${base}s/stork/` });
 
     // 四个练习都过了，标准还没对：先对标准，不推下一级的练习
     const done = Object.fromEntries(['parallel', 'cradle', 'thousand-steps', 'hockey-stop'].map((id) => [id, log('2026-01-09', ['y', 'y', 'y', 'y'], true)]));
     await keep({ v: 1, stage: 'parallel', drills: done });
     await page.reload();
     await page.waitForSelector('.next-how:has-text("都过了")');
-    assert.deepEqual(await seen(), { level: '平行式', at: '3', card: '对一遍过关标准', go: '/ski-coach/s/parallel/#exam' });
+    assert.deepEqual(await seen(), { level: '平行式', at: '3', card: '对一遍过关标准', go: `${base}s/parallel/#exam` });
     await page.click('.next-act .btn');
     await page.waitForSelector('#exam');
     // 标准也对完了：首页跟着到下一级。再拨回来，会说这一级过关了，往上练哪一级
     for (const box of await page.locator('.ticks input').all()) await box.check();
     await page.goto(env.site.url);
     await page.waitForSelector('.next-how:has-text("先练这个")');
-    const up = { card: '单脚直滑', go: '/ski-coach/s/stork/' };
+    const up = { card: '单脚直滑', go: `${base}s/stork/` };
     assert.deepEqual(await seen(), { level: '鹤弯', at: '4', ...up });
     await page.locator('.levels input').focus();
     await page.keyboard.press('ArrowLeft');
