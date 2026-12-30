@@ -86,8 +86,15 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await page.click('.go-close');
     await page.locator('.update').waitFor();
 
+    // 按钮点下去变成什么样，先记下来：页面马上要重新打开。
+    // 要用真的点击：在页面里直接触发，会正好撞上刚回到这一页时要的图，挂着调试器的浏览器有时就要等 30 秒才换
+    await page.evaluate(() => {
+      const yes = document.querySelector('.update button');
+      yes.addEventListener('click', () => (sessionStorage.said = `${yes.textContent}，${yes.disabled}`));
+    });
     await page.click('.update button');
     await page.waitForSelector('meta[name="release"]', { state: 'attached' });
+    assert.equal(await page.evaluate(() => sessionStorage.said), '正在换，true', '点了马上有反应，不能再点');
     assert.deepEqual(await page.evaluate(() => caches.keys()), ['yitang-next']);
     await ctx.close();
   });

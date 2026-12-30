@@ -1,0 +1,81 @@
+/** 离线脚本放进假的环境里跑，专看网卡住的时候。真浏览器里的流程在 tests/e2e/conditions.test.mjs */
+import { readFileSync } from 'node:fs';
+import { expect, it, vi } from 'vitest';
+
+type Handler = (e: object) => void;
+const ORIGIN = 'https://example.com';
+const src = readFileSync('scripts/sw.js', 'utf8').replace('__BASE__', '/ski-coach/').replace('__FILES__', '[]');
+
+/** 开着的频道。发消息的那一个自己收不到 */
+class Channel {
+  static all: Channel[] = [];
+  onmessage?: () => void;
+  constructor() {
+    Channel.all.push(this);
+  }
+  postMessage() {
+    for (const c of Channel.all) if (c !== this) c.onmessage?.();
+  }
+}
+
+/** 装上离线脚本，缓存是空的，网一直卡着：started = 图下到一半才卡住；channel = 浏览器有没有频道 */
+function worker({ started = false, channel = true } = {}) {
+  const on: Record<string, Handler> = {};
+  const caches = { match: async () => undefined, open: async () => ({ put: async (_: Request, res: Response) => void (await res.arrayBuffer()) }) };
+  const fetch = async (_: Request, o: RequestInit = {}) => {
+    const stopped = new Promise<never>((_, no) => o.signal?.addEventListener('abort', () => no(new Error('停了'))));
+    if (!started) return stopped;
+    const body = new ReadableStream({ start: (c) => void stopped.catch((e) => c.error(e)) });
+    return Object.defineProperty(new Response(body), 'type', { value: 'basic' });
+  };
+  const self = { addEventListener: (name: string, f: Handler) => (on[name] = f), skipWaiting: vi.fn(), ...(channel ? { BroadcastChannel: Channel } : {}) };
+  new Function('self', 'caches', 'fetch', 'location', src)(self, caches, fetch, { origin: ORIGIN });
+  /** 页面要一个文件：给页面的回答，还有没做完的事 */
+  const ask = (path: string) => {
+    let answer!: Promise<Response>;
+    const work: Promise<unknown>[] = [];
+    on.fetch({ request: new Request(`${ORIGIN}/ski-coach/${path}`), respondWith: (p: Promise<Response>) => (answer = p), waitUntil: (p: Promise<unknown>) => work.push(p) });
+    return { answer, work };
+  };
+  return { ask, self, skip: () => on.message({ data: 'skip' }) };
+}
+
+/** 等一小会儿，看这件事完了没有 */
+const settled = (p: Promise<unknown>) => Promise.race([p.then(() => true, () => true), new Promise((done) => setTimeout(done, 50, false))]);
+
+// 手上有东西没下完，浏览器就不让新版本接手，点了“更新”半天没动静
+it('要换新版本了：旧版还没来的图不等了，先给空白图', async () => {
+  const [old, next] = [worker(), worker()];
+  const { answer } = old.ask('posters/cradle.webp');
+  expect(await settled(answer), '平时网慢，要一直等').toBe(false);
+  next.skip();
+  expect(next.self.skipWaiting).toHaveBeenCalled();
+  expect(await settled(answer)).toBe(true);
+  expect((await answer).headers.get('content-type')).toBe('image/svg+xml');
+  // 只停手上的。之后再要的图照常下载
+  expect(await settled(old.ask('posters/stork.webp').answer)).toBe(false);
+});
+
+it('要换新版本了：下到一半的图也停掉，存缓存的那一头跟着停', async () => {
+  const [old, next] = [worker({ started: true }), worker()];
+  const { answer, work } = old.ask('posters/cradle.webp');
+  await answer;
+  expect(work).toHaveLength(1);
+  expect(await settled(work[0])).toBe(false);
+  next.skip();
+  expect(await settled(work[0])).toBe(true);
+});
+
+it('别的文件不停：可能是别的标签页正开着的一页', async () => {
+  const [old, next] = [worker(), worker()];
+  const { answer } = old.ask('licenses/three.js-MIT.txt');
+  next.skip();
+  expect(await settled(answer)).toBe(false);
+});
+
+it('Safari 15.4 以前没有频道：停不了，别的照旧', async () => {
+  const { ask, self, skip } = worker({ channel: false });
+  expect(await settled(ask('posters/cradle.webp').answer)).toBe(false);
+  skip();
+  expect(self.skipWaiting).toHaveBeenCalled();
+});

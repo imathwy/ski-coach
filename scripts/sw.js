@@ -4,6 +4,15 @@ const BASE = '__BASE__';
 const SHELL = BASE + '__SHELL__';
 const FILES = __FILES__;
 const BLANK = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="750"/>';
+/** 用来停掉还没下完的图：手上有东西没下完，浏览器就不让新版本接手 */
+let halt = new AbortController();
+/** 新旧两版之间传话。不能用 postMessage：它会叫醒睡着的旧版，又要等 30 秒才换得过去。Safari 15.4 才有频道，更早的没法停，只能等 */
+const peers = self.BroadcastChannel && new self.BroadcastChannel('yitang');
+if (peers)
+  peers.onmessage = () => {
+    halt.abort();
+    halt = new AbortController();
+  };
 
 self.addEventListener('install', (e) => {
   // 绕过 HTTP 缓存，避免拿到旧文件
@@ -37,7 +46,9 @@ async function reopen(open) {
 }
 
 self.addEventListener('message', (e) => {
-  if (e.data === 'skip') self.skipWaiting();
+  if (e.data !== 'skip') return;
+  peers?.postMessage('');
+  self.skipWaiting();
 });
 
 self.addEventListener('fetch', (e) => {
@@ -50,11 +61,12 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   // 其他文件：缓存里有就用，没有就下载并存起来（主要是练习的静态图）
+  const poster = url.pathname.startsWith(BASE + 'posters/');
   e.respondWith(
     caches.match(request, { ignoreSearch: true }).then(
       (hit) =>
         hit ??
-        fetch(request)
+        fetch(request, poster ? { signal: halt.signal } : {})
           .then((res) => {
             if (res.ok && res.type === 'basic') {
               const copy = res.clone();
@@ -64,7 +76,7 @@ self.addEventListener('fetch', (e) => {
           })
           .catch((err) => {
             // 断网时打开没看过的练习：静态图取不到，先给空白图，3D 画面马上会盖上来
-            if (url.pathname.startsWith(BASE + 'posters/')) return new Response(BLANK, { headers: { 'content-type': 'image/svg+xml' } });
+            if (poster) return new Response(BLANK, { headers: { 'content-type': 'image/svg+xml' } });
             throw err;
           }),
     ),

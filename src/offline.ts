@@ -31,7 +31,11 @@ export async function register() {
     const yes = document.createElement('button');
     yes.type = 'button';
     yes.textContent = '更新';
-    yes.onclick = swap;
+    yes.onclick = () => {
+      yes.disabled = true;
+      yes.textContent = '正在换';
+      swap();
+    };
     bar.append(text, yes);
     document.body.append(bar);
   };
