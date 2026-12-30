@@ -8,6 +8,8 @@
 
 ## [未发布]
 
+## [1.5.0] - 2026-12-31
+
 ### 新增
 
 - 以后换了域名，打开过旧地址的手机会提示“网站换地址了”，点一下就带着练习进度过去。原来会一直停在离线存着的旧版，也不再有更新。新网站真能用了才提示；点的时候没信号，就留在原地。iPhone 主屏幕上的图标各存各的进度，会把新地址和进度一起复制好，再告诉你怎么搬。
@@ -250,7 +252,8 @@
 - 查毛病：从 12 种常见感觉反查原因、改法和该做的练习。
 - 离线可用，可以放到手机主屏幕。进度只存在本机，能复制成链接带到另一台设备。
 
-[未发布]: https://github.com/imathwy/ski-coach/compare/v1.4.1...HEAD
+[未发布]: https://github.com/imathwy/ski-coach/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/imathwy/ski-coach/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/imathwy/ski-coach/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/imathwy/ski-coach/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/imathwy/ski-coach/compare/v1.2.1...v1.3.0
