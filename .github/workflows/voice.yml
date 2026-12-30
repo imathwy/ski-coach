@@ -1,0 +1,123 @@
+# 改了 src/content/voice.ts 里的话以后，把改过的句子重新合成。没改的不动。
+# 在 Actions 页面手动运行，或者推到 make-voice 分支。做好的文件在这次运行的 voice 产物里，解开放回仓库再提交
+name: Voice
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [make-voice]
+
+permissions: {}
+
+concurrency:
+  group: voice-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lines:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      model: ${{ steps.voice.outputs.model }}
+      revision: ${{ steps.voice.outputs.revision }}
+      parts: ${{ steps.voice.outputs.parts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node tools/run-ts.mjs tools/voice/export.ts
+      - id: voice
+        run: |
+          jq -r '"model=" + .model, "revision=" + .revision' tools/voice/voice.json >> "$GITHUB_OUTPUT"
+          python3 tools/voice/lines.py >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lines
+          path: .work/voice/lines.json
+          include-hidden-files: true
+          retention-days: 3
+
+  # 没有显卡，合成得慢，所以分给好几台机器同时做，全部重做是二十台
+  say:
+    needs: lines
+    if: needs.lines.outputs.parts != '[]'
+    name: say ${{ matrix.job.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.lines.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: tools/voice/requirements.txt
+      # qwen-tts 还要装一整套演示网页，这里用不上
+      - run: pip install -r tools/voice/requirements.txt && pip install --no-deps qwen-tts==0.1.1
+      - name: Download the model
+        env:
+          MODEL: ${{ needs.lines.outputs.model }}
+          REVISION: ${{ needs.lines.outputs.revision }}
+        run: hf download "$MODEL" --revision "$REVISION" --local-dir .work/voice/model
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lines
+          path: .work/voice
+      - run: python tools/voice/make.py --model .work/voice/model --who ${{ matrix.job.who }} --part ${{ matrix.job.part }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wav-${{ matrix.job.name }}
+          path: .work/voice/wav
+          include-hidden-files: true
+          retention-days: 3
+
+  pack:
+    needs: [lines, say]
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: tools/voice/requirements.txt
+      - run: pip install -r tools/voice/requirements.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lines
+          path: .work/voice
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: wav-*
+          merge-multiple: true
+          path: .work/voice/wav
+      - run: python tools/voice/pack.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: voice
+          path: |
+            public/voice
+            src/content/voice-files.json
+            tools/voice/made.json
+          if-no-files-found: error
+          retention-days: 14

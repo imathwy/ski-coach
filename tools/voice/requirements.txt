@@ -1,0 +1,15 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.14.1+cpu
+torchaudio==2.11.1+cpu
+transformers==4.57.3
+accelerate==1.12.0
+huggingface-hub==0.36.2
+librosa==0.11.0
+soundfile==0.14.0
+sox==1.5.0
+onnxruntime==1.23.2
+einops==0.8.2
+numpy==2.2.6
+scipy==1.15.3
+lameenc==1.9.0
+pyloudnorm==0.2.0
