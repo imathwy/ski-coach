@@ -17,16 +17,17 @@ export function pack(p: Progress): string {
   return `1~${p.stage ?? ''}~.${body.length}~${body}`;
 }
 
-/** 收下整条链接，或者只有后面那一段。whole：没有被截断。认不出来就返回 null */
-export function unpack(text: string): { from: Progress; whole: boolean } | null {
-  // 聊天软件会在中间换行，也会把 ~ 写成 %7E
-  const flat = text.replace(/\s+/g, '').replace(/%7e/gi, '~');
+/** 收下整条链接，或者只有后面那一段。whole：没有被截断；旧链接没有字数，说不准，是 null。认不出来就返回 null */
+export function unpack(text: string): { from: Progress; whole: boolean | null } | null {
+  // 聊天软件会在中间换行、夹进看不见的字（零宽空格之类），也会把 ~ 写成 %7E
+  const flat = text.replace(/[\s\p{Cf}]+/gu, '').replace(/%7e/gi, '~');
   const [, stage, size, rest = ''] = /^1~([\w-]*)(?:~\.(\d+))?~?(.*)$/.exec(flat.split(/(?:#|%23)p=/).pop()!) ?? [];
   if (stage === undefined) return null;
   // 旧链接没有字数，只好读到第一个不该有的字为止
   const body = size ? rest.slice(0, Number(size)) : /^[\w~.-]*/.exec(rest)![0];
-  const whole = !size || body.length === Number(size);
-  const day = (s?: string) => (/^\d{8}$/.test(s ?? '') ? `${s!.slice(0, 4)}-${s!.slice(4, 6)}-${s!.slice(6)}` : undefined);
+  const whole = size ? body.length === Number(size) : null;
+  // 只认开头 8 位：旧链接后面粘着的话，去掉空格以后会和日期连在一起
+  const day = (s?: string) => (/^\d{8}/.test(s ?? '') ? `${s!.slice(0, 4)}-${s!.slice(4, 6)}-${s!.slice(6, 8)}` : undefined);
   const drills: Record<string, unknown> = {};
   const exams: Record<string, boolean[]> = {};
   for (const r of body.split('~')) {

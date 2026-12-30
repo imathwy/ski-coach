@@ -41,6 +41,8 @@ describe('带走进度', () => {
       expect(s).toMatch(/\d$/);
       const mid = s.length - 30;
       for (const t of [`  ${s}\n`, `${s.slice(0, mid)}\n${s.slice(mid)}`, s.replaceAll('~', '%7E'), `${s}。快看`, `${s} see you`, `这是我的进度 ${s}`]) expect(read(t), t).toEqual(p);
+      // 看不见的字：零宽空格、连接符、左右方向标记、软连字符
+      for (const c of ['\u200b', '\u200d', '\u2060', '\ufeff', '\u200e', '\u2068', '\u00ad']) expect(read(`${c}${s.slice(0, mid)}${c}${s.slice(mid)}${c}`), c.codePointAt(0)!.toString(16)).toEqual(p);
     }
   });
 
@@ -54,23 +56,27 @@ describe('带走进度', () => {
 
   it('乱七八糟的文字：不报错，也不会写进坏数据', () => {
     for (const bad of ['', '你好', 'https://example.com', '#p=', '#p=1~parallel', '#p=2~parallel~cradle.20270109.1.yyyy.', '#p=1~x~__proto__.20270109.1.y.', '#p=1~~cradle.xx.1.y.', '100%']) expect(unpack(bad), bad).toBeNull();
-    const odd = read('#p=1~nope~cradle.20270109.-5.yq.99~__proto__.20270109.1.y.')!;
-    expect(odd).toEqual({ v: 1, drills: { cradle: { last: '2027-01-09', times: 1, runs: ['y', null, null, null] } } });
+    const odd = unpack('#p=1~nope~cradle.20270109.-5.yq.99~__proto__.20270109.1.y.')!;
+    expect(odd.from).toEqual({ v: 1, drills: { cradle: { last: '2027-01-09', times: 1, runs: ['y', null, null, null] } } });
     for (const bad of ['#p=1~~-stork.', '#p=1~~-stork', '#p=1~~-__proto__.111', '#p=1~~-stork.0000']) expect(unpack(bad), bad).toBeNull();
   });
 
-  it('1.0 到 1.2 版复制出来的链接，照样能并进来', () => {
-    const old = 'https://example.com/ski-coach/about/#p=1~transition~cradle.20270109.3.yyyy.20270109~stork.20270110.1.yn--.';
-    // 旧链接没有字数；结尾的点被吃掉、后面粘着话，也不影响
-    for (const t of [old.slice(0, -1), `${old}\n发自手机`]) expect(read(t), t).toEqual(read(old));
-    expect(read(old)).toEqual({
+  it('1.0 到 1.2 版复制出来的链接，照样能并进来。没有字数，少没少说不准', () => {
+    const old = 'https://example.com/ski-coach/about/#p=1~transition~stork.20270110.1.yn--.~cradle.20270109.3.yyyy.20270109';
+    const all = {
       v: 1,
       stage: 'transition',
       drills: {
-        cradle: { last: '2027-01-09', times: 3, runs: ['y', 'y', 'y', 'y'], passed: '2027-01-09' },
         stork: { last: '2027-01-10', times: 1, runs: ['y', 'n', null, null] },
+        cradle: { last: '2027-01-09', times: 3, runs: ['y', 'y', 'y', 'y'], passed: '2027-01-09' },
       },
-    });
+    };
+    // 后面粘着别的话，哪怕去掉空格以后和日期连在一起，过关记录也不能丢
+    for (const t of [old, `${old}\n发自手机`, `${old} see you`, `${old}\n2027-01-11 10:21`, `${old.slice(0, 80)}\u200b${old.slice(80)}`]) expect(unpack(t), t).toEqual({ from: all, whole: null });
+    // 结尾的点被吃掉了
+    expect(unpack('#p=1~~stork.20270110.1.yn--')!.from.drills).toEqual({ stork: all.drills.stork });
+    // 截掉半条也认不出来，所以不能说它是完整的
+    expect(unpack(old.slice(0, old.indexOf('~cradle')))).toEqual({ from: { ...all, drills: { stork: all.drills.stork } }, whole: null });
   });
 
   it('合并：取最近一次，过关记录不丢，本机独有的也留着', () => {

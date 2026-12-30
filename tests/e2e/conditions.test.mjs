@@ -133,6 +133,19 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await ctx.close();
   });
 
+  it('粘贴旧版本复制的链接：看不出全不全，先报数目，点了才并', async () => {
+    const { page, ctx } = await open('about/');
+    await page.click('button:text-is("粘贴进度")');
+    await page.fill('.keep-field textarea', `${env.site.url}about/#p=1~wedge~glide.20270109.1.yyyy.20270109`);
+    await page.click('button:text-is("并进来")');
+    await page.locator('.keep', { hasText: '练过 1 个，过关 1 个' }).waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('yitang.progress')), null, '没点之前不能写进去');
+    assert.match(await text(page, '.keep'), /旧版/);
+    await page.click('button:text-is("并进来")');
+    await page.locator('.keep', { hasText: '并好了' }).waitFor();
+    await ctx.close();
+  });
+
   it('停着的时候显存被系统收走：先露出静态图，还回来以后画面还在', async () => {
     const { page, ctx } = await open('d/cradle/', { reducedMotion: 'reduce' });
     await ready(page);

@@ -65,7 +65,7 @@ export function Keep() {
   const paste = () => {
     const got = unpack(text.value);
     bad.value = !got;
-    // 少了一截的，先说清楚再问
+    // 少了一截的、看不出全不全的，先说清楚再问
     if (got?.whole) take(got.from);
     else if (got) [incoming.value, mode.value] = [got, 'incoming'];
   };
@@ -89,7 +89,12 @@ export function Keep() {
         )}
         {mode.value === 'incoming' && incoming.value && (
           <>
-            {incoming.value.whole ? <p>链接里有一份进度：{count(incoming.value.from)}。</p> : <p class="bad">这条链接少了一截，只认出：{count(incoming.value.from)}。最好回到原来的手机，重新复制一次。</p>}
+            {incoming.value.whole === false ? (
+              <p class="bad">这条链接少了一截，只认出：{count(incoming.value.from)}。最好回到原来的手机，重新复制一次。</p>
+            ) : (
+              <p>链接里有一份进度：{count(incoming.value.from)}。</p>
+            )}
+            {incoming.value.whole === null && <p>这条是旧版本复制的，少了一截也看不出来，先对一下数目。</p>}
             {inChatApp() && <p>现在是在聊天软件里打开的，并进来也只存在它自己的浏览器里。先点右上角的菜单，选“在浏览器打开”，再并进来。</p>}
             <p>并进这台设备吗？同一个练习取最近一次，过关记录和勾过的标准不会丢。</p>
           </>
