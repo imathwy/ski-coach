@@ -306,9 +306,8 @@
   display: none;
 }
 
-/* 拿着手机看，竖着、横着画面都矮，人占满了上面大半，写字的牌子会压住头和板子 */
-@media (max-width: 40rem), (orientation: landscape) and (max-height: 32rem) {
-  /* 步子只留号码，名字就在步子那一行；力踩在哪收成一行 */
+/* 竖着拿手机，画面矮，写字的牌子会压住头和板子。步子只留号码，名字就在下面那一行；力踩在哪收成一行 */
+@media (max-width: 40rem) {
   .now {
     padding: 0;
   }
@@ -321,6 +320,9 @@
     right: 0.5rem;
     padding: 0 0.5rem;
   }
+  .legend.low {
+    bottom: 0.25rem;
+  }
   .gauge {
     padding: 0;
   }
@@ -332,7 +334,10 @@
   .gauge i {
     width: 2.5rem;
   }
-  /* 名字和按钮放到下面两角：它们在的时候没有字幕，头也到不了那里。按钮在右手拇指边上；没有按钮时名字靠右，侧面看的板头都朝左 */
+}
+/* 名字和按钮放到下面两角：它们在的时候没有字幕，头也到不了那里。横着拿画面一样矮，也这样放。
+   按钮在右手拇指边上；没有按钮时名字靠右，侧面看的板头都朝左 */
+@media (max-width: 40rem), (orientation: landscape) and (max-height: 32rem) {
   .signs {
     inset: auto 0.5rem 0.25rem;
     flex-flow: row-reverse wrap-reverse;
@@ -343,15 +348,25 @@
   .compare {
     box-shadow: inset 0 0 0 2px var(--pine);
   }
-  /* 图例跟着让：没有按钮就占左下角，有按钮就去右上角，收成窄窄两行 */
+  /* 图例跟着让，收成窄窄两行：没有按钮就占左下角，有按钮就去右上角 */
   .signs ~ .legend {
     inset: auto auto 0.25rem 0.5rem;
+    padding: 0 0.5rem;
   }
   .signs-both ~ .legend {
     inset: 0.25rem 0.5rem auto auto;
   }
+  .signs ~ .legend .gauge {
+    padding: 0;
+  }
+  .signs ~ .legend .gauge-name {
+    display: none;
+  }
   .signs ~ .legend .gauge > div {
     display: block;
+  }
+  .signs ~ .legend .gauge i {
+    width: 2.5rem;
   }
   .signs ~ .viewer-note {
     bottom: 3.5rem;
