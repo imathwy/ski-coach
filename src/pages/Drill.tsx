@@ -1,5 +1,5 @@
 import { Signal, useSignal } from '@preact/signals';
-import { useMemo } from 'preact/hooks';
+import { useEffect, useMemo } from 'preact/hooks';
 import { ALL, aimName, drillById, drillMotion, drillsOf, easierThan, nextOf, prevOf, stageOf, videosOf } from '../content';
 import type { Drill } from '../content';
 import { faultsFor } from '../content/faults';
@@ -94,6 +94,18 @@ function Learn({ d }: { d: Drill }) {
     knob.value = null;
     tab.value = t;
   };
+  /** 点了哪个标签就记在地址里，刷新、从别的页面退回来都还在这儿。只换地址，不多出一次返回 */
+  const turnTo = (t: Tab) => {
+    go(t);
+    history.replaceState(null, '', location.pathname + (t === 'how' ? '' : `#${t}`));
+  };
+  // 预先生成的页面都是“怎么做”，接上以后再换。写着第几步的地址不是标签，照旧留在“怎么做”
+  useEffect(() => {
+    const read = () => go(TABS.find(([t]) => t === location.hash.slice(1))?.[0] ?? 'how');
+    read();
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
+  }, []);
 
   const pick = (i: number | null) => {
     run.value = i;
@@ -143,7 +155,7 @@ function Learn({ d }: { d: Drill }) {
       </div>
 
       <div class="learn-panel">
-        <Tabs label="看动作" tabs={TABS} at={tab.value} onPick={go} />
+        <Tabs label="看动作" tabs={TABS} at={tab.value} onPick={turnTo} />
         <div class="panel" role="tabpanel" id="panel" aria-labelledby={`tab-${tab.value}`}>
           {tab.value === 'how' && (
             <>

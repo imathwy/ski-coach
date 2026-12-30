@@ -216,6 +216,45 @@ describe('功能', { concurrency: 4 }, () => {
     await ctx.close();
   });
 
+  it('动作页：停在哪个标签，刷新、从别处退回来都还在那儿，不多占一次返回', async () => {
+    const { page, ctx, errors } = await open('s/parallel/');
+    const on = (t) => page.locator(`#tab-${t}[aria-selected="true"]`).waitFor();
+    const at = () => page.evaluate(() => location.pathname.split('/').slice(-3).join('/') + location.hash);
+    await page.locator('.rung h2 a').first().click();
+    await on('how');
+    const home = await at();
+    const depth = await page.evaluate(() => history.length);
+    for (const t of ['cues', 'tune', 'wrong']) {
+      await page.click(`#tab-${t}`);
+      await page.reload();
+      await on(t);
+    }
+    assert.ok(await page.locator('.compare').isVisible());
+    // 点改法里的链接去看别的动作，也是从“怎么做”看起；退回来还在“做不到？”
+    await page.click('.easier a');
+    await page.waitForFunction((x) => !location.pathname.endsWith(x), home);
+    await on('how');
+    await page.goBack();
+    await on('wrong');
+    // 换了几次标签，返回只要一步
+    await page.click('#tab-how');
+    assert.equal(await at(), home);
+    assert.equal(await page.evaluate(() => history.length), depth + 1, '只多了去看别的动作那一站');
+    await page.goBack();
+    await page.waitForFunction(() => location.pathname.endsWith('/s/parallel/'));
+
+    // 写着第几步的链接照旧：停在“怎么做”，那一步在眼前
+    await page.goto(`${env.site.url}d/stork/#stork-3`);
+    await on('how');
+    await page.waitForFunction(() => {
+      const { top } = document.getElementById('stork-3').getBoundingClientRect();
+      return top >= 0 && top < innerHeight;
+    });
+    assert.equal(await page.evaluate(() => location.hash), '#stork-3');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
   it('镜头转到一半就暂停：也会转到位，不会冻在半路', async () => {
     const { page, ctx } = await open('d/cradle/');
     await ready(page);
