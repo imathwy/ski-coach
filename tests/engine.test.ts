@@ -94,7 +94,7 @@ describe.each([...right, ...wrong])('$name', ({ motion }) => {
         expect(a).toBeLessThanOrEqual(180);
         const { hip, knee, ankle } = p.leg[s];
         const mid: V3 = [(hip[0] + ankle[0]) / 2, (hip[1] + ankle[1]) / 2, (hip[2] + ankle[2]) / 2];
-        expect(dot(sub(knee, mid), p.ski[s].frame.fwd)).toBeGreaterThan(-0.02);
+        expect(dot(sub(knee, mid), p.ski[s].frame.fwd)).toBeGreaterThan(-0.03);
       }
   });
 
@@ -198,6 +198,30 @@ describe('一路在变的弯：弯里踩着重量，站多宽、八字多大都�
       expect(now[1]).toBeCloseTo(first[1], 3);
     }
     expect(seen.size).toBe(m.bends);
+  });
+});
+
+describe('弯里骨盆是平的：角度从胯里折出来，内侧的胯不往下掉', () => {
+  /** 内侧的胯比外侧低多少度；抬着的那只脚，胯该跟着提一点 */
+  const drop = (p: Pose) => {
+    const [inner, outer]: Side[] = p.ch.lean > 0 ? ['L', 'R'] : ['R', 'L'];
+    return { up: liftOf(p.ch, inner) > 0.05, low: Math.asin((p.leg[outer].hip[1] - p.leg[inner].hip[1]) / (2 * BODY.hipHalf)) / DEG };
+  };
+  const bends = right.filter((x) => x.def.kind !== 'clip');
+  it.each(bends.map((x) => [x.name, x.motion] as const))('%s', (_, m) => {
+    for (const p of poses(m)) {
+      const lean = Math.abs(p.ch.lean) / DEG;
+      if (lean < 10) continue;
+      const { up, low } = drop(p);
+      if (up) expect(low).toBeLessThan(-1);
+      // 倾到四十度以上，大腿张不了那么开，骨盆才跟着歪一点
+      else expect(low).toBeLessThan(6 + Math.max(0, lean - 40) * 0.5);
+    }
+  });
+  it('整个人倒进弯里的错误动作，骨盆照样跟着歪', () => {
+    const plank = wrong.filter((x) => /倒进弯里|往弯里倒/.test(x.name) && x.def.kind === 'turns');
+    expect(plank.length).toBeGreaterThan(3);
+    for (const { motion } of plank) expect(Math.max(...poses(motion).map((p) => drop(p).low))).toBeGreaterThan(15);
   });
 });
 

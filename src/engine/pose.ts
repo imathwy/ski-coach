@@ -130,6 +130,24 @@ export interface Pose {
   outer: Side;
 }
 
+/** 大腿最多往外张开这么多，再倾，骨盆就只能跟着歪 */
+const HIP_OPEN = 44 * DEG;
+/** 抬着一只脚时，那一侧的胯提高多少 */
+const HIKE = 4 * DEG;
+
+/**
+ * 骨盆往左歪多少。腿倾出去，骨盆留在原处，角度在胯里折出来，内侧的胯才不会往下掉；
+ * 抬着的那只脚，胯跟着提一点。只有整个人像木板一样倒进去的时候，骨盆才跟着一起歪
+ */
+function pelvisRoll(lean: number, torso: number, liftL: number, liftR: number): number {
+  const plank = clamp((torso * lean) / (lean * lean + 0.003), 0, 1) ** 2;
+  const hike = HIKE * (ramp(liftR, 0, 0.06) - ramp(liftL, 0, 0.06));
+  const roll = torso * lerp(0.25, 1, plank) + hike * (1 - plank);
+  const s = lean < 0 ? -1 : 1;
+  const over = (lean - roll) * s - HIP_OPEN;
+  return over <= 0 ? roll : roll + s * (over < 0.2 ? over * over * 2.5 : over - 0.1);
+}
+
 const LEG_MAX = (BODY.shank + BODY.thigh) * 0.992;
 /** 踩着的腿一定要够得着雪；刚离地时也一样，抬高以后就不用整个人去迁就它了 */
 const reach = (lift: number) => LEG_MAX + 3 * Math.max(0, lift - 0.02);
@@ -247,10 +265,12 @@ export function solvePose(ch: Channels): Pose {
   let edgeL = ch.edgeL;
   let edgeR = ch.edgeR;
   let foreShift = -0.06 - 0.12 * ch.flex + ch.fore;
+  /** 上一次离合力线多远、改了多少倾斜：两次一比，就知道该再倾多少，几步就收敛 */
+  let [off0, dl0] = [0, 0];
   let pose!: Pose;
 
   for (let iter = 0; iter < 7; iter++) {
-    const pl = Math.tan(clamp(lerp(ch.torsoLean, lean, 0.45), -1.1, 1.1));
+    const pl = Math.tan(clamp(pelvisRoll(lean, ch.torsoLean, ch.liftL, ch.liftR), -1.1, 1.1));
     const upP = norm(add(UP, add(mul(l, pl), mul(pf, Math.tan(clamp(bend * 0.45, -0.3, 1))))));
     const pelvisFrame = frameFrom(upP, pf);
     const skiL = placeSki(ch, 'L', mid, f, l, edgeL);
@@ -346,7 +366,10 @@ export function solvePose(ch: Channels): Pose {
     foreShift += err * 1.15;
     // 左右：把重心推到合力作用线上
     const stand = add(mul([gL[0], 0, gL[2]], bL), mul([gR[0], 0, gR[2]], bR));
-    const dl = clamp((need * com[1] - dot(l, sub(com, stand))) / Math.max(0.3, com[1]), -0.35, 0.35) * 1.1;
+    const off = need * com[1] - dot(l, sub(com, stand));
+    const gain = Math.abs(dl0) > 1e-4 ? clamp((off0 - off) / dl0, 0.45, 1.6) : 0.9 * Math.max(0.3, com[1]);
+    const dl = clamp(off / gain, -0.35, 0.35);
+    [off0, dl0] = [off, dl];
     lean = clamp(lean + dl, -1.25, 1.25);
     // 腿够不出这么大的立刃时，以腿为准
     const eL = shankEdge(aL, kL, ch.yawL);
