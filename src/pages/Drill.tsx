@@ -157,7 +157,7 @@ function Learn({ d }: { d: Drill }) {
               </ol>
               {videos.length > 0 && (
                 <p class="watch">
-                  <span>真人示范</span>
+                  <span>YouTube 真人示范</span>
                   {videos.map((v) => (
                     <a key={v.id} href={`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noopener">
                       {v.by}（{v.lang ?? '英文'}）

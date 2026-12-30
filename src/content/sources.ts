@@ -103,7 +103,7 @@ export const SOURCES: Source[] = [
 
 /** 练习页里“真人示范”的说明，和一份可以自己逛的视频列表 */
 export const FILMS = {
-  note: '练习页里的“真人示范”链接到 YouTube。视频按标题、频道和截图挑选，没有从头看完。和这里讲的不一样时，听现场教练的。',
+  note: '练习页里的“YouTube 真人示范”要能打开 YouTube 才看得到，中国大陆的网络一般打不开；不看也不影响练习。视频按标题、频道和截图挑选，没有从头看完。和这里讲的不一样时，听现场教练的。',
   list: { label: '新西兰滑雪教练协会 NZSIA 的练习视频', href: 'https://www.youtube.com/playlist?list=PL0qpyQfzv5uti10VMsJJmDgim4CYQUQTK' },
 };
 
