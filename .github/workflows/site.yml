@@ -84,9 +84,12 @@ jobs:
         with:
           name: github-pages
       - run: mkdir dist && tar -xf artifact.tar -C dist
-      # 运行器自带 Chrome，只有 WebKit 要另外下载
+      # 运行器自带 Chrome，只有 WebKit 要另外下载。平时不到一分钟，偶尔卡住不动：三分钟还没好就重来
       - if: matrix.engine == 'webkit'
-        run: npx playwright-core install --with-deps webkit
+        run: |
+          npx playwright-core install-deps webkit
+          for i in 1 2 3; do timeout 180 npx playwright-core install webkit && exit; done
+          exit 1
       # 不换字体，量出来的排版不作数，原因写在 fonts.conf 里
       - name: Use a font as wide as the ones on phones
         run: |
