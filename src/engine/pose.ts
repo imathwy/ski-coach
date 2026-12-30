@@ -14,6 +14,7 @@ import {
   DEG, UP, V3, Frame, add, clamp, cross, dot, frameFrom, headingFwd, headingLeft, len, lerp, mad, mix3, mul, norm, ramp, sub, toWorld,
 } from './math';
 import { holdPoles, reachArm } from './poles';
+import type { Part } from './skier';
 
 export type Side = 'L' | 'R';
 
@@ -45,6 +46,8 @@ export interface ArmChannels {
   spot: readonly [x: number, z: number];
   /** 手里没有杖 */
   empty?: boolean;
+  /** 0..1：该看这只手。正在点杖，或者点完还没收回来 */
+  busy?: number;
 }
 
 export interface Channels {
@@ -60,6 +63,8 @@ export interface Channels {
   air: number;
   /** 没穿板的那只脚 */
   bare?: Side;
+  /** 外脚是哪只。连续弯按第几个弯写明；单段动作不写，看人往哪边倾 */
+  outer?: Side;
   /** 原地迈步时，这只脚踩住的这一段过了几成；-1 = 在滑，不印脚印 */
   printL: number;
   printR: number;
@@ -139,12 +144,20 @@ export interface Pose {
   com: V3;
   /** 承重点（按左右脚压力加权，落在雪面上） */
   support: V3;
-  /** 弯外侧的脚，横穿时就是山下脚。看身体往哪边倾，不看力踩在哪边：踩错脚时也要指得对 */
+  /** 弯外侧的脚，横穿时就是山下脚。不看力踩在哪边：踩错脚时也要指得对 */
   outer: Side;
 }
 
+const other = (s: Side): Side => (s === 'L' ? 'R' : 'L');
 /** 山下脚：离山底更近的那只。放平板子、身体不倾的时候也不会变 */
 export const lowerOf = (p: Pose): Side => (p.ski.L.origin[2] > p.ski.R.origin[2] ? 'L' : 'R');
+/** 讲到这个部位时，指的是哪只脚：发亮的腿、图钉、立刃的扇形都跟着它 */
+export const footOf = (p: Pose, part: Part | null): Side => (part === 'lower' ? lowerOf(p) : part === 'inside' ? other(p.outer) : p.outer);
+/** 讲到手时，指的是哪只手：谁在点杖就看谁，从荡出去一直看到点完、手往前收回来。都闲着就看外侧手 */
+export function handOf(p: Pose): Side {
+  const [l, r] = [p.ch.armL.busy ?? 0, p.ch.armR.busy ?? 0];
+  return l === r ? p.outer : l > r ? 'L' : 'R';
+}
 
 /** 大腿最多往外张开这么多，再倾，骨盆就只能跟着歪 */
 const HIP_OPEN = 44 * DEG;
@@ -364,7 +377,7 @@ export function solvePose(ch: Channels): Pose {
       headFrame,
       com,
       support,
-      outer: (Math.abs(ch.lean) > 4 * DEG ? ch.lean > 0 : wR >= 0.5) ? 'R' : 'L',
+      outer: ch.outer ?? ((Math.abs(ch.lean) > 4 * DEG ? ch.lean > 0 : wR >= 0.5) ? 'R' : 'L'),
     };
 
     /** 人站在哪：来回换脚的时候，身体不会一步不差地跟着重量跑 */
@@ -460,5 +473,6 @@ function mixArm(a: ArmChannels, b: ArmChannels, t: number): ArmChannels {
     pin,
     spot: [lerp(a.spot[0], b.spot[0], k), lerp(a.spot[1], b.spot[1], k)],
     empty: t < 0.5 ? a.empty : b.empty,
+    busy: lerp(a.busy ?? 0, b.busy ?? 0, t),
   };
 }

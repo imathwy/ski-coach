@@ -1,7 +1,7 @@
 import { PCFShadowMap, PerspectiveCamera, Vector3, WebGLRenderer } from 'three';
 import { DEG, V3, clamp, fract, lerp, mod, smooth } from './math';
 import { Motion, Timed, TurnSpec, mixInside, sampleMotion, timed, turnChannels } from './motion';
-import { Channels, Pose, lowerOf, mixChannels, solvePose } from './pose';
+import { Channels, Pose, footOf, handOf, mixChannels, solvePose } from './pose';
 import { Hill, Overlay, Overlays, Run } from './scene';
 import { Part, SkierRig } from './skier';
 import { TrackPoint, TrackTable, follow, trackPoint } from './track';
@@ -516,7 +516,7 @@ export class Stage {
     this.pose = p;
     if (this.asleep) return;
     this.rig.apply(p, this.clock);
-    this.overlays.update(p);
+    this.overlays.update(p, footOf(p, this.part));
     this.hill.follow(p);
     this.updateCamera(p, dt);
     this.hill.cull(this.camera);
@@ -593,18 +593,17 @@ export class Stage {
   }
 
   private anchor(p: Pose) {
-    const { outer } = p;
-    const inner = outer === 'R' ? 'L' : 'R';
+    const { knee, ankle } = p.leg[footOf(p, this.part)];
     const at: Record<Part, V3> = {
       chest: [lerp(p.waist[0], p.neck[0], 0.6), lerp(p.waist[1], p.neck[1], 0.6), lerp(p.waist[2], p.neck[2], 0.6)],
       hips: p.pelvis,
-      hands: p.arm[outer].hand,
-      knees: p.leg[outer].knee,
-      shins: p.leg[outer].ankle,
-      feet: p.leg[outer].ankle,
-      outside: p.leg[outer].ankle,
-      inside: p.leg[inner].ankle,
-      lower: p.leg[lowerOf(p)].ankle,
+      hands: p.arm[handOf(p)].hand,
+      knees: knee,
+      shins: ankle,
+      feet: ankle,
+      outside: ankle,
+      inside: ankle,
+      lower: ankle,
       head: p.head,
     };
     if (!this.part) return { x: 0, y: 0, on: false };

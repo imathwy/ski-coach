@@ -5,7 +5,7 @@ import { Frame, V3, add, clamp, cross, dot, frameFrom, keys, lerp, mad, mix3, mu
 import { Toon, contour, jacketTexture, toon, toonRamp } from './materials';
 import { C } from './palette';
 import { binding, boot, face, gauntlet, gloves, goggles, helmet, pole, seat } from './parts';
-import { Pose, Side, SkiPose, lowerOf } from './pose';
+import { Pose, Side, SkiPose, footOf } from './pose';
 import { SkiMesh } from './skis';
 
 export type Part = 'chest' | 'hips' | 'hands' | 'knees' | 'shins' | 'outside' | 'inside' | 'lower' | 'head' | 'feet';
@@ -327,9 +327,8 @@ export class SkierRig {
 
   /** 讲到哪个部位，那个部位就一亮一亮 */
   private pulse(p: Pose, time: number) {
-    const { outer } = p;
-    const inner: Side = outer === 'R' ? 'L' : 'R';
-    const leg = (s: Side) => [`pants${s}`, `knee${s}`, `boot${s}`];
+    const foot = footOf(p, this.focus);
+    const leg = [`pants${foot}`, `knee${foot}`, `boot${foot}`];
     const at: Record<Part, string[]> = {
       chest: ['jacket'],
       hips: ['hips', 'hem'],
@@ -337,9 +336,9 @@ export class SkierRig {
       knees: ['kneeL', 'kneeR', 'pantsL', 'pantsR'],
       shins: ['bootL', 'bootR'],
       feet: ['bootL', 'bootR'],
-      outside: leg(outer),
-      inside: leg(inner),
-      lower: leg(lowerOf(p)),
+      outside: leg,
+      inside: leg,
+      lower: leg,
       head: ['helmet'],
     };
     const on = this.focus ? at[this.focus] : [];

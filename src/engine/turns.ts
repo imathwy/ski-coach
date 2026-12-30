@@ -236,6 +236,19 @@ interface Beat {
   next: number;
 }
 
+/** 第几个弯：0 = 左弯，1 = 右弯 */
+const nth = (p: number, beat?: Beat) => (beat ? beat.i % 2 : mod(p, 1) < 0.5 ? 0 : 1);
+/** 外脚是哪只。左弯是右脚，右弯是左脚 */
+function outerOf(s: TurnSpec, p: number, beat?: Beat): Side {
+  // 只穿一只板，讲的就是穿着板的那只脚
+  if (s.bare) return s.bare === 'L' ? 'R' : 'L';
+  // 两个弯之间横着滑的那几秒，还是上一个弯的外脚在山下撑着
+  if (beat) return (beat.i % 2 === 0) === beat.now >= 0 ? 'R' : 'L';
+  // 提前换脚：下一个弯还没开始，旧外脚已经抬起来了，站着的就是新外脚
+  const early = s.inside?.outer ? 0 : Math.max(0, -(s.inside?.from ?? 0)) / 2;
+  return nth(p + early) ? 'L' : 'R';
+}
+
 /** 两根一起点时，伸到另一边去的那只手碰一下就抬起来，几秒 */
 const FAR = 0.05;
 
@@ -243,7 +256,7 @@ const FAR = 0.05;
 function taps(s: Timed, p: number, beat?: Beat): Record<Side, Tap | null> {
   const out: Record<Side, Tap | null> = { L: null, R: null };
   if (!s.plant || !s.poles) return out;
-  const half = (beat ? beat.i % 2 : mod(p, 1) < 0.5 ? 0 : 1) / 2;
+  const half = nth(p, beat) / 2;
   const now = beat ? beat.now : (mod(p, 1) - half) * s.T;
   const next = beat ? beat.next : now - s.T / 2;
   for (const [start, t] of [[half, now], [half + 0.5, next]]) {
@@ -406,6 +419,7 @@ export function turnChannels(s: Timed, p: number, beat?: Beat): Channels {
     speed: pace(s, p),
     air: 0,
     bare: s.bare,
+    outer: outerOf(s, p, beat),
     printL: -1,
     printR: -1,
     yawL,

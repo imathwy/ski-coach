@@ -8,7 +8,7 @@ import { SKI } from './body';
 import { DEG, headingFwd, headingLeft, mod } from './math';
 import type { Motion, Prop } from './motion';
 import { C } from './palette';
-import type { Pose } from './pose';
+import type { Pose, Side } from './pose';
 import { SUN, Spray, TrackRibbon } from './snow';
 
 const PLANE = 130;
@@ -325,7 +325,8 @@ export class Overlays {
     this.wedge.visible = this.active.has('edge');
   }
 
-  update(p: Pose) {
+  /** foot：立刃的扇形画在哪只脚的板子上 */
+  update(p: Pose, foot: Side) {
     const [sx, , sz] = p.support;
     const y = 0.02;
     if (this.chest.visible) {
@@ -345,11 +346,11 @@ export class Overlays {
       this.rod.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), d.divideScalar(L));
     }
     if (this.wedge.visible) {
-      const ski = p.ski[p.outer];
+      const ski = p.ski[foot];
       const f = headingFwd(ski.yaw);
       const l = headingLeft(ski.yaw);
       const e = ski.edge;
-      // 扇形画在外板板底和雪面之间，朝弯外张开
+      // 扇形画在板底和雪面之间，朝弯外张开
       const sg = -Math.sign(e || 1);
       const R = 0.42;
       const off = 0.3;

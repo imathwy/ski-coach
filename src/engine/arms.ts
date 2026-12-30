@@ -117,7 +117,7 @@ function tap(t: Tap, touch: Touch, rest: ArmChannels = READY): ArmChannels {
   const round = roundOf(t.d, t.round);
   const dir: V3 = [0.54 * Math.sin(round), -0.84, 0.54 * Math.cos(round)];
   const still = (rest.pole as { dir: V3Like }).dir as V3;
-  return at(mix3(rest.hand as V3, touch.hand as V3, s), { mode: 'free', dir: mix3(dir, still, ramp(Math.abs(t.d), 0.7, 1)), swing: s }, { pin: t.pin, spot: t.spot });
+  return at(mix3(rest.hand as V3, touch.hand as V3, s), { mode: 'free', dir: mix3(dir, still, ramp(Math.abs(t.d), 0.7, 1)), swing: s }, { pin: t.pin, spot: t.spot, busy: Math.max(s, rest.busy ?? 0) });
 }
 
 export function arm(spec: ArmSpec, side: Side, st: ArmState): ArmChannels {
@@ -171,7 +171,8 @@ export function arm(spec: ArmSpec, side: Side, st: ArmState): ArmChannels {
       return at([0.33, -0.48, -0.02], { mode: 'free', dir: [0.12, -0.55, -0.82] });
     case 'trail': {
       // 刚点过的那只手，在新的弯里是里侧手
-      const behind = at(mix3(READY.hand as V3, [0.4, -0.42, -0.24], ramp(inn, 0, 0.6)));
+      const busy = ramp(inn, 0, 0.6);
+      const behind = at(mix3(READY.hand as V3, [0.4, -0.42, -0.24], busy), READY.pole, { busy });
       return st.tap ? tap(st.tap, TOUCH.one, behind) : behind;
     }
     case 'fling':

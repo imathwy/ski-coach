@@ -3,7 +3,7 @@ import { ALL, MotionDef, STAGES, drillMotion, mistakeMotion, runDef, runMotion }
 import { BODY, SKI, skiHalfWidth } from '../src/engine/body';
 import { DEG, TAU, V3, cross, dist, dot, headingFwd, headingLeft, lerp, mad, mod, norm, sub } from '../src/engine/math';
 import { Motion, TURN, sampleMotion, turns } from '../src/engine/motion';
-import { Channels, Pose, Side, solvePose } from '../src/engine/pose';
+import { Channels, Pose, Side, footOf, handOf, lowerOf, solvePose } from '../src/engine/pose';
 import { trackPoint } from '../src/engine/track';
 
 const SIDES: Side[] = ['L', 'R'];
@@ -261,6 +261,27 @@ describe('换弯：屈腿、放平、跳起，都对准身体真正越过板子�
   });
 });
 
+describe('发亮的腿、图钉、立刃的扇形，指的都是讲到的那一边', () => {
+  const links = right.filter((x) => x.motion.bend);
+  it.each(links.map((x) => [x.name, x.motion, x.def] as const))('%s：外脚跟着第几个弯走，一换弯就换过去', (_, m, def) => {
+    /** 提前换脚：弯还没开始，旧外脚就抬起来了 */
+    const early = 'inside' in def.spec ? Math.min(0, def.spec.inside?.from ?? 0) : 0;
+    for (const p of PHASES) {
+      const { i, q } = m.bend!(p);
+      // 两个弯之间横着滑的时候，外脚还是山下撑着的那只
+      const wait = q < 1e-6 && m.bend!(p + 0.002).q === 0;
+      if (q < 1e-6 && !wait) continue;
+      const pose = solvePose(sampleMotion(m, p));
+      const { bare } = pose.ch;
+      // 只穿一只板、提前换好脚的时候，说的是站着的那只
+      const stood: Side = pose.ch.loadR > 0.5 ? 'R' : 'L';
+      const want: Side = bare || q > 1 + early ? stood : wait ? lowerOf(pose) : i % 2 ? 'L' : 'R';
+      expect(footOf(pose, 'outside')).toBe(want);
+      expect(footOf(pose, 'inside')).toBe(want === 'L' ? 'R' : 'L');
+    }
+  });
+});
+
 describe('要抬脚，重量先移走', () => {
   const lifted = right.filter((x) => poses(x.motion).some((p) => p.ch.liftL > 0.01 || p.ch.liftR > 0.01));
   it.each(lifted.map((x) => [x.name, x.motion] as const))('%s：脚离雪以后，那只脚上不到一成重量', (_, m) => {
@@ -343,6 +364,17 @@ describe.each([...right, ...wrong])('一帧一帧地看，$name', ({ motion: m, 
     // 跳转时人在空中转过去，两条腿一起换边，不算
     for (const [a, b] of steps) if (!a.ch.air && !b.ch.air) for (const s of SIDES) expect(Math.abs(aside(b, s) - aside(a, s))).toBeLessThan(most);
   });
+
+  if ('plant' in def.spec && def.spec.plant && def.spec.arms !== 'double')
+    it('点完杖，图钉还跟着那只手，等它松开雪、往前收回来，才换到另一只手', () => {
+      const swaps = steps.filter(([a, b]) => handOf(a) !== handOf(b));
+      expect(swaps.length).toBe(m.bends);
+      for (const [a, b] of swaps) {
+        const was = handOf(a) === 'L' ? b.ch.armL : b.ch.armR;
+        expect(was.pin).toBe(0);
+        expect(was.busy ?? 0).toBeLessThan(0.1);
+      }
+    });
 
   it('踩着雪的腿总留着一点弯，不会伸到锁死', () => {
     for (const p of all) if (!p.ch.air) for (const s of SIDES) if ((s === 'L' ? p.ch.idleL : p.ch.idleR) < 0.1) expect(kneeAngle(p, s)).toBeLessThan(162);
