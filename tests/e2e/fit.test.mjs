@@ -38,6 +38,28 @@ describe('矮屏', { concurrency: JOBS.length }, () => {
     }
     await ctx.close();
   });
+  it('手机上，画面里的牌子和按钮只待在下面两角，图例靠边，不挡小人的头', async () => {
+    const { page, ctx } = await open('about/');
+    for (const path of ['d/stork/#wrong', 'd/inside-foot/#cues', 'fix/burning-thighs/']) {
+      await page.goto(env.site.url + path);
+      await page.locator('.pin').waitFor();
+      for (const [width, height] of [...SIZES, [360, 640], [412, 732]]) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(100);
+        const bad = await page.evaluate(() => {
+          const view = document.querySelector('.viewer').getBoundingClientRect();
+          const low = (r) => r.top >= view.top + view.height * 0.7;
+          const corner = (r) => r.left >= view.left + view.width * 0.6 && r.bottom <= view.top + 56;
+          return ['.pin', '.compare', '.legend'].filter((sel) => {
+            const r = document.querySelector(sel)?.getBoundingClientRect();
+            return r?.width && !low(r) && !(sel === '.legend' && corner(r));
+          });
+        });
+        assert.deepEqual(bad, [], `${path} ${width}×${height}`);
+      }
+    }
+    await ctx.close();
+  });
   for (const [width, height, list] of JOBS) {
     it(`${width}×${height}：上雪时要紧的话一眼看全，${list.length} 个练习`, async () => {
       const { page, ctx } = await open('about/', { viewport: { width, height } });
