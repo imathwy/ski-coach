@@ -290,6 +290,7 @@ export const CARVE: Drill[] = [
         focus: '摸膝盖外侧', how: '幅度先小一点，找到往侧面折的感觉。',
         dose: '3 趟', check: '胸口还是朝前的？',
         stuck: { why: '转着身子去够，上身跟着扭了。', fix: '手贴着裤缝往下滑，眼睛看前面。' },
+        demo: { turn: { flexA: 0.52, flexT: 0.16, tilt: 16, pitch: 0.04 }, beats: [[0, '站高，放平'], [0.08, '外侧手往下滑'], [0.22, '摸到膝盖外侧'], [0.36, '慢慢站起来']] },
       },
       {
         focus: '摸到外靴', how: '每个弯摸一次，在板头朝山下时摸到。',
@@ -354,7 +355,7 @@ export const CARVE: Drill[] = [
         why: '想要角度，却用肩膀去换。角度该从脚踝和胯来。',
         fix: '去做两趟“拖杖弯”，再回来。',
         view: 'front', part: 'chest',
-        turn: { ang: 0, tilt: -5, out: 0.5 },
+        turn: { ang: 0, tilt: -8, out: 0.45, skid: 9 },
       },
     ],
     runs: [

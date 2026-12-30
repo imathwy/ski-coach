@@ -8,11 +8,11 @@ const demo = stageById('carve')!.demo;
 
 /** 只画一个葫芦：直滑，分开，合拢，再直滑 */
 const ONE_SWIZZLE: ClipSpec = {
-  T: 5.6, loop: 'once', slope: 5, dir: 0, speed: 3, stance: 0.26, loadR: 0.5, torso: 0,
-  yawL: [[0, 0], [0.18, 0], [0.3, 6], [0.38, 7.4], [0.46, 5.6], [0.54, 0], [0.62, -5.6], [0.7, -7.4], [0.78, -6], [0.9, 0], [1, 0]],
-  yawR: [[0, 0], [0.18, 0], [0.3, -6], [0.38, -7.4], [0.46, -5.6], [0.54, 0], [0.62, 5.6], [0.7, 7.4], [0.78, 6], [0.9, 0], [1, 0]],
-  inner: [[0, 0], [0.16, 0], [0.24, -8], [0.32, -6], [0.46, 11], [0.62, 12], [0.76, -6], [0.86, -6], [0.94, 0]],
-  flex: [[0, 0.24], [0.2, 0.24], [0.54, 0.42], [0.9, 0.24]],
+  T: 6, loop: 'once', slope: 4, dir: 0, speed: 2.4, stance: 0.24, loadR: 0.5, torso: 0,
+  yawL: [[0, 0], [0.16, 0], [0.26, 2.1], [0.33, 2.7], [0.41, 2.1], [0.5, 0], [0.59, -2.1], [0.67, -2.7], [0.74, -2.1], [0.84, 0], [1, 0]],
+  yawR: [[0, 0], [0.16, 0], [0.26, -2.1], [0.33, -2.7], [0.41, -2.1], [0.5, 0], [0.59, 2.1], [0.67, 2.7], [0.74, 2.1], [0.84, 0], [1, 0]],
+  inner: [[0, 0], [0.12, 0], [0.21, -8], [0.3, -6], [0.42, 11], [0.58, 12], [0.72, -6], [0.8, -5], [0.88, 0], [1, 0]],
+  flex: [[0, 0.24], [0.16, 0.24], [0.5, 0.42], [0.86, 0.24], [1, 0.24]],
 };
 /** 一只脚走直线，另一只脚画半个葫芦；前半圈右脚画，后半圈左脚画 */
 const half = (t: ClipSpec['yawL'], from: number, k = 1): [number, number][] => [
@@ -22,7 +22,7 @@ const half = (t: ClipSpec['yawL'], from: number, k = 1): [number, number][] => [
 ];
 const SOLO_EDGE: [number, number][] = [[0, 0], [0.06, -8], [0.2, -8], [0.44, 11], [0.68, 12], [0.9, -4], [0.98, 0]];
 const SWIZZLE_SOLO: ClipSpec = {
-  ...SWIZZLE, T: 6.4, inner: 0, yawR: half(SWIZZLE.yawR, 0), yawL: half(SWIZZLE.yawL, 0.5),
+  ...SWIZZLE, T: 7, inner: 0, yawR: half(SWIZZLE.yawR, 0), yawL: half(SWIZZLE.yawL, 0.5),
   edgeR: half(SOLO_EDGE, 0), edgeL: half(SOLO_EDGE, 0.5, -1), loadR: [[0, 0.5], [0.1, 0.36], [0.4, 0.36], [0.5, 0.5], [0.6, 0.64], [0.9, 0.64]],
 };
 /** 用脚跟去推：板头不动，板尾横着刮出去，再硬拽回来 */
@@ -30,14 +30,14 @@ const PUSHED: Partial<ClipSpec> = { yawL: undefined, yawR: undefined, wedge: [[0
 
 /** 只往一边走：从八字直滑，站到右脚上，一路往左斜着走 */
 const CRAB_ONE: ClipSpec = {
-  T: 5, loop: 'once', slope: 9, dir: [[0, 0], [0.18, 0], [0.34, 15], [1, 15]], speed: 2.5, yaw: 0, wedge: 16, wedgeEdge: 14,
+  T: 5, loop: 'once', slope: 9, dir: [[0, 0], [0.18, 0], [0.34, 12], [1, 12]], speed: 2.5, yaw: 0, wedge: 12, wedgeEdge: 17,
   edge: [[0, 0], [0.18, 0], [0.34, 9], [1, 9]], loadR: [[0, 0.5], [0.18, 0.5], [0.34, 0.92], [1, 0.92]], torso: 0, head: 0,
   torsoLean: [[0, 0], [0.18, 0], [0.34, -5], [1, -5]], flex: 0.42, stance: 0.34,
 };
 
 /** 换得快的螃蟹步：换脚占的时间放宽，人才不会被甩出去 */
 const swap = (a: number, b: number): [number, number][] => [[0, a], [0.32, a], [0.5, b], [0.82, b]];
-const CRAB_QUICK: ClipSpec = { ...CRAB, T: 3.6, dir: swap(13, -13), edge: swap(9, -9), loadR: swap(0.9, 0.1), torsoLean: swap(-5, 5) };
+const CRAB_QUICK: ClipSpec = { ...CRAB, T: 3.6, dir: swap(12, -12), edge: swap(9, -9), loadR: swap(0.9, 0.1), torsoLean: swap(-5, 5) };
 
 /** 横穿时重复 n 次：每一次写一遍，再首尾接起来 */
 const row = (n: number, first: number, last: number, one: [number, number][]): [number, number][] => [
@@ -63,7 +63,7 @@ const PRESS_STILL: ClipSpec = {
   loadR: 0.6, tipLead: 0.06, flex: 0.62,
 };
 const PRESS = { ...demo, T: 7, v: 6, A: 46, slope: 9, arms: 'press' as const, poles: false, plant: false, flexA: 0.62, flexT: 0.34 };
-const TUCK = { ...demo, T: 7, v: 8.5, A: 26, slope: 10, arms: 'tuck' as const, plant: false, flexA: 0.92, flexT: 0.86, pitch: 0.34, sep: 0.1 };
+const TUCK = { ...demo, T: 7, v: 8.5, A: 26, slope: 10, arms: 'tuck' as const, plant: false, flexA: 0.92, flexT: 0.86, pitch: 0.7, sep: 0.1 };
 
 export const MORE_CARVE: Drill[] = [
   {
@@ -114,7 +114,7 @@ export const MORE_CARVE: Drill[] = [
         focus: '先画一个', how: '几乎平的地方直滑，分开一次，合拢，再直滑。',
         dose: '6 次', check: '合拢的时候，没有用大腿往里拽？',
         stuck: { why: '分得太开了，只好硬收。', fix: '早一点换成往里倾，跟肩一样宽就换。', see: 1 },
-        demo: { clip: ONE_SWIZZLE, beats: [[0, '直着滑'], [0.18, '脚踝往外倾，分开'], [0.36, '换成往里倾'], [0.54, '板子自己合拢'], [0.76, '放平，直着滑']] },
+        demo: { clip: ONE_SWIZZLE, beats: [[0, '直着滑'], [0.13, '脚踝往外倾，分开'], [0.34, '换成往里倾'], [0.5, '板子自己合拢'], [0.82, '放平，直着滑']] },
       },
       {
         focus: '连着画', how: '分开，合拢，分开，合拢，一直画到坡底。',
@@ -164,7 +164,7 @@ export const MORE_CARVE: Drill[] = [
         why: '重量留在两脚中间，哪条刃都没有踩实。',
         fix: '先试着把另一只脚提起来一点，站稳了再走。',
         view: 'top', part: 'feet',
-        clip: { loadR: 0.5, edge: 0, torsoLean: 0, wedge: 27, wedgeEdge: 9 },
+        clip: { loadR: 0.5, edge: 0, torsoLean: 0, wedge: 22, wedgeEdge: 9 },
       },
       {
         name: '身体先倒过去',
@@ -291,7 +291,7 @@ export const MORE_CARVE: Drill[] = [
     ],
     beats: [[0, '站宽，放平'], [0.06, '内膝先往弯里倾'], [0.2, '两条小腿一样斜'], [0.4, '慢慢放平']],
     cues: [
-      { say: '内膝先走', feel: '内侧膝盖往弯里让开，外侧那条腿自己就跟上了。', view: 'front', part: 'knees' },
+      { say: '内膝先走', feel: '内侧膝盖往弯里让开，外侧那条腿自己就跟上了。', view: 'front', part: 'inside' },
       { say: '站低一点', feel: '大腿有点酸，头的高低差不多没变。', view: 'side', part: 'hips' },
     ],
     mistakes: [
@@ -305,7 +305,7 @@ export const MORE_CARVE: Drill[] = [
       },
       {
         name: '腿是直的',
-        looks: '两脚劈得很开，人直直地立着，板子倾不动。',
+        looks: '两条腿绷得直直的，膝盖不动，整个人左右晃过去。',
         why: '膝盖没有弯，两条腿像两根棍子。',
         fix: '先蹲下去，膝盖在脚尖上方，再开始倾。',
         view: 'front', part: 'knees',
@@ -434,7 +434,7 @@ export const MORE_CARVE: Drill[] = [
         why: '大腿没力气，偷偷站了起来。',
         fix: '先练团着直滑，撑得住十秒，再转弯。',
         view: 'side', part: 'hips',
-        turn: { flexA: 0.3, flexT: 0.24, pitch: 0.7 },
+        turn: { flexA: 0.14, flexT: 0.1, pitch: 0.85 },
       },
       {
         name: '坐在脚跟上',
@@ -450,7 +450,7 @@ export const MORE_CARVE: Drill[] = [
         focus: '团着直滑', how: '找一段很缓、坡底有平地的绿道直滑，团住，数到十，再站起来。',
         dose: '4 趟', check: '数到十，还团得住？',
         stuck: { why: '腿酸了，屁股就越抬越高。', fix: '先数到五，歇一下再来，慢慢加长。', see: 0 },
-        demo: { clip: { T: 4, loop: 'cycle', slope: 7, dir: 0, speed: 6, arms: 'tuck', flex: [[0, 0.9], [0.5, 0.86]], pitch: 0.34, torso: 0 }, beats: [[0, '背放平，手并在身前'], [0.5, '抬头看前面']] },
+        demo: { clip: { T: 4, loop: 'cycle', slope: 7, dir: 0, speed: 6, arms: 'tuck', flex: [[0, 0.9], [0.5, 0.86]], pitch: 0.7, torso: 0 }, beats: [[0, '背放平，手并在身前'], [0.5, '抬头看前面']] },
       },
       {
         focus: '很浅的弯', how: '团着，脚踝往左倾一点，再往右倾一点。',
