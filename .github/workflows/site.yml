@@ -86,6 +86,14 @@ jobs:
       # 运行器自带 Chrome，只有 WebKit 要另外下载
       - if: matrix.engine == 'webkit'
         run: npx playwright-core install --with-deps webkit
+      # 不换字体，量出来的排版不作数，原因写在 fonts.conf 里
+      - name: Use a font as wide as the ones on phones
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends fonts-wqy-zenhei
+          mkdir -p ~/.config/fontconfig
+          cp tests/e2e/fonts.conf ~/.config/fontconfig/
+          fc-match system-ui
       - name: Test in ${{ matrix.engine }}
         env:
           BASE: ${{ needs.build.outputs.base }}
