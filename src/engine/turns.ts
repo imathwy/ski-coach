@@ -11,7 +11,7 @@ import { ArmSpec, Tap, TouchKind, arm, tapping, touchOf, touchSpot } from './arm
 import { DEG, TAU, clamp, fract, keys, lerp, mod, plateau, ramp } from './math';
 import type { Motion } from './motion';
 import { G, Hop, flight, hopping, integrate, leap, wedgeStance } from './path';
-import type { Channels, Side } from './pose';
+import { Channels, Side, solvePose } from './pose';
 
 /** 抬内脚。时刻按半个循环算：0 = 换弯，1 = 下一次换弯 */
 export interface Inside {
@@ -75,8 +75,10 @@ export interface TurnSpec {
   twist: number;
   /** 弯中外脚承重比例 */
   out: number;
+  /** 腿弯多少：弯中 flexA，换弯 flexT。换弯弯得多得多，就是屈腿换弯：会一直弯到头不比弯中高 */
   flexA: number;
   flexT: number;
+  /** 腿弯到换弯的样子，比身体越过板子晚多少（占整个循环） */
   flexLag: number;
   /** 犁式半开角（度），可随半弯进度 q 变化 */
   wedge: number | ((q: number) => number);
@@ -97,7 +99,7 @@ export interface TurnSpec {
   steps?: number;
   /** 踏步抬脚时，板尾抬高多少度。负的就是板头翘着、板尾拖着 */
   stepTail?: number;
-  /** 换弯处放慢，留出平板滑行的时间 0..0.9 */
+  /** 换弯处放慢，留出平板滑行的时间 0..0.9。大于 0 时，换弯那一小段板子是全平的 */
   hold: number;
   /** 内侧板少立多少度（A 字腿，错误动作用） */
   aFrame: number;
@@ -107,8 +109,15 @@ export interface TurnSpec {
   bare?: Side;
   /** 边滑边前后搓脚，每个循环搓几个来回 */
   shuffle?: number;
-  /** 边转边跳：每个循环跳 n 下，每下离雪 h 米。at 是第一下在空中最高点的时刻 */
+  /** 边转边跳：每个循环跳 n 下，每下离雪 h 米。at 是第一下跳到最高的时刻，不写就是身体越过板子的那一刻 */
   hop?: { n: number; h: number; at?: number };
+}
+/** 算好了换弯时刻的弯型 */
+export interface Timed extends TurnSpec {
+  /** 身体真正越过板子，比名义上的换弯点（p = 0）晚多少。横着滑的时候，人本来就靠在山上那一侧，要等弯转起来才过得去 */
+  cross: number;
+  /** 换弯那一刻，上身再往前折多少（弧度） */
+  fold: number;
 }
 
 export const TURN: TurnSpec = {
@@ -129,7 +138,7 @@ export const TURN: TurnSpec = {
   out: 0.85,
   flexA: 0.46,
   flexT: 0.2,
-  flexLag: 0.05,
+  flexLag: 0.01,
   wedge: 0,
   wedgeEdge: 11,
   stance: 0.3,
@@ -152,14 +161,19 @@ const rateOf = (hold: number, p: number) => 1 - hold * Math.cos(2 * TAU * p);
 const SURGE_LAG = 0.03;
 const pace = (s: TurnSpec, p: number) => s.v * (1 - s.surge * Math.cos(2 * TAU * (p - SURGE_LAG)));
 
+/** 板子立得住几成：1 = 平时，0 = 全平。留平板的弯，从名义换弯点到身体越过板子，这一段正好是平的 */
+function grip(s: TurnSpec, cross: number, p: number): number {
+  if (s.hold <= 0) return 1;
+  const d = mod(p - 0.4 * cross + 0.25, 0.5) - 0.25;
+  return 1 - Math.exp(-((d / (0.14 * s.hold)) ** 4));
+}
+
 /** 雪面支撑力的水平分量 / 法向分量。换弯留平板时，板子给不出侧向力，倾斜随之归零 */
-function support(s: TurnSpec, p: number): { gx: number; gz: number; dir: number } {
+function support(s: TurnSpec, p: number, flat: number): { gx: number; gz: number; dir: number } {
   const W = warpOf(s.hold, p);
   const dir = -s.A * DEG * Math.cos(TAU * W);
   const rate = (s.A * DEG * Math.sin(TAU * W) * TAU * rateOf(s.hold, p)) / s.T;
   const n = G * Math.cos(s.slope * DEG);
-  const d = 0.25 - Math.abs(mod(p, 0.5) - 0.25);
-  const flat = 1 - s.hold * Math.exp(-((d / 0.05) ** 2));
   const side = pace(s, p) * rate;
   const along = (s.v * s.surge * 2 * TAU * Math.sin(2 * TAU * (p - SURGE_LAG))) / s.T;
   return {
@@ -170,9 +184,35 @@ function support(s: TurnSpec, p: number): { gx: number; gz: number; dir: number 
 }
 
 /** 平衡所需的整体倾斜角（弧度，向左为正） */
-function tiltAt(s: TurnSpec, p: number): number {
-  const f = support(s, p);
+function tiltAt(s: TurnSpec, p: number, flat = 1): number {
+  const f = support(s, p, flat);
   return Math.atan(f.gx * Math.cos(f.dir) - f.gz * Math.sin(f.dir));
+}
+
+/** 身体越过板子的时刻：往左弯开始以后，倾斜从往右变成往左 */
+function crossing(s: TurnSpec): number {
+  let [a, b] = [-0.1, 0.24];
+  if (tiltAt(s, a) >= 0 || tiltAt(s, b) <= 0) return 0.05;
+  for (let i = 0; i < 14; i++) {
+    const m = (a + b) / 2;
+    if (tiltAt(s, m) < 0) a = m;
+    else b = m;
+  }
+  return (a + b) / 2;
+}
+
+/** 把换弯的时刻算好。屈腿换弯的弯，再把腿弯到换弯那一刻头不比弯中高：人不动，板子从身体下面过去 */
+export function timed(spec: TurnSpec): Timed {
+  const s: Timed = { ...spec, cross: crossing(spec), fold: 0 };
+  if (s.flexT - s.flexA < 0.2) return s;
+  const head = (p: number) => solvePose(turnChannels(s, p)).head[1];
+  const mid = head(s.cross + 0.25);
+  for (let i = 0; i < 3; i++) {
+    const over = head(s.cross + s.flexLag) - mid;
+    if (over > 0 && s.flexT >= 1) s.fold = Math.min(0.35, s.fold + over / 0.4);
+    else s.flexT = clamp(s.flexT + over / 0.5, spec.flexT, 1);
+  }
+  return s;
 }
 
 /** 从 from 起再过 span 个循环，人往 x、往 z 各走了多远 */
@@ -200,7 +240,7 @@ interface Beat {
 const FAR = 0.05;
 
 /** 点杖：每个弯开始的那一下，弯里侧的杖尖碰到雪。提前把杖荡出去，碰到以后杖尖不动，人从旁边滑过去 */
-function taps(s: TurnSpec, p: number, beat?: Beat): Record<Side, Tap | null> {
+function taps(s: Timed, p: number, beat?: Beat): Record<Side, Tap | null> {
   const out: Record<Side, Tap | null> = { L: null, R: null };
   if (!s.plant || !s.poles) return out;
   const half = (beat ? beat.i % 2 : mod(p, 1) < 0.5 ? 0 : 1) / 2;
@@ -212,7 +252,7 @@ function taps(s: TurnSpec, p: number, beat?: Beat): Record<Side, Tap | null> {
     const lead = clamp(0.13 * s.T, 0.5, 0.8);
     const [a, b] = [tapping(t, lead), both ? tapping(t, lead, FAR, 0.8) : null];
     if (!a && !b) continue;
-    const then = turnChannels({ ...s, plant: false }, start);
+    const then = turnChannels({ ...s, plant: false } as Timed, start);
     const at = (side: Side, kind: TouchKind): [number, number] => {
       const q = touchSpot(then, side, kind);
       const after = kind === 'far' ? Math.min(t, FAR) : t;
@@ -227,20 +267,21 @@ function taps(s: TurnSpec, p: number, beat?: Beat): Record<Side, Tap | null> {
 }
 
 /** 把一个完整循环的相位与参数，变成姿态通道（不含路径位置）。beat 只有大小一路在变的弯才要写 */
-export function turnChannels(s: TurnSpec, p: number, beat?: Beat): Channels {
+export function turnChannels(s: Timed, p: number, beat?: Beat): Channels {
   const W = warpOf(s.hold, p);
   const s0 = Math.sin(TAU * W);
   const sig = Math.sign(s0) * Math.pow(Math.abs(s0), s.sharp);
-  const { gx, gz, dir } = support(s, p);
+  const flat = grip(s, s.cross, p);
+  const { gx, gz, dir } = support(s, p, flat);
   const skid = s.skid * DEG * Math.sin(TAU * (W - s.skidLag));
   const q = fract(W * 2);
   const w = (typeof s.wedge === 'number' ? s.wedge : s.wedge(q)) * DEG;
   const yaw = dir + skid;
 
   // 倾斜由力学决定；立刃可以比倾斜早一点到位
-  const lean = tiltAt(s, p);
+  const lean = tiltAt(s, p, flat);
   const top = Math.atan((s.v * s.A * DEG * TAU * (1 + s.hold)) / (s.T * G * Math.cos(s.slope * DEG)));
-  const tip = tiltAt(s, p + s.lead);
+  const tip = tiltAt(s, p + s.lead, grip(s, s.cross, p + s.lead));
   const rel = clamp(tip / top, -1, 1);
   const E = tip + s.knee * DEG * rel;
   const we = s.wedgeEdge * DEG * clamp(w / (15 * DEG), 0, 1.5);
@@ -324,7 +365,9 @@ export function turnChannels(s: TurnSpec, p: number, beat?: Beat): Channels {
   if (s.shuffle) lagL = 0.13 * Math.sin(TAU * s.shuffle * P);
   if (s.shuffle) lagR = -lagL;
 
-  const flex = s.flexA + (s.flexT - s.flexA) * (0.5 + 0.5 * Math.cos(2 * TAU * (W - s.flexLag)));
+  // 0 = 弯中，1 = 正在换弯
+  const change = 0.5 + 0.5 * Math.cos(2 * TAU * (W - warpOf(s.hold, s.cross) - s.flexLag));
+  const flex = lerp(s.flexA, s.flexT, change);
   const torsoYaw = yaw * (1 - s.sep) + s.twist * DEG * sig;
   const torsoLean = lean * (1 - s.ang) - s.tilt * DEG * rel - wobble;
 
@@ -332,7 +375,7 @@ export function turnChannels(s: TurnSpec, p: number, beat?: Beat): Channels {
   const ahead = -s.A * DEG * Math.cos(TAU * warpOf(s.hold, p + 0.07));
 
   const tap = taps(s, p, beat);
-  const flat = 1 - clamp(w / (12 * DEG), 0, 1);
+  const parallel = 1 - clamp(w / (12 * DEG), 0, 1);
 
   return {
     x: 0,
@@ -350,8 +393,8 @@ export function turnChannels(s: TurnSpec, p: number, beat?: Beat): Channels {
     edgeL,
     edgeR,
     stance: wedgeStance(w, s.stance + s.spread * Math.abs(sig)),
-    leadL: s.tipLead * 0.5 * sig * flat + lagL,
-    leadR: -s.tipLead * 0.5 * sig * flat + lagR,
+    leadL: s.tipLead * 0.5 * sig * parallel + lagL,
+    leadR: -s.tipLead * 0.5 * sig * parallel + lagR,
     liftL,
     liftR,
     pitchL,
@@ -364,18 +407,18 @@ export function turnChannels(s: TurnSpec, p: number, beat?: Beat): Channels {
     headYaw: torsoYaw * 0.5 + ahead * 0.32,
     nod: 0,
     fore: s.fore,
-    pitch: s.pitch,
+    pitch: s.pitch + s.fold * change,
     gx,
     gz,
     bias: bias < 0 ? loadR : bias,
-    follow: 1,
+    follow: flat,
     armL: { ...arm(s.arms, 'L', { turn: sig, tap: tap.L }), empty: !s.poles },
     armR: { ...arm(s.arms, 'R', { turn: sig, tap: tap.R }), empty: !s.poles },
   };
 }
 
 export function turns(spec: Partial<TurnSpec>): Motion {
-  const s: TurnSpec = { ...TURN, ...spec };
+  const s = timed({ ...TURN, ...spec });
   const path = integrate(
     s.T,
     (p) => -s.A * DEG * Math.cos(TAU * warpOf(s.hold, p)),
@@ -400,9 +443,9 @@ export function turns(spec: Partial<TurnSpec>): Motion {
 }
 
 /** 弯里的小跳：最高点落在 at，再按次数平分 */
-function jumps(s: TurnSpec) {
+function jumps(s: Timed) {
   if (!s.hop) return null;
-  const { n, h, at = 0 } = s.hop;
+  const { n, h, at = s.cross } = s.hop;
   const half = flight(h) / 2 / s.T;
   return hopping(Array.from({ length: n }, (_, i): Hop => [mod(at + i / n - half, 1), h]), s.T, true);
 }
@@ -424,7 +467,7 @@ const SHIFT = 0.17;
  */
 export function line(spec: Partial<TurnSpec>, seq: readonly Leg[], over: Partial<TurnSpec> = {}): Motion {
   const base: TurnSpec = { ...TURN, ...spec, ...over };
-  const legs = seq.map((x) => ({ ...TURN, ...spec, wait: 0, ...x, ...over, hold: 0, lead: 0 }));
+  const legs = seq.map((x) => ({ ...timed({ ...TURN, ...spec, ...x, ...over, hold: 0, lead: 0 }), wait: x.wait ?? 0 }));
   const spans = legs.map((l) => l.wait + l.T / 2);
   const T = spans.reduce((a, b) => a + b, 0);
   let sum = 0;
@@ -439,8 +482,8 @@ export function line(spec: Partial<TurnSpec>, seq: readonly Leg[], over: Partial
     const b = legs[(i + 1) % legs.length];
     const q = clamp((t - starts[i] - a.wait) / (a.T / 2), 0, 1);
     const k = 0.5 - 0.5 * Math.cos(Math.PI * q);
-    const s: TurnSpec = { ...a };
-    (Object.keys(a) as (keyof TurnSpec)[]).forEach((n) => {
+    const s: Timed = { ...a };
+    (Object.keys(a) as (keyof Timed)[]).forEach((n) => {
       const [x, y] = [a[n], b[n]];
       if (n !== 'T' && typeof x === 'number' && typeof y === 'number') (s as unknown as Record<string, number>)[n] = lerp(x, y, k);
     });

@@ -38,8 +38,9 @@ export function handAt(c: Channels, side: Side, hand: V3Like): V3 {
   return [at[0], c.air + com + 0.4 - 0.19 * bend + hand[1] * k - hand[2] * s, at[2]];
 }
 
-/** 荡杖的时候，手至少离雪多高 */
+/** 荡杖的时候，手至少离雪多高。人蹲得很低时，手再抬也不高过肩膀下面一拳，要不胳膊肘就架起来了 */
 const SWING_HAND = 0.86;
+const BELOW_SHOULDER = 0.17;
 
 /** 杖尖要戳进雪里了，就再放平一点，朝哪边还是朝哪边 */
 function clear(hand: V3, dir: V3, snow: number): V3 {
@@ -139,18 +140,22 @@ export function holdPoles(ch: Channels, arms: Record<Side, ArmPose>, frame: Fram
       if (a.pole.mode === 'free') {
         const k = a.pole.swing ?? 0;
         // 蹲得低的时候，手要抬起来一点，杖才荡得过去
-        if (k > 0) hand = [hand[0], hand[1] + k * Math.max(0, SWING_HAND - hand[1] + snow), hand[2]];
+        if (k > 0) hand = [hand[0], hand[1] + k * Math.max(0, Math.min(SWING_HAND + snow, arms[s].shoulder[1] - BELOW_SHOULDER) - hand[1]), hand[2]];
         dir = clear(hand, dir, snow + 0.05 * k);
       }
       let pinned = 0;
       if (a.pin > 0) {
         const spot: V3 = [ch.x + a.spot[0], snow, ch.z + a.spot[1]];
-        // 手离得太远，杖尖就从雪里带出来
-        pinned = a.pin * (1 - ramp(len(sub(hand, spot)), POLE * 1.05, POLE * 1.3));
-        const goal = arc(hand, mad(hand, dir, POLE), spot, pinned, out, headingFwd(ch.torsoYaw));
+        const ahead = headingFwd(ch.torsoYaw);
+        const away = sub(hand, spot);
+        // 杖尖在身前，手往下够一够；到了身后，就别让杖把手拽过去。离得太远，杖尖从雪里带出来
+        const behind = ramp(dot(away, ahead) / POLE, 0, 0.5);
+        const down = lerp(0.08, 0.03, behind);
+        pinned = a.pin * (1 - ramp(len(away), POLE * lerp(1.1, 1.05, behind), POLE * 1.3));
+        const goal = arc(hand, mad(hand, dir, POLE), spot, pinned, out, ahead);
         const d = sub(hand, goal);
         const n = len(d);
-        hand = mad(hand, d, (clamp(POLE - n, -0.08, 0.22) * pinned) / n);
+        hand = mad(hand, d, (clamp(POLE - n, -down, 0.22) * pinned) / n);
         dir = clear(hand, norm(sub(goal, hand)), snow);
       }
       if (a.pole.mode === 'free' && pinned < 1) {

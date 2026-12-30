@@ -97,7 +97,7 @@ export function tapping(t: number, lead: number, stay = 0.3, back = 0.45): Pick<
 export function touchSpot(c: Channels, side: Side, kind: TouchKind, more: { out?: number; fwd?: number } = {}): [x: number, z: number] {
   const { hand, out, fwd }: Touch = { ...TOUCH[kind], ...more };
   const [x, y, z] = handAt(c, side, hand);
-  const ahead = fwd ?? Math.sqrt(clamp(BODY.pole ** 2 - y * y - out * out, 0.09, 0.3));
+  const ahead = fwd ?? Math.sqrt(clamp(BODY.pole ** 2 - y * y - out * out, 0.09, 0.5));
   const f = headingFwd(c.torsoYaw);
   const l = headingLeft(c.torsoYaw);
   const o = side === 'L' ? out : -out;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ALL, MotionDef, STAGES, drillMotion, mistakeMotion, runDef, runMotion } from '../src/content';
 import { BODY, SKI, skiHalfWidth } from '../src/engine/body';
 import { DEG, TAU, V3, cross, dist, dot, headingFwd, headingLeft, lerp, mad, mod, norm, sub } from '../src/engine/math';
-import { Motion, sampleMotion, turns } from '../src/engine/motion';
+import { Motion, TURN, sampleMotion, turns } from '../src/engine/motion';
 import { Channels, Pose, Side, solvePose } from '../src/engine/pose';
 
 const SIDES: Side[] = ['L', 'R'];
@@ -198,6 +198,46 @@ describe('一路在变的弯：弯里踩着重量，站多宽、八字多大都�
       expect(now[1]).toBeCloseTo(first[1], 3);
     }
     expect(seen.size).toBe(m.bends);
+  });
+});
+
+describe('换弯：屈腿、放平、跳起，都对准身体真正越过板子的那一刻', () => {
+  const links = right.flatMap((x) => (x.def.kind === 'turns' ? [{ ...x, s: { ...TURN, ...x.def.spec } }] : []));
+  /** 从右弯换到左弯，板子从右刃滚到左刃的那一刻 */
+  const rolled = (m: Motion) => {
+    const edge = (p: number) => {
+      const { L, R } = solvePose(sampleMotion(m, p + 1)).ski;
+      return L.edge + R.edge;
+    };
+    let p = -0.1;
+    while (edge(p) < 0) p += 0.004;
+    return p;
+  };
+  const head = (m: Motion, p: number) => solvePose(sampleMotion(m, p + 1)).head[1];
+
+  const low = links.filter((x) => x.s.flexT - x.s.flexA >= 0.2);
+  it('屈腿换弯、大弯和小弯刻滑都在里面', () => expect(low.length).toBeGreaterThan(3));
+  it.each(low.map((x) => [x.name, x.motion] as const))('%s：换弯那一下，头不比弯中高，从头到尾也不起伏', (_, m) => {
+    const all = poses(m).map((p) => p.head[1]);
+    const cross = rolled(m);
+    expect(head(m, cross)).toBeLessThan(head(m, cross + 0.25) + 0.02);
+    expect(Math.max(...all) - Math.min(...all)).toBeLessThan(0.12);
+  });
+
+  const beats = links.filter((x) => x.s.hold > 0);
+  it.each(beats.map((x) => [x.name, x.motion, x.s.hold] as const))('%s：喊“平”的时候，板子真的是平的', (_, m, hold) => {
+    for (let k = 0; k <= 12; k++) {
+      const { L, R } = solvePose(sampleMotion(m, (hold * k) / 100)).ski;
+      expect(Math.max(Math.abs(L.edge), Math.abs(R.edge)) / DEG).toBeLessThan(3);
+    }
+  });
+
+  const jumpers = links.filter((x) => x.s.hop && x.s.hop.at === undefined);
+  it('换弯时跳的动作在里面', () => expect(jumpers.length).toBeGreaterThan(2));
+  it.each(jumpers.map((x) => [x.name, x.motion] as const))('%s：跳到最高的时候，身体正好在板子上方', (_, m) => {
+    const top = PHASES.map((p) => sampleMotion(m, p)).reduce((a, b) => (b.air > a.air ? b : a));
+    expect(top.air).toBeGreaterThan(0.04);
+    expect(Math.abs(top.lean) / DEG).toBeLessThan(6);
   });
 });
 

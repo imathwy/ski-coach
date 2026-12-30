@@ -1,6 +1,6 @@
 import { PCFShadowMap, PerspectiveCamera, Vector3, WebGLRenderer } from 'three';
 import { DEG, V3, clamp, fract, lerp, mod, smooth } from './math';
-import { Motion, TurnSpec, mixInside, sampleMotion, turnChannels } from './motion';
+import { Motion, Timed, TurnSpec, mixInside, sampleMotion, timed, turnChannels } from './motion';
 import { Channels, Pose, lowerOf, mixChannels, solvePose } from './pose';
 import { Hill, Overlay, Overlays, Run } from './scene';
 import { Part, SkierRig } from './skier';
@@ -82,7 +82,7 @@ export class Stage {
   private tuningNow: Tuning = { ...NO_TUNING };
 
   /** 首页用：参数可以连续渐变的实时弯 */
-  private live: { from: TurnSpec; to: TurnSpec; k: number; now: TurnSpec; x: number; z: number; phase: number; time: number; L: Trail; R: Trail; half: number } | null = null;
+  private live: { from: Timed; to: Timed; k: number; now: Timed; x: number; z: number; phase: number; time: number; L: Trail; R: Trail; half: number } | null = null;
 
   private u = 0.2;
   private hold = 0;
@@ -200,7 +200,8 @@ export class Stage {
   }
 
   /** 首页：在不同级别的弯之间渐变 */
-  setLive(spec: TurnSpec, o: { run: Run; slope: number }) {
+  setLive(turn: TurnSpec, o: { run: Run; slope: number }) {
+    const spec = timed(turn);
     if (!this.live) {
       this.motion = null;
       this.live = { from: spec, to: spec, k: 1, now: spec, x: 0, z: 0, phase: 0.12, time: 0, L: [], R: [], half: 11 };
@@ -233,8 +234,8 @@ export class Stage {
     if (l.k < 1) {
       l.k = Math.min(1, l.k + dt / 1.1);
       const t = smooth(l.k);
-      const now = { ...l.to } as TurnSpec;
-      (Object.keys(l.to) as (keyof TurnSpec)[]).forEach((key) => {
+      const now: Timed = { ...l.to };
+      (Object.keys(l.to) as (keyof Timed)[]).forEach((key) => {
         const a = l.from[key];
         const b = l.to[key];
         if (typeof a === 'number' && typeof b === 'number') (now as unknown as Record<string, number>)[key] = lerp(a, b, t);
