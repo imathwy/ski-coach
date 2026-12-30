@@ -58,7 +58,7 @@ export function coach(who: Who, id: string, order: number[], mute: () => void): 
       // 念到一半被停掉、被下一句换掉，不算放不出来
       if (!on || why === 'AbortError') return;
       // 页面重新打开过，要手指再点一下才准出声。手机自己的声音也一样，换它没用
-      if (why === 'NotAllowedError') mute();
+      if (why === 'NotAllowedError' || navigator.userActivation?.hasBeenActive === false) mute();
       else speak(linesOf(id)[n]);
     }
   };

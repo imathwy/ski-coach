@@ -464,6 +464,9 @@ html[data-tone='pocket'] {
   .go-lit {
     margin-top: 0.125rem;
   }
+  .go-ride .go-text {
+    margin-top: 0;
+  }
   .go-note {
     margin-top: 0.625rem;
     padding-top: 0.5rem;

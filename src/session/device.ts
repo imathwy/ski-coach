@@ -89,21 +89,31 @@ export function hush() {
   if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
 }
 
-/** 浏览器有没有办法让屏幕一直亮着 */
-export const canStayLit = () => 'wakeLock' in navigator;
+/** 屏幕：一直亮着；要手指点一下才行；没有办法，会自己熄 */
+export type Lit = 'on' | 'tap' | 'off';
 
-/** 滑行时保持屏幕亮着：一锁屏，语音提醒就停了。系统不肯，就叫 refused */
-export function keepAwake(refused: () => void): () => void {
+/** 浏览器有没有办法让屏幕一直亮着。iOS 18.4 以前，从主屏幕的图标打开的，要了没有用，也不报错 */
+export const canStayLit = () => {
+  const [, major, minor] = /OS (\d+)_(\d+)/.exec(navigator.userAgent) ?? [];
+  return 'wakeLock' in navigator && !(inIosIcon() && Number(major) * 100 + Number(minor) < 1804);
+};
+
+/** 滑行时保持屏幕亮着：一锁屏，语音提醒就停了。要到没要到，都告诉页面 */
+export function keepAwake(tell: (lit: Lit) => void): () => void {
   let lock: WakeLockSentinel | null = null;
   let off = false;
   const ask = async () => {
     if (off || document.visibilityState !== 'visible') return;
+    if (!canStayLit()) return tell('off');
+    // iPhone 要手指刚点过才给：页面重新打开以后，得再点一下。点过了还不给，多半是电量低
+    const touched = navigator.userActivation?.isActive ?? true;
     try {
       const l = await navigator.wakeLock.request('screen');
-      if (off) void l.release();
-      else lock = l;
+      if (off) return void l.release();
+      lock = l;
+      tell('on');
     } catch {
-      if (!off) refused(); // 太旧的浏览器没有这个功能，电量低时系统也会拒绝
+      if (!off) tell(touched ? 'off' : 'tap');
     }
   };
   void ask();
@@ -124,7 +134,9 @@ export const buzz = (ms: number | number[]) => {
 };
 
 /** 只有 iOS 有 navigator.standalone：true 是从主屏幕打开，false 是在浏览器里 */
-export const inIosBrowser = () => (navigator as { standalone?: boolean }).standalone === false;
+const standalone = () => (navigator as { standalone?: boolean }).standalone;
+export const inIosBrowser = () => standalone() === false;
+export const inIosIcon = () => standalone() === true;
 
 /**
  * 微信、小红书、Instagram 这些 App 自带的浏览器：存的东西和手机浏览器、主屏幕都不通，没信号多半也打不开。

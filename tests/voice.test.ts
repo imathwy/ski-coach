@@ -184,6 +184,15 @@ describe.skipIf(EN)('滑的时候轮着念', () => {
     expect(mute).toHaveBeenCalledTimes(1);
     expect(device.speak).not.toHaveBeenCalled();
     stop();
+    // 没信号，声音也没存过：手机自己的声音同样要先点一下
+    vi.stubGlobal('navigator', { userActivation: { hasBeenActive: false } });
+    load.mockRejectedValue(new Error('没信号'));
+    voice.coach('f', 'stork', voice.turns(null), mute)();
+    const again = voice.coach('f', 'stork', voice.turns(null), mute);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(mute).toHaveBeenCalledTimes(2);
+    expect(device.speak).not.toHaveBeenCalled();
+    again();
   });
 
   it('趁有信号先存：一个接一个，缺一个不耽误后面的', async () => {

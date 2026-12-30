@@ -93,6 +93,15 @@ describe('矮屏', { concurrency: JOBS.length }, () => {
       // 开着语音，在滑的那一屏多一行字。这里不听声音，不用真的下载
       await ctx.route(/\/voice\/.+\.mp3/, (r) => r.abort());
       await page.evaluate(() => localStorage.setItem('yitang.progress', '{"v":1,"drills":{},"voice":true}'));
+      // 手机准不准屏幕一直亮着，由这里说了算：不准的时候，那一行换成“点一下这里”的按钮，占的地方更多
+      await ctx.addInitScript(() => {
+        const request = async () => {
+          if (!window.lit) throw new DOMException('', 'NotAllowedError');
+          return { release: async () => {} };
+        };
+        Object.defineProperty(Navigator.prototype, 'wakeLock', { configurable: true, get: () => ({ request }) });
+        Object.defineProperty(Navigator.prototype, 'userActivation', { configurable: true, get: () => ({ isActive: false, hasBeenActive: true }) });
+      });
       const on = (screen) => page.waitForSelector(`.go-${screen}`);
       // 这里只看排版，直接触发点击，不等按钮停稳；真手指怎么点由 flows 测
       const tap = (sel, hasText) => page.locator(sel, { hasText }).first().dispatchEvent('click');
@@ -106,7 +115,13 @@ describe('矮屏', { concurrency: JOBS.length }, () => {
           await fits(page, '.go-dose', `${id} 准备 ${n}`);
           await tap('.go-main');
           await on('ride');
-          await fits(page, '.go-body > :last-child', `${id} 在滑 ${n}`);
+          await page.waitForSelector('.go-ride .go-text');
+          await fits(page, '.go-ride .go-text', `${id} 在滑，要点一下 ${n}`);
+          await page.evaluate(() => (window.lit = true));
+          await tap('.go-ride .go-text');
+          await page.waitForSelector('.go-lit');
+          await fits(page, '.go-lit', `${id} 在滑 ${n}`);
+          await page.evaluate(() => (window.lit = false));
           await tap('.hold');
           await page.waitForSelector('.go-ride', { state: 'detached' });
           const now = await page.locator('.go').getAttribute('class');

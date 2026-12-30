@@ -5,7 +5,7 @@ import { ALL, drillById, drillIn, drillsOf, easierThan, nextOf, stageOf } from '
 import type { Drill } from '../content';
 import { EN, t } from '../lang';
 import { link } from '../router';
-import { buzz, canSpeak, canStayLit, hush, keepAwake, openPlayer, play, speak } from '../session/device';
+import { Lit, buzz, canSpeak, canStayLit, hush, keepAwake, openPlayer, play, speak } from '../session/device';
 import { Action, Session, comeBack, detour, half, reduce, restore, startSession, stepsOf } from '../session/session';
 import { WHO, Who, canSave, countPassed, logSession, openRun, progress, saveProgress, statusOf, today } from '../store/progress';
 import { Check, Close, Mute, Sound, Warn } from '../ui/icons';
@@ -116,8 +116,8 @@ export function GoPage({ d }: { d: Drill }) {
   const resumed = useSignal(false);
   /** 试听：正在下载，还是没放出来 */
   const trying = useSignal<'' | 'wait' | 'fail'>('');
-  /** 屏幕没法一直亮着 */
-  const dims = useSignal(false);
+  /** 屏幕能不能一直亮着 */
+  const lit = useSignal<Lit>('on');
   /** 手机不让自己出声，要手指再点一下 */
   const mute = useSignal(false);
   /** 点过几次“接着念” */
@@ -136,7 +136,7 @@ export function GoPage({ d }: { d: Drill }) {
     const old = restore(half.get(), d, day);
     s.value = old ?? startSession(d, warmFor(d), day);
     resumed.value = !!old && old.screen !== 'start';
-    dims.value = !canStayLit();
+    if (!canStayLit()) lit.value = 'off';
   }, [d]);
 
   const act = (a: Action) => {
@@ -179,8 +179,7 @@ export function GoPage({ d }: { d: Drill }) {
   // 屏幕一直亮着才念得出来。不用念的时候随它熄，锁了屏回来还在这里
   useEffect(() => {
     if (screen !== 'ride' || !voice) return;
-    mute.value = false;
-    const release = keepAwake(() => (dims.value = true));
+    const release = keepAwake((x) => (lit.value = x));
     let on = true;
     let stop = hush;
     voices().then(
@@ -191,6 +190,9 @@ export function GoPage({ d }: { d: Drill }) {
       on = false;
       stop();
       release();
+      // 这一趟的“点一下”不留到下一趟：下一趟出发时，手指又点过了
+      mute.value = false;
+      if (lit.peek() === 'tap') lit.value = 'on';
     };
   }, [screen, voice, who, said, part, first, calls.value]);
 
@@ -309,7 +311,7 @@ export function GoPage({ d }: { d: Drill }) {
           <span>
             <b>{t('教练在耳边提醒', 'Coach in your ear')}</b>
             {t('滑的时候每 20 秒说一句。', 'A short tip every 20 seconds while you ski. ')}
-            {dims.value
+            {lit.value === 'off'
               ? t('这台手机的屏幕会自己熄，先把自动锁屏调长。一锁屏就不念了。', 'This phone’s screen will turn off by itself, so set auto-lock to a longer time first. When the screen locks, the coach stops. ')
               : t('屏幕会一直亮着，别锁它，一锁屏就不念了。', 'The screen stays on. Don’t lock it, or the coach stops. ')}
             {t('会打断别的 App 放的音乐。用外放或只戴一边耳机，留一只耳朵听周围。', 'It interrupts music from other apps. Use the speaker or just one earbud, so you can still hear what’s around you.')}
@@ -393,17 +395,20 @@ export function GoPage({ d }: { d: Drill }) {
       </>
     );
   } else if (screen === 'ride') {
+    /** 页面重新打开过：手机要手指再点一下，才肯出声、才肯让屏幕一直亮着 */
+    const tap = mute.value || lit.value === 'tap';
     body = (
       <>
         <H big>{say}</H>
         <p class="go-dose">{dose}</p>
-        {at}
-        {voice && !mute.value && <p class="go-lit">{dims.value ? t('屏幕会自己熄，熄了就不念了', 'Your screen will turn off, and then the coach stops') : t('别锁屏，锁了就不念了', 'Don’t lock the screen, or the coach stops')}</p>}
-        {voice && mute.value && (
+        {voice && tap ? (
           <button type="button" class="go-text" onClick={() => calls.value++}>
-            {t('点一下，教练接着念', 'Tap to hear the coach again')}
+            {t('点一下这里，教练才能一直念', 'Tap here to keep the coach going')}
           </button>
+        ) : (
+          at
         )}
+        {voice && !tap && <p class="go-lit">{lit.value === 'off' ? t('屏幕会自己熄，熄了就不念了', 'Your screen will turn off, and then the coach stops') : t('别锁屏，锁了就不念了', 'Don’t lock the screen, or the coach stops')}</p>}
       </>
     );
     foot = <HoldButton onDone={() => act({ t: 'stop' })}>{step.kind === 'run' ? t('都滑完了，按住一秒', 'All done? Press and hold') : t('滑完了，按住一秒', 'Done? Press and hold')}</HoldButton>;

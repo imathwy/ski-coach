@@ -468,7 +468,12 @@ describe('功能', { concurrency: 4 }, () => {
       HTMLMediaElement.prototype.play = function () {
         return tapped ? play.call(this) : Promise.reject(new DOMException('', 'NotAllowedError'));
       };
-      Object.defineProperty(Navigator.prototype, 'wakeLock', { configurable: true, get: () => ({ request: () => (localStorage.dim ? Promise.reject(new DOMException('', 'NotAllowedError')) : Promise.resolve({ release: async () => {} })) }) });
+      // iPhone 上，页面打开以后没点过，屏幕常亮也不给
+      const request = async () => {
+        if (localStorage.dim || !tapped) throw new DOMException('', 'NotAllowedError');
+        return { release: async () => {} };
+      };
+      Object.defineProperty(Navigator.prototype, 'wakeLock', { configurable: true, get: () => ({ request }) });
     });
     await page.goto(env.site.url + 'go/tap/');
     assert.match(await text(page, '.switch'), /屏幕会一直亮着，别锁它[^]*会打断别的 App 放的音乐/);
@@ -477,14 +482,27 @@ describe('功能', { concurrency: 4 }, () => {
     await page.waitForFunction(() => window.heard.length === 1);
     assert.equal(await text(page, '.go-lit'), '别锁屏，锁了就不念了');
 
+    await page.reload();
+    await page.click('.go-ride .go-text:has-text("点一下这里，教练才能一直念")');
+    await page.waitForFunction(() => window.heard.length === 1);
+    assert.equal(await page.evaluate(() => window.heard[0]), 'f/tap 2');
+    await page.locator('.go-lit', { hasText: '别锁屏' }).waitFor();
+    assert.equal(await page.locator('.go-text').count(), 0);
+
+    // 点过了还是不给，多半是电量低：直说，不再叫人点
     await page.evaluate(() => (localStorage.dim = '1'));
     await page.reload();
     await page.click('.go-ride .go-text');
-    await page.waitForFunction(() => window.heard.length === 1);
-    assert.equal(await page.evaluate(() => window.heard[0]), 'f/tap 2');
+    await page.locator('.go-lit', { hasText: '屏幕会自己熄，熄了就不念了' }).waitFor();
     assert.equal(await page.locator('.go-text').count(), 0);
-    assert.equal(await text(page, '.go-lit'), '屏幕会自己熄，熄了就不念了');
     await ctx.close();
+
+    // iOS 18.4 以前，从主屏幕的图标打开的，要到了也不管用，还不报错
+    const old = await open('about/', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148' });
+    await old.ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true }));
+    await old.page.goto(env.site.url + 'go/tap/');
+    await old.page.locator('.switch', { hasText: '先把自动锁屏调长' }).waitFor();
+    await old.ctx.close();
   });
 
   it('浏览器不让存进度：上雪滑完，结束那一屏就说清楚', async () => {
