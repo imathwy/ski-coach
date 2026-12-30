@@ -146,6 +146,22 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await ctx.close();
   });
 
+  it('拖条：上一根手指没说“抬起来”，换一根手指照样能拖', async () => {
+    const { page, ctx } = await open('');
+    const level = await page.evaluate(() => {
+      const bar = document.querySelector('.levels .slider');
+      const { left, top, width } = bar.getBoundingClientRect();
+      const send = (type, pointerId, at) => bar.dispatchEvent(new PointerEvent(type, { pointerId, pointerType: 'touch', isPrimary: true, bubbles: true, clientX: left + width * at, clientY: top + 5 }));
+      send('pointerdown', 1, 0.1);
+      send('pointerdown', 2, 0.1);
+      for (const at of [0.3, 0.6, 0.95]) send('pointermove', 2, at);
+      send('pointerup', 2, 0.95);
+      return bar.querySelector('input').value;
+    });
+    assert.equal(level, '7');
+    await ctx.close();
+  });
+
   it('停着的时候显存被系统收走：先露出静态图，还回来以后画面还在', async () => {
     const { page, ctx } = await open('d/cradle/', { reducedMotion: 'reduce' });
     await ready(page);

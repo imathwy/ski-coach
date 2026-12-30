@@ -44,7 +44,8 @@ export function Slider({ min, max, step, onTo, ...rest }: Props) {
       class="slider"
       ref={box}
       onPointerDown={(e) => {
-        if (e.button || drag.current) return;
+        // 已经在拖，别的手指碰到不算。isPrimary 是重新按下的第一根：上一次没收到“抬起来”，不能从此拖不动
+        if (e.button || (drag.current && !e.isPrimary)) return;
         const on = e.pointerType === 'mouse';
         drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, on };
         if (on) {
