@@ -19,6 +19,19 @@ interface Props {
 /** 等 3D 等了这么久，就说一声 */
 const PATIENCE = 4000;
 
+/** 现在有没有网：向服务器问一声这一页。HEAD 请求不走离线缓存，有回音才是真的有网 */
+async function online(): Promise<boolean> {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), PATIENCE * 2);
+  try {
+    return (await fetch(location.pathname, { method: 'HEAD', cache: 'no-store', signal: stop.signal })).status < 500;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** 3D 画面。先放一张同机位的静态图，three.js 到了再无缝换上；打不开 WebGL 就一直用静态图 */
 export function Viewer({ label, poster, playing, zoom, onStage, onTick, onOrbit, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
@@ -27,6 +40,8 @@ export function Viewer({ label, poster, playing, zoom, onStage, onTick, onOrbit,
   /** cut：没下载下来；failed：这台设备不行 */
   const state = useSignal<'loading' | 'ready' | 'cut' | 'failed'>('loading');
   const late = useSignal(false);
+  /** 点了“再试一次”：正在试，或者试过了还没网 */
+  const retry = useSignal<'' | 'busy' | 'offline'>('');
   const visible = useSignal(false);
   // 画面是后来才装好的，要用那时最新的回调
   const cb = useRef({ onStage, onTick, onOrbit });
@@ -79,6 +94,16 @@ export function Viewer({ label, poster, playing, zoom, onStage, onTick, onOrbit,
     };
   }, []);
 
+  /** 浏览器会记住这次失败，不重新打开就不会再下载。可是没网时重新打开，连正在看的文字都没了，所以先试一下 */
+  const again = async () => {
+    if (retry.value === 'busy') return;
+    retry.value = 'busy';
+    const ok = await online();
+    if (!box.current) return; // 等的时候已经去了别的页
+    if (ok) location.reload();
+    else retry.value = 'offline';
+  };
+
   const run = playing && visible.value && state.value === 'ready';
   useEffect(() => {
     if (run) stage.current?.play();
@@ -93,10 +118,9 @@ export function Viewer({ label, poster, playing, zoom, onStage, onTick, onOrbit,
       {state.value === 'loading' && late.value && <p class="viewer-note">3D 小人还在下载，先看图和文字。</p>}
       {state.value === 'cut' && (
         <p class="viewer-note" role="status">
-          3D 小人没下载下来，多半是网断了一下。
-          {/* 浏览器会记住这次失败，不重新打开就不会再下载 */}
-          <button type="button" onClick={() => location.reload()}>
-            再试一次
+          {retry.value === 'offline' ? '还没网，先看图和文字。' : '3D 小人没下载下来，多半是网断了一下。'}
+          <button type="button" onClick={() => void again()}>
+            {retry.value === 'busy' ? '正在试' : '再试一次'}
           </button>
         </p>
       )}

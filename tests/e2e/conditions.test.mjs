@@ -106,12 +106,18 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await ctx.close();
   });
 
-  it('3D 引擎没下载下来：说清楚是网的问题，再试一次就有了', async () => {
+  it('3D 引擎没下载下来：说清楚是网的问题，网好了再试一次就有了', async () => {
     const { page, ctx } = await open('about/', { serviceWorkers: 'block' });
     await page.route('**/stage-*.js', (r) => r.abort());
     await page.goto(`${env.site.url}d/cradle/`);
     await page.waitForSelector('.viewer.is-cut');
     assert.match(await text(page, '.viewer-note'), /没下载下来/);
+    // 网还断着就重新打开，连文字都会变成浏览器的断网页
+    await ctx.setOffline(true);
+    await page.click('.viewer-note button');
+    await page.locator('.viewer-note', { hasText: '还没网' }).waitFor();
+    assert.equal(await text(page, 'h1'), '双手抱杖弯');
+    await ctx.setOffline(false);
     await page.unroute('**/stage-*.js');
     await page.click('.viewer-note button');
     await ready(page);
