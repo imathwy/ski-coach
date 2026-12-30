@@ -34,6 +34,18 @@ describe('鹤弯', () => {
     expect(mid.loadR).toBe(1);
     expect(mid.stance).toBeLessThan(sampleMotion(m, 0).stance - 0.08);
   });
+  it.each(['stork', 'stork-bar'])('%s 的三步：过了正下方再抬，正对山下时抬，一进弯就抬', (id) => {
+    // 左弯前半段板头在右边，角度是负的；到正下方是 0
+    const lift = (n: number) => {
+      const m = step(id, n);
+      const top = Math.max(...span(0, 0.5, 200).map((p) => sampleMotion(m, p).liftL));
+      const when = (k: number) => sampleMotion(m, span(0, 0.5, 200).find((p) => sampleMotion(m, p).liftL > top * k)!).yawL / DEG;
+      return { off: when(0.05), up: when(0.98) };
+    };
+    expect(lift(1).off).toBeGreaterThan(5);
+    expect(Math.abs((lift(2).off + lift(2).up) / 2)).toBeLessThan(6);
+    expect(lift(3).up).toBeLessThan(-15);
+  });
   it('错误动作里，内脚抬一下就掉回来', () => {
     const m = mistakeMotion(drillById('stork')!, 0);
     const up = span(0, 0.25).filter((p) => sampleMotion(m, p).liftL > 0.05);

@@ -165,13 +165,13 @@ export const STORK: Drill[] = [
         focus: '弯尾抬内脚', how: '滑平行式中弯。板头过了正下方，再抬起内侧板尾，抬到弯尾。',
         dose: '3 趟', check: '左弯和右弯都抬得起来？',
         stuck: { why: '弯中没有踩住外脚，到弯尾才临时换重心。', fix: '板头朝山下那一刻就踩实外脚，数一下再抬。', see: 0 },
-        demo: { turn: { inside: { lift: 0.13, tail: 11, from: 0.5, to: 0.94 } }, beats: [[0, '站上新的外脚'], [0.12, '踩实，先不抬'], [0.26, '过了正下方，抬内脚'], [0.42, '轻轻放下']] },
+        demo: { turn: { inside: { lift: 0.13, tail: 11, from: 0.57, to: 0.98 } }, beats: [[0, '站上新的外脚'], [0.1, '踩实，先不抬'], [0.28, '过了正下方，抬内脚'], [0.43, '轻轻放下']] },
       },
       {
         focus: '弯中就抬', how: '板头正对山下时抬起来，一直抬到弯尾。',
         dose: '3 趟', check: '抬着的时候，弯还是圆的？',
         stuck: { why: '外脚在硬拧，板尾就甩开了。', fix: '速度放慢，只倾外脚的脚踝，让板子自己转。' },
-        demo: { turn: { inside: { lift: 0.13, tail: 11, from: 0.28, to: 0.94 } }, beats: [[0, '站上新的外脚'], [0.09, '踩实外脚'], [0.16, '抬起内脚'], [0.42, '轻轻放下']] },
+        demo: { turn: { inside: { lift: 0.13, tail: 11, from: 0.38, to: 0.96 } }, beats: [[0, '站上新的外脚'], [0.09, '踩实外脚'], [0.19, '板头朝山下，抬内脚'], [0.42, '轻轻放下']] },
       },
       {
         focus: '一进弯就抬', how: '一换弯就抬起新的内脚，整个弯只站外脚。',
@@ -278,7 +278,7 @@ export const STORK: Drill[] = [
     terrain: { run: 'green', note: '绿道或缓蓝道，低速' },
     motion: {
       kind: 'turns',
-      spec: { ...mid, T: 7.6, v: 4.8, A: 52, slope: 10, skid: 9, knee: 4, sharp: 1, ang: 0.85, tilt: 6, sep: 0.92, out: 0.95, flexA: 0.42, flexT: 0.32, plant: false, inside: { lift: 0.14, cross: 24 } },
+      spec: { ...mid, T: 7.6, v: 4.8, A: 52, slope: 10, skid: 9, knee: 4, sharp: 1, ang: 0.85, tilt: 6, sep: 0.92, out: 0.95, flexA: 0.42, flexT: 0.32, plant: false, inside: { lift: 0.14, cross: 24, from: 0.14 } },
     },
     view: 'quarter',
     steps: [
@@ -287,7 +287,7 @@ export const STORK: Drill[] = [
       '保持交叉滑完这个弯，内侧板大致与雪面平行。',
       '弯尾放下，摆正，换另一边。',
     ],
-    beats: [[0, '抬起内侧板'], [0.12, '板头交叉'], [0.25, '胯朝弯外，撑住'], [0.4, '放下，摆正']],
+    beats: [[0, '站上新的外脚'], [0.07, '抬起内侧板，交叉'], [0.2, '胯朝弯外，撑住'], [0.4, '摆正，放下']],
     cues: [
       { say: '板头交叉', feel: '内侧板头在外侧板头的上方，指向弯外。', view: 'top', part: 'inside' },
       { say: '胯朝弯外', feel: '肚脐比外侧板头更朝外。', view: 'top', part: 'hips', overlays: ['facing'] },
@@ -300,7 +300,7 @@ export const STORK: Drill[] = [
         why: '上身和腿还没拧开，胯被外侧板带走了。',
         fix: '内侧的胯先往前送，再抬板。',
         view: 'top', part: 'hips',
-        turn: { sep: 0, twist: 6, inside: { lift: 0.13, cross: 2 } },
+        turn: { sep: 0, twist: 6, inside: { lift: 0.13, cross: 2, from: 0.14 } },
       },
       {
         name: '后坐',
@@ -329,7 +329,7 @@ export const STORK: Drill[] = [
         focus: '弯中交叉', how: '缓坡，板头朝山下时再抬起来交叉。',
         dose: '3 趟', check: '交叉的时候，外脚还在转弯？',
         stuck: { why: '只顾着摆内脚，外脚停住不转了。', fix: '先让外脚开始转，再抬内脚。交叉小一点也没关系。' },
-        demo: { turn: { inside: { lift: 0.14, cross: 20, from: 0.32, to: 0.92 } }, beats: [[0, '站上外脚'], [0.09, '外脚先转起来'], [0.18, '抬起，交叉'], [0.4, '摆正，放下']] },
+        demo: { turn: { inside: { lift: 0.14, cross: 20, from: 0.38, to: 0.96 } }, beats: [[0, '站上外脚'], [0.09, '外脚先转起来'], [0.19, '抬起，交叉'], [0.41, '摆正，放下']] },
       },
       {
         focus: '交叉着滑完', how: '从弯的上半段一直交叉到弯尾。',

@@ -32,7 +32,7 @@ const REACH_OUT: ClipSpec = {
 };
 
 /* ------------------------------------------------- 只用内脚 */
-const INSIDE = { ...mid, T: 7.4, v: 4.2, A: 42, slope: 10, skid: 6, knee: 4, ang: 0.66, tilt: 0, plant: false, flexA: 0.44, flexT: 0.26, inside: { lift: 0.12, tail: 6, outer: 1 } };
+const INSIDE = { ...mid, T: 7.4, v: 4.2, A: 42, slope: 10, skid: 6, knee: 4, ang: 0.66, tilt: 0, plant: false, flexA: 0.44, flexT: 0.26, out: 0.06, inside: { lift: 0.12, tail: 6, outer: 1, from: 0.14 } };
 /** 横穿，只站山上脚 */
 const UPHILL_FOOT: ClipSpec = {
   T: 5.4, loop: 'once', slope: 11, dir: 70, speed: 3, yaw: 71, edge: 8, torso: 40, torsoLean: [[0, -6], [0.2, -1], [0.82, -1], [1, -5]], tipLead: 0.09,
@@ -157,7 +157,7 @@ export const MORE_DYNAMIC: Drill[] = [
       '身体往弯里去一点，脚踝往小脚趾侧倾，等板子转。',
       '弯尾放下，换到新的内脚上。',
     ],
-    beats: [[0, '站上内脚，抬起外脚'], [0.12, '往小脚趾侧倾'], [0.28, '站稳，等它转'], [0.43, '放下，换脚']],
+    beats: [[0, '站上新的内脚'], [0.07, '抬起外脚'], [0.15, '往小脚趾侧倾，等它转'], [0.41, '放下，换脚']],
     cues: [
       { say: '小脚趾侧咬住雪', feel: '内脚靴子的外侧最重，像沿着一条线在走。', view: 'front', part: 'inside', overlays: ['edge'] },
       { say: '人在内脚上方', feel: '低头看，鼻子正对着内脚的脚尖。', view: 'front', part: 'hips', overlays: ['com'] },
@@ -169,7 +169,7 @@ export const MORE_DYNAMIC: Drill[] = [
         why: '平时习惯压住外脚，内脚上面没有重量。',
         fix: '先让肚脐挪到内脚上方，再抬外脚。',
         view: 'front', part: 'chest',
-        turn: { ang: 1.2, tilt: 16, inside: { lift: 0.06, tail: 4, outer: 1, to: 0.42, load: 0.55 } },
+        turn: { ang: 1.2, tilt: 16, out: 0.7, inside: { lift: 0.09, tail: 5, outer: 1, from: 0.1, to: 0.4 } },
       },
       {
         name: '坐在内脚后面',

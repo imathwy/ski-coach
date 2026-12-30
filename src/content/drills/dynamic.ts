@@ -40,17 +40,17 @@ export const DYNAMIC: Drill[] = [
     terrain: { run: 'blue', note: '先在缓蓝道，压过的雪面' },
     motion: {
       kind: 'turns',
-      spec: { ...mid, T: 7.2, v: 5.4, A: 54, slope: 11, skid: 4, knee: 5, sharp: 1, ang: 0.85, tilt: 7, sep: 0.5, out: 0.95, flexA: 0.38, flexT: 0.3, plant: false, inside: { lift: 0.12, from: -0.04 } },
+      spec: { ...mid, T: 7.2, v: 5.4, A: 54, slope: 11, skid: 4, knee: 5, sharp: 1, ang: 0.85, tilt: 7, sep: 0.5, out: 0.95, flexA: 0.38, flexT: 0.3, plant: false, inside: { lift: 0.12, from: 0.08, to: 0.96 } },
     },
     view: 'front',
     overlays: ['load'],
     steps: [
-      '进弯前抬起内脚，整块板离地，和外侧板平行。',
-      '外脚滚到新刃，撑住，整个弯都不放下来。',
+      '换弯时先把重量全部移到新的外脚上。',
+      '马上把内脚整块提起来，和外侧板平行。外脚滚到新刃，撑住。',
       '弯尾放下，换脚，抬另一只。',
       '从慢速、缓坡开始。先做到不晃，再加速度。',
     ],
-    beats: [[0, '换脚，抬起内脚'], [0.12, '外脚滚上刃'], [0.25, '撑住'], [0.4, '放下，换脚']],
+    beats: [[0, '重量换到新的外脚'], [0.04, '整块提起内脚'], [0.13, '外脚滚上刃，撑住'], [0.41, '放下，换脚']],
     cues: [
       { say: '整块板离地', feel: '板头板尾一样高，说明人站在正中间。', view: 'side', part: 'inside', overlays: ['com'] },
       { say: '站满外脚', feel: '脚弓正中发力，脚趾没有抠着鞋底。', view: 'front', part: 'outside' },
@@ -63,7 +63,7 @@ export const DYNAMIC: Drill[] = [
         why: '还没站到新的外脚上，身体已经往弯里走了。',
         fix: '换弯时先把重量全换过去，再抬。',
         view: 'front', part: 'chest',
-        turn: { ...FALL_IN, inside: undefined },
+        turn: { ...FALL_IN, inside: { lift: 0.09, from: 0.04, to: 0.36 } },
       },
       {
         name: '仰着抬',
@@ -71,7 +71,7 @@ export const DYNAMIC: Drill[] = [
         why: '用大腿把脚往上拽，人往后坐来配重。',
         fix: '小腿压住鞋舌，把整块板平着提起来。',
         view: 'side', part: 'inside',
-        turn: { ...BACKSEAT, arms: 'ready', inside: { lift: 0.14, tail: -9 } },
+        turn: { ...BACKSEAT, arms: 'ready', inside: { lift: 0.14, tail: -9, from: 0.08, to: 0.96 } },
       },
     ],
     runs: [
