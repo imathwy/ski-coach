@@ -151,10 +151,6 @@ export const VIDEOS: Record<string, Video[]> = {
   ],
   outrigger: [{ id: 'mdLKN4U2Aig', by: 'Fit Lab Sports' }],
   'skate-arc': [{ id: 'JaK_u3xNjaI', by: 'Tom Gellie' }],
-  'edge-jump': [
-    { id: 'XFDL-JGuoWI', by: 'Jonathan Ballou' },
-    { id: 'EFvekYzoDdo', by: 'NZSIA' },
-  ],
   'short-carve': [
     { id: 'MVEj-U650UY', by: 'MountVacation' },
     { id: 'rTO-fthV2qE', by: 'SNOHOLI', lang: '日文' },

@@ -45,7 +45,7 @@ export const KNOBS: Knob[] = [
     range: [-12, 14],
     view: 'front',
     part: 'shins',
-    tooLow: { at: -0.4, say: '板子太平', why: '刃咬不住雪，弯会变成横着滑。' },
+    tooLow: { at: -0.4, say: '板子太平', why: '刃咬不住雪，板子会往旁边滑。' },
     tooHigh: { at: 0.6, say: '立得太猛', why: '速度没到就硬立刃，板子会突然往里拐。先站稳，再加角度。' },
   },
   {

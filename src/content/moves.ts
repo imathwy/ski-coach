@@ -202,8 +202,14 @@ export const BACKWARD: ClipSpec = {
   T: 4, loop: 'cycle', slope: 4, dir: 0, face: 180, speed: 2, yaw: 180, wedge: 0, crossL: -11, crossR: -11, inner: 7, stance: 0.52,
   torso: 206, head: [[0, 262], [0.5, 276]], flex: 0.34, fore: 0.05,
 };
+/** 倒着溜一段，内刃越立越多，停住 */
+export const BACKWARD_STOP: ClipSpec = {
+  ...BACKWARD, T: 5.5, loop: 'once', speed: [[0, 1.3], [0.36, 1.7], [0.7, 0], [1, 0]],
+  crossL: [[0, -9], [0.36, -9], [0.66, -19], [1, -18]], crossR: [[0, -9], [0.36, -9], [0.66, -19], [1, -18]],
+  inner: [[0, 4], [0.36, 4], [0.66, 17], [1, 15]], flex: [[0, 0.32], [0.36, 0.32], [0.68, 0.46], [1, 0.4]],
+};
 
-/* ------------------------------------------------------------ 横着滑 */
+/* ------------------------------------------------------------ 斜着滑 */
 
 /** 落叶飘：板子一直横着，往斜前方滑一段，再往斜后方滑一段 */
 export const LEAF: ClipSpec = {
@@ -337,7 +343,7 @@ export const ONE_SKI_RUN: ClipSpec = {
   T: 4, loop: 'cycle', slope: 5, dir: 0, speed: 2.6, bare: 'L', loadR: 1, liftL: 0.15, tailL: 8, tipLead: -0.14, stance: 0.24, torso: 0, flex: [[0, 0.32], [0.5, 0.4]],
 };
 
-/** 站着旧外脚，山上脚先踩下去滑，再进弯：横着滑时先换熟 */
+/** 站着旧外脚，山上脚先踩下去滑，再进弯：斜着滑时先换熟 */
 export const SWITCH_FOOT: ClipSpec = {
   T: 6, loop: 'once', slope: 11, dir: 70, speed: 3, yaw: 71, edge: [[0, 9], [0.4, 9], [0.6, 5], [1, 5]], torso: 40, torsoLean: [[0, -7], [0.4, -7], [0.55, -1], [1, -1]], tipLead: 0.09,
   loadR: [[0, 0.85], [0.1, 1], [0.36, 1], [0.5, 0], [0.9, 0], [1, 0.1]],

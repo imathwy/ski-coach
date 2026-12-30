@@ -21,7 +21,7 @@ const right: Case[] = [
 ];
 /** 每一个错误动作 */
 const wrong: Case[] = ALL.flatMap((d) =>
-  d.mistakes.map((m, i) => ({ name: `${d.title}，${m.name}`, motion: mistakeMotion(d, i), def: { ...d.motion, spec: { ...d.motion.spec, ...m.turn, ...m.clip } } as MotionDef })),
+  d.mistakes.map((m, i) => ({ name: `${d.title}，${m.name}`, motion: mistakeMotion(d, i), def: { ...d.motion, spec: { ...d.motion.spec, ...m.turn, ...m.clip, ...m.route } } as MotionDef })),
 );
 
 const poses = (m: Motion) => PHASES.map((p) => solvePose(sampleMotion(m, p)));
@@ -255,8 +255,15 @@ describe('站得住：连续弯的合力始终穿过承重脚', () => {
   });
 });
 
+describe('路线也错了的错误动作', () => {
+  it.each(ALL.flatMap((d) => d.mistakes.flatMap((m, i) => (m.route ? [[`${d.title}，${m.name}`, d, i] as const] : []))))('%s：走的路真的不一样', (_, d, i) => {
+    const [a, b] = [drillMotion(d), mistakeMotion(d, i)];
+    expect(Math.max(...PHASES.map((p) => Math.abs(a.at(p).dir - b.at(p).dir)))).toBeGreaterThan(15 * DEG);
+  });
+});
+
 describe('对错对比在同一条路线上', () => {
-  it.each(ALL.flatMap((d) => d.mistakes.map((m, i) => [`${d.title}，${m.name}`, d, i] as const)))('%s', (_, d, i) => {
+  it.each(ALL.flatMap((d) => d.mistakes.flatMap((m, i) => (m.route ? [] : [[`${d.title}，${m.name}`, d, i] as const]))))('%s', (_, d, i) => {
     const a = drillMotion(d);
     const b = mistakeMotion(d, i);
     expect(b.T).toBe(a.T);

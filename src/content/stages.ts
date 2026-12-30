@@ -36,7 +36,7 @@ export const STAGES: Stage[] = [
     },
     exam: {
       how: '在最缓的绿道上，从上到下滑一整条，中间不摔、不慌。',
-      items: ['想停就停，误差一个板长以内', '连续 10 个犁式弯，没有越滑越快', '左右每个弯，都说得出踩的是哪只脚', '摔倒了，能自己站起来'],
+      items: ['想停就停，误差一个板长以内', '连续 10 个犁式弯，没有越滑越快', '左右每个弯，横过来时内脚都提得动', '摔倒了，能自己站起来'],
     },
     stuck: [
       { see: '八字推开了，还是慢不下来', why: '人坐在后面，板头没有重量，刃也刮不住雪。', go: 'straight', run: 0, more: 'straight-hop' },
@@ -51,7 +51,7 @@ export const STAGES: Stage[] = [
     short: '半犁',
     tier: '初级到中级',
     official: '国标 5 级',
-    fit: '犁式能转能停，弯末想把两板并起来。',
+    fit: '犁式能转能停，弯尾想把两板并起来。',
     goal: '犁式入弯，平行出弯。',
     run: 'green',
     terrain: '绿道、较缓的蓝道',
@@ -75,7 +75,7 @@ export const STAGES: Stage[] = [
     name: '平行式',
     short: '平行',
     tier: '中级',
-    official: '国标 6 级',
+    official: '国标 6 级的平行弯',
     fit: '能连续滑半犁式，想全程双板平行。',
     goal: '两板同时换刃，上身稳，腿在下面转。',
     run: 'blue',
@@ -85,8 +85,8 @@ export const STAGES: Stage[] = [
       flexA: 0.46, flexT: 0.2, wedge: 0, tipLead: 0.09, plant: true, poles: true, stance: 0.3,
     },
     exam: {
-      how: '在蓝道上连续滑中弯，请同伴站在山下录一段。',
-      items: ['连续 10 个弯，没有一次出现八字', '全程速度差不多，不用临时刹车', '从山下看，胸口一直大致朝着镜头', '左右两侧都能急停'],
+      how: '在蓝道上连续滑中弯，再横端着雪杖滑一趟。',
+      items: ['连续 10 个弯，没有一次出现八字', '全程速度差不多，不用临时刹车', '横端着杖，弯尾杖没有跟着板头转走', '左右两侧都能急停'],
     },
     stuck: [
       { see: '一紧张，又推出八字', why: '板子没放平，就急着转。', go: 'parallel', run: 0, more: 'parallel-garland' },
@@ -128,9 +128,9 @@ export const STAGES: Stage[] = [
     name: '换弯与小弯',
     short: '换弯',
     tier: '中高级',
-    official: '国标 7–8 级',
+    official: '国标 8 级',
     fit: '蓝道平行式能连着滑，但换弯急、小弯转不快。',
-    goal: '换弯不慌，一条车道宽里连续小弯。',
+    goal: '换弯不慌，窄窄一条里连续小弯。',
     run: 'blue',
     terrain: '蓝道，熟练后上缓一点的黑道',
     demo: {
@@ -138,7 +138,7 @@ export const STAGES: Stage[] = [
       flexA: 0.55, flexT: 0.3, wedge: 0, tipLead: 0.08, plant: true, poles: true, stance: 0.28,
     },
     exam: {
-      how: '在蓝道上，一条压雪车道那么宽，连续滑小弯。',
+      how: '在蓝道上，一条压雪车道那么宽（约 5 米），连续滑小弯。',
       items: ['连续 20 个小弯，速度不涨', '每次换弯都点了杖，节奏是匀的', '胸口一直对着山下', '雪痕是圆弧，没有变成一段段横杠'],
     },
     stuck: [
@@ -180,7 +180,7 @@ export const STAGES: Stage[] = [
     name: '动态刻滑',
     short: '动态',
     tier: '高级以上',
-    official: '国标 9 级',
+    official: '国标 9 级的刻滑',
     fit: '能刻出干净的双轨，想要更快、更大的角度。',
     goal: '换弯时人低、弯中腿长，速度和角度一起上去。',
     run: 'black',
@@ -191,7 +191,7 @@ export const STAGES: Stage[] = [
     },
     exam: {
       how: '趁人少，在蓝道或缓黑道上连续刻大弯。',
-      items: ['连续 8 个大弯，全程都是细线', '板头朝山下以前，角度已经立起来', '换弯时，头不往上顶', '随时能收小弯、减速、停下'],
+      items: ['连续 8 个大弯，全程都是细线', '回头看，板头朝山下以前，已经是两条细线', '换弯时，头不往上顶', '随时能收小弯、减速、停下'],
     },
     stuck: [
       { see: '换弯时，人被抛起来', why: '站起来换弯，板子一下子没了压力。', go: 'retraction', run: 1, more: 'outrigger' },

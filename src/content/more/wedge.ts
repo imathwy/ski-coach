@@ -1,6 +1,6 @@
 import type { ClipSpec } from '../../engine/motion';
 import type { Drill } from '../types';
-import { BACKWARD, HALF_SPIN, HERRINGBONE, HOP_GLIDE, HOP_ROW, HOP_SPOT, SIDE_STEP, STAR, STEP_TURN, STOP_MARK, WEDGE_ARC } from '../moves';
+import { BACKWARD, BACKWARD_STOP, HERRINGBONE, HOP_GLIDE, HOP_ROW, HOP_SPOT, SIDE_STEP, STAR, STEP_TURN, STOP_MARK, WEDGE_ARC } from '../moves';
 import { BACKSEAT, BACKSEAT_CLIP, FALL_IN } from '../presets';
 import { stageById } from '../stages';
 
@@ -18,7 +18,7 @@ export const MORE_WEDGE: Drill[] = [
     goal: '不坐魔毯，也能自己走上坡。',
     act: '板子横在坡上，山上脚先迈，山下脚跟上，一步一步往上走。',
     back: 'glide',
-    why: '每迈一步，都要靠板边咬住雪才站得住。走上去一趟，就练了几十次立刃。以后横着滑、横着停，用的是同一个感觉。',
+    why: '每迈一步，都要靠板边咬住雪才站得住。走上去一趟，就练了几十次立刃。以后斜着滑、横着停，用的是同一个感觉。',
     terrain: { run: 'green', note: '魔毯旁的缓坡，走雪道最边上' },
     motion: { kind: 'clip', spec: SIDE_STEP },
     view: 'front',
@@ -67,7 +67,7 @@ export const MORE_WEDGE: Drill[] = [
         stuck: { why: '步子迈得太大，落地时没有踩住刃。', fix: '每步只迈一只靴子那么宽，踩实了再动另一只脚。', see: 1 },
       },
       {
-        focus: '走上去，滑下来', how: '走到魔毯一半高，看清坡底有平地，转好方向，直着滑下来，再走上去。',
+        focus: '走上去，滑下来', how: '走到魔毯一半高，看清坡底有平地。两根杖撑在山下，小步把板头挪向山下，再松开滑下来。',
         dose: '3 趟', check: '走上去的时候，胳膊没有拼命撑？',
         stuck: { why: '重量没有压在脚上，全靠杖在拽。', fix: '杖只是扶着。整个人先站到一只脚上，另一只脚再动。' },
       },
@@ -167,7 +167,7 @@ export const MORE_WEDGE: Drill[] = [
     beats: [[0, '站稳，直着滑'], [0.05, '内脚先迈'], [0.11, '外脚跟上'], [0.165, '再迈一步'], [0.22, '再跟上'], [0.28, '再来一次'], [0.42, '站稳，滑一会儿'], [0.55, '换边，内脚先迈'], [0.61, '外脚跟上'], [0.665, '再迈一步'], [0.72, '再跟上'], [0.78, '再来一次'], [0.92, '站稳，滑一会儿']],
     cues: [
       { say: '先站过去，再抬', feel: '要抬的那只脚已经空了，一提就起来。', view: 'front', part: 'hips', overlays: ['com'] },
-      { say: '步子要小', feel: '每次只转一个拳头宽，板尾差不多不动。', view: 'top', part: 'feet' },
+      { say: '步子要小', feel: '板头每次只挪一只靴子那么长，板尾差不多不动。', view: 'top', part: 'feet' },
     ],
     mistakes: [
       {
@@ -333,12 +333,12 @@ export const MORE_WEDGE: Drill[] = [
         stuck: { why: '推到一半就松了，或者一下子推到底。', fix: '一点一点加，快到时再推最后一下。' },
       },
       {
-        focus: '听口令停', how: '请同伴在旁边喊停，听到就收住。',
+        focus: '数到五就停', how: '滑起来数数，数到五马上收住。每次换一个数。',
         dose: '8 次', check: '每次都在两个板长以内停住？',
         stuck: { why: '平时滑得太直，速度已经上来了。', fix: '滑的时候一直留一点八字，随时能推开。' },
       },
     ],
-    pass: ['连续 5 次，和记号差不到一个板长', '听到喊停，两个板长以内停得住'],
+    pass: ['连续 5 次，和记号差不到一个板长', '数到几停都行，两个板长以内停得住'],
     trace: '前面是两条细线，后面越来越宽，在记号旁边收住。',
     sources: ['club'],
   },
@@ -404,7 +404,7 @@ export const MORE_WEDGE: Drill[] = [
         stuck: { why: '脚先拧了，手才跟上。', fix: '换弯时停半拍，先按下去，等板子自己动。' },
       },
     ],
-    pass: ['连续 6 个弯，都是手先按、板后转', '把手收回来，也说得出踩的是哪只脚'],
+    pass: ['连续 6 个弯，都是手先按、板后转', '把手收回来，弯尾内脚也提得动'],
     trace: '两道刷痕，外侧那道更深，弯是圆的。',
     caution: '不拿杖滑的时候，把雪杖插在坡边别人滑不到的地方。',
     sources: ['common'],
@@ -531,10 +531,10 @@ export const MORE_WEDGE: Drill[] = [
         stuck: { why: '一紧张就往后仰，内刃使不上劲。', fix: '重量回到脚掌，用膝盖往里收的多少来控制。', see: 1 },
       },
       {
-        focus: '转过去，再转回来', how: '先看清山上没有人。正着慢慢滑，放平板子，转半圈倒着滑，再转回来。',
-        dose: '左右各 3 次', check: '转的时候，板子没有卡住？',
-        stuck: { why: '转的时候还立着刃，板边绊住了雪。', fix: '站高一点，板子放平了再转。' },
-        demo: { clip: HALF_SPIN, beats: [[0, '站高，放平'], [0.1, '头先转，板子跟着转'], [0.32, '倒着滑，看山下'], [0.54, '再放平，转回来'], [0.78, '正着滑']] },
+        focus: '停在记号旁', how: '先在坡下看好一个记号，倒着溜过去，在它旁边停住。',
+        dose: '6 次', check: '离记号不到一个板长？',
+        stuck: { why: '眼睛回到了脚上，不知道离记号还有多远。', fix: '一直从肩膀上方看着记号。还有三个板长，就开始立内刃。', see: 0 },
+        demo: { clip: BACKWARD_STOP, beats: [[0, '看着记号，慢慢溜'], [0.42, '膝盖往里收，内刃立起来'], [0.7, '停在记号旁']] },
       },
     ],
     pass: ['倒着滑 20 米，速度没有越来越快', '随时能停住'],

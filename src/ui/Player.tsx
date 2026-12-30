@@ -97,7 +97,10 @@ export function Player({ drill, look, playing, freeze = null, slim = false, chil
   const leader = useRef<SVGSVGElement>(null);
   const gauge = useRef<HTMLDivElement>(null);
 
-  const motion = look.run == null ? drillMotion(drill) : runMotion(drill, look.run);
+  // 路线也错了的，整段换过去演；其余的错误叠在正确动作上，在同一个位置比
+  const bad = look.wrong == null ? null : mistakeMotion(drill, look.wrong);
+  const reroute = bad && drill.mistakes[look.wrong!].route;
+  const motion = reroute ? bad : look.run == null ? drillMotion(drill) : runMotion(drill, look.run);
   const start = startPhase(drill, look.run);
   const line = useMemo(() => traceTimeline(motion, { w: W, h: H }), [motion]);
   const beats = useMemo(() => beatsOf(drill, look.run), [drill, look.run]);
@@ -113,14 +116,16 @@ export function Player({ drill, look, playing, freeze = null, slim = false, chil
 
   const apply = (s: Stage) => {
     if (shown.current !== motion) {
+      // 对比的时候，从同一刻接着演
+      const now = look.tone && shown.current ? s.phase : start;
       shown.current = motion;
-      s.setMotion(motion, { run: drill.terrain.run, phase: freeze ?? start, reach: drill.reach });
+      s.setMotion(motion, { run: drill.terrain.run, phase: freeze ?? now, reach: drill.reach });
     }
     // 下面留给字幕；俯视看朝向时再多留一点，箭头才不会出画面
     s.setShift(0, look.view === 'top' && marks.includes('facing') ? 0.16 : 0.07);
     s.setOverlays(marks);
     s.setTuning(look.tuning ?? NO_TUNING);
-    s.setWrong(look.wrong != null ? mistakeMotion(drill, look.wrong) : null);
+    s.setWrong(reroute ? null : bad);
     // 错误多半是整个人的姿势，镜头少推一点；两膝靠拢这种要凑近才看得出
     s.setFocus(look.part ?? null, look.tone && look.part !== 'knees' ? 0.3 : 1);
   };

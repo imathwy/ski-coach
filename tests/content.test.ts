@@ -84,7 +84,7 @@ describe.each(ALL)('$title', (d) => {
   it('每个错误都说清楚怎么改，并且小人真的会演示', () => {
     for (const m of d.mistakes) {
       for (const text of [m.looks, m.why, m.fix]) expect(text).toMatch(/。$/);
-      const o = d.motion.kind === 'clip' ? m.clip : m.turn;
+      const o = m.route ?? (d.motion.kind === 'clip' ? m.clip : m.turn);
       expect(Object.keys(o ?? {}).length, m.name).toBeGreaterThan(0);
     }
   });
@@ -130,6 +130,13 @@ describe.each(ALL)('$title', (d) => {
     expect(d.sources.length).toBeGreaterThan(0);
     for (const s of d.sources) expect(sourceById(s)).toBeDefined();
     if (d.sources.includes('common')) expect(d.sources).toEqual(['common']);
+  });
+});
+
+describe('安全', () => {
+  // 套着腕带横端雪杖，摔倒时两只手甩不开
+  it.each(ALL.filter((d) => /横端|端着杖|端平杖/.test(JSON.stringify([d.act, d.steps, d.mistakes, d.runs]))))('$title：双手端杖，先让手退出腕带', (d) => {
+    expect(JSON.stringify(d)).toContain('退出腕带');
   });
 });
 

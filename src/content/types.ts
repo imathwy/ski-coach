@@ -37,6 +37,8 @@ export interface Mistake {
   /** 覆盖到正确动作上的参数 */
   turn?: Partial<TurnSpec>;
   clip?: Partial<ClipSpec>;
+  /** 连走的路线都不一样，例如弯没滑完就换。这种不能叠在正确动作上比，小人整段换过去演 */
+  route?: Partial<TurnSpec>;
 }
 
 /** 没做到：多半卡在哪，马上怎么改 */

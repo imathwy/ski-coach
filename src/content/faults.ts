@@ -31,7 +31,7 @@ export const FAULTS: Fault[] = [
     symptom: '越滑越快，收不住',
     cause: '弯没滑完就急着换下一个，板子一直朝着山下。',
     fix: '每个弯都滑到板子横过来再换。控制速度靠弯的形状，不靠刹车。',
-    show: { drill: 'parallel', mistake: 2 },
+    show: { drill: 'parallel', mistake: 3 },
     drills: ['parallel', 'turn-stop', 'sideslip', 'uphill-arc', 'short-turn'],
   },
   {
@@ -55,7 +55,7 @@ export const FAULTS: Fault[] = [
     symptom: '内脚总捣乱，两块板老打架',
     cause: '内脚上还踩着重量，它就按自己的方向走。',
     fix: '重量全放到外脚，内脚轻轻贴着雪，跟着外脚走。',
-    show: { drill: 'stork', mistake: 2 },
+    show: { drill: 'inside-foot', mistake: 0 },
     drills: ['tap', 'stork', 'inside-foot', 'phantom', 'garland'],
   },
   {
@@ -104,7 +104,7 @@ export const FAULTS: Fault[] = [
     cause: '换弯靠猛地站起来，雪板一下子没了压力。',
     fix: '人留在低处，换弯时收腿，让板子从身体下面过去。',
     show: { drill: 'retraction', mistake: 0 },
-    drills: ['tuck', 'retraction', 'short-carve', 'white-pass'],
+    drills: ['retraction', 'short-carve', 'white-pass'],
   },
 ];
 
