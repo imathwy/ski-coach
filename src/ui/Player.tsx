@@ -99,7 +99,7 @@ export function Player({ drill, look, playing, freeze = null, slim = false, chil
 
   // 路线也错了的，整段换过去演；其余的错误叠在正确动作上，在同一个位置比
   const bad = look.wrong == null ? null : mistakeMotion(drill, look.wrong);
-  const reroute = bad && drill.mistakes[look.wrong!].route;
+  const reroute = bad && drill.mistakes[look.wrong!].reroute;
   const motion = reroute ? bad : look.run == null ? drillMotion(drill) : runMotion(drill, look.run);
   const start = startPhase(drill, look.run);
   const line = useMemo(() => traceTimeline(motion, { w: W, h: H }), [motion]);

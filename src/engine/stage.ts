@@ -255,7 +255,7 @@ export class Stage {
     c.z = l.z;
     l.time += dt;
     for (const s of ['L', 'R'] as const) {
-      const last = l[s].at(-1);
+      const last = l[s][l[s].length - 1];
       l[s].push({ ...follow(trackPoint(c, s), last), t: l.time, j: (last?.j ?? 0) + 1 });
       if (l[s].length > 400) l[s].shift();
     }
@@ -533,7 +533,7 @@ export class Stage {
       if (l) l[side].forEach((p, i, all) => ribbon.add(p, 0, 0, i < all.length - 1 ? p.j : undefined));
       else t!.walk(this.u, side, c, ribbon.add);
       // 身后最远的三成慢慢淡掉；单段动作从站着开始，不用淡
-      const [from, to] = l ? [l[side][0].j, l[side].at(-1)!.j] : t!.span(this.u);
+      const [from, to] = l ? [l[side][0].j, l[side][l[side].length - 1].j] : t!.span(this.u);
       ribbon.end(l || this.motion!.loop === 'cycle' ? [from, from + (to - from) * 0.3] : undefined);
     }
     if (l)

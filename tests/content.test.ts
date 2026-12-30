@@ -84,7 +84,7 @@ describe.each(ALL)('$title', (d) => {
   it('每个错误都说清楚怎么改，并且小人真的会演示', () => {
     for (const m of d.mistakes) {
       for (const text of [m.looks, m.why, m.fix]) expect(text).toMatch(/。$/);
-      const o = m.route ?? (d.motion.kind === 'clip' ? m.clip : m.turn);
+      const o = d.motion.kind === 'clip' ? m.clip : m.turn;
       expect(Object.keys(o ?? {}).length, m.name).toBeGreaterThan(0);
     }
   });

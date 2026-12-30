@@ -78,8 +78,8 @@ window.mistakes = async (ids, w) => {
       const m = d.mistakes[i];
       for (const bad of [false, true]) {
         // 路线也错了的，整段换过去演，和网站上一样
-        st.setMotion(bad && m.route ? mistakeMotion(d, i) : drillMotion(d), { run: 'blue' });
-        if (bad && !m.route) st.setWrong(mistakeMotion(d, i));
+        st.setMotion(bad && m.reroute ? mistakeMotion(d, i) : drillMotion(d), { run: 'blue' });
+        if (bad && !m.reroute) st.setWrong(mistakeMotion(d, i));
         for (const p of ps) {
           st.seek(p); st.setView(m.view); st.setFocus(m.part ?? null); st.settle();
           const img = new Image(); img.src = canvas.toDataURL('image/jpeg', 0.85); await img.decode();

@@ -61,7 +61,7 @@ export const PARALLEL: Drill[] = [
         why: '一快就慌，急着转到另一边，弯尾那一段就省掉了。',
         fix: '等板头指到雪道边，再换。',
         view: 'top', part: 'feet',
-        route: { A: 32, v: 5.8 },
+        turn: { A: 32, v: 5.8 }, reroute: true,
       },
     ],
     runs: [
