@@ -174,7 +174,12 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
         await page.goto(env.site.url + path);
         await page.waitForLoadState('networkidle');
         await page.evaluate(() => document.fonts.ready);
-        if (path === 'about/') await page.click('button:text-is("粘贴进度")');
+        if (path === 'about/') {
+          await page.click('button:text-is("粘贴进度")');
+          // 光标过一会儿才落进输入框，还会一闪一闪。等它落好再移开，两张图才能逐点比
+          await page.waitForFunction(() => document.activeElement?.matches('.keep-field textarea'));
+          await page.locator('.keep-field textarea').blur();
+        }
         (shots[i] ??= []).push(await page.screenshot());
       }
       await ctx.close();
