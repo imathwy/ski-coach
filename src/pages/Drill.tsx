@@ -10,7 +10,8 @@ import { markRun, openRun, progress, saveProgress, statusOf, today } from '../st
 import { Back, Check, Forward, Warn } from '../ui/icons';
 import { RunLabel, StatusTag, TraceMark } from '../ui/marks';
 import { Look, Player, runLook } from '../ui/Player';
-import { Runs, didRun, stepId } from '../ui/Runs';
+import { Fix, Runs, stepId } from '../ui/Runs';
+import { Slider } from '../ui/Slider';
 import { Tabs } from '../ui/Tabs';
 
 type Tab = 'how' | 'cues' | 'wrong' | 'tune';
@@ -36,7 +37,9 @@ function Rows({ items, at, name }: { items: { title: string; text: string; why?:
               <dt>问题在哪</dt>
               <dd>{it.why}</dd>
               <dt>马上改</dt>
-              <dd>{it.fix}</dd>
+              <dd>
+                <Fix text={it.fix} />
+              </dd>
             </dl>
           )}
         </li>
@@ -64,7 +67,7 @@ function Learn({ d }: { d: Drill }) {
   const knobs = useMemo(() => knobsFor(drillMotion(d)), [d]);
   const tuning = useMemo(() => toTuning(dial.value), [dial.value]);
 
-  const verdict = judge(dial.value, knobs);
+  const verdict = judge(dial.value, knobs, knob.value);
   const c = d.cues[cue.value];
   const m = d.mistakes[err.value];
   const k = KNOBS.find((x) => x.id === knob.value);
@@ -95,8 +98,7 @@ function Learn({ d }: { d: Drill }) {
     run.value = i;
     runWrong.value = false;
   };
-  const done = (i: number) => {
-    if (!didRun(log, i)) saveProgress(markRun(progress.peek(), d, i, today()));
+  const onward = (i: number) => {
     if (i + 1 < d.runs.length) {
       pick(i + 1);
       // 等这一步展开了再滚过去
@@ -127,7 +129,7 @@ function Learn({ d }: { d: Drill }) {
           {tab.value === 'how' && run.value !== null && !runWrong.value && (
             <p class="now" aria-hidden="true">
               <b>{run.value + 1}</b>
-              {d.runs[run.value].focus}
+              <span>{d.runs[run.value].focus}</span>
             </p>
           )}
           {tab.value === 'wrong' && (
@@ -181,7 +183,8 @@ function Learn({ d }: { d: Drill }) {
                 onPick={(i) => pick(run.value === i ? null : i)}
                 onWrong={(on) => (runWrong.value = on)}
                 onward={run.value !== null && run.value + 1 < d.runs.length ? '看下一步' : '对一遍过关标准'}
-                onDone={done}
+                onNext={onward}
+                onMark={(i, on) => saveProgress(markRun(progress.peek(), d, i, on, today()))}
                 back={(i) =>
                   i > 0 ? (
                     <button type="button" class="step-back" onClick={() => pick(i - 1)}>
@@ -222,15 +225,14 @@ function Learn({ d }: { d: Drill }) {
                 <label key={x.id} class={verdict.knob === x.id ? 'knob bad' : 'knob'}>
                   <span class="knob-name">{x.name}</span>
                   <span class="knob-low">{x.low}</span>
-                  <input
-                    type="range"
-                    min="-100"
-                    max="100"
-                    step="10"
-                    value={dial.value[x.id] * 100}
-                    onInput={(e) => {
+                  <Slider
+                    min={-100}
+                    max={100}
+                    step={10}
+                            value={dial.value[x.id] * 100}
+                    onTo={(v) => {
                       knob.value = x.id;
-                      dial.value = { ...dial.value, [x.id]: Number(e.currentTarget.value) / 100 };
+                      dial.value = { ...dial.value, [x.id]: v / 100 };
                     }}
                   />
                   <span class="knob-high">{x.high}</span>

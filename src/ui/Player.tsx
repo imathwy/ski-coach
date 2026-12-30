@@ -11,6 +11,7 @@ import type { Stage, Tick, ViewName } from '../engine/stage';
 import { NO_TUNING, Tuning } from '../engine/tuning';
 import { BASE } from '../router';
 import { Pause, Play } from './icons';
+import { Slider } from './Slider';
 import { traceTimeline } from './trace';
 import { Viewer } from './Viewer';
 
@@ -70,11 +71,11 @@ function partOfTurn(m: Motion, p: number): string {
 }
 
 /** 力在哪只脚：[第一行叫什么, 第二行叫什么, 第一行是哪只脚] */
-function feet(m: Motion, p: Pose, phase: number): [string, string, Side] {
-  if (m.bend) return ['外脚', '内脚', m.bend(phase).i % 2 ? 'L' : 'R'];
-  // 板子横过来时分山上、山下，顺着坡时分左右
+function feet(m: Motion, p: Pose, phase: number, byHill?: boolean): [string, string, Side] {
+  if (m.bend && !byHill) return ['外脚', '内脚', m.bend(phase).i % 2 ? 'L' : 'R'];
+  // 板子横过来时分山上、山下，顺着坡时分左右。只换名字，每只脚一直占着自己那一行，换脚时才看得出力过去了
   const across = Math.sin(p.yaw);
-  return Math.abs(across) > Math.SQRT1_2 ? ['山下脚', '山上脚', across > 0 ? 'R' : 'L'] : ['左脚', '右脚', 'L'];
+  return Math.abs(across) < Math.SQRT1_2 ? ['左脚', '右脚', 'L'] : across > 0 ? ['山上脚', '山下脚', 'L'] : ['山下脚', '山上脚', 'L'];
 }
 
 interface Props {
@@ -92,7 +93,8 @@ export function Player({ drill, look, playing, freeze = null, slim = false, chil
   const stage = useRef<Stage | null>(null);
   const shown = useRef<Motion | null>(null);
   const dot = useRef<HTMLSpanElement>(null);
-  const range = useRef<HTMLInputElement>(null);
+  const rail = useRef<HTMLDivElement>(null);
+  const range = () => rail.current?.querySelector('input');
   const pin = useRef<HTMLDivElement>(null);
   const leader = useRef<SVGSVGElement>(null);
   const gauge = useRef<HTMLDivElement>(null);
@@ -147,11 +149,12 @@ export function Player({ drill, look, playing, freeze = null, slim = false, chil
       dot.current.style.left = `${phase * 100}%`;
       dot.current.style.top = `${(line.at(phase) / H) * 100}%`;
     }
-    if (range.current) range.current.value = String(Math.round(phase * 1000));
+    const at = range();
+    if (at) at.value = String(Math.round(phase * 1000));
     const b = beatAt(beats, phase);
     if (b !== beat.peek()) beat.value = b;
     if (gauge.current) {
-      const [first, second, side] = feet(motion, pose, phase);
+      const [first, second, side] = feet(motion, pose, phase, drill.byHill);
       const { loadR, liftL, liftR } = pose.ch;
       const rows = [
         [first, side],
@@ -240,27 +243,24 @@ export function Player({ drill, look, playing, freeze = null, slim = false, chil
         <button type="button" class="play" onClick={() => (playing.value = !playing.value)} aria-label={playing.value ? '停住' : '播放'}>
           {playing.value ? <Pause /> : <Play />}
         </button>
-        <div class="rail">
+        <div class="rail" ref={rail}>
           <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
             {line.paths.map((d) => (
               <path d={d} />
             ))}
           </svg>
           <span class="dot" ref={dot} style={{ left: `${start * 100}%`, top: `${(line.at(start) / H) * 100}%` }} />
-          <input
-            ref={range}
-            type="range"
-            min="0"
-            max="1000"
-            step="5"
-            defaultValue={String(start * 1000)}
+          <Slider
+            min={0}
+            max={1000}
+            step={5}
+            defaultValue={start * 1000}
             aria-label="动作进度"
-            aria-valuetext={`${partOfTurn(motion, Number(range.current?.value ?? start * 1000) / 1000)}：${beat.value}`}
-            onInput={(e) => {
-              const to = Number(e.currentTarget.value) / 1000;
+            aria-valuetext={`${partOfTurn(motion, Number(range()?.value ?? start * 1000) / 1000)}：${beat.value}`}
+            onTo={(to) => {
               playing.value = false;
               stage.current?.pause(); // 立刻停，不等下一次渲染
-              stage.current?.seek(to);
+              stage.current?.seek(to / 1000);
             }}
           />
         </div>

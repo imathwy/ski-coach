@@ -54,18 +54,19 @@
 .levels .on path {
   fill: var(--pine);
 }
-.levels input {
+.levels .slider {
   --thumb: 2.75rem;
   position: absolute;
-  top: 0;
+  inset: 0 0 2.75rem;
+}
+/* 滑块的中心，正好走在每一级的正中 */
+.levels input {
+  position: absolute;
   left: calc(50% / var(--n) - var(--thumb) / 2);
   width: calc(100% - 100% / var(--n) + var(--thumb));
-  height: calc(100% - 2.75rem);
-  margin: 0;
+  height: 100%;
   appearance: none;
   background: none;
-  cursor: ew-resize;
-  touch-action: pan-y;
 }
 .levels input::-webkit-slider-thumb {
   appearance: none;
@@ -136,10 +137,38 @@
 .hero-info dt {
   color: var(--pine-soft);
 }
-/* 手机上“练成”在下面的路线里已经写了，这里省一行 */
+/* 手机：第一屏就要看到该练什么、按哪里。介绍往后放，“练成”在下面的路线里有 */
 @media (max-width: 59.99rem) {
+  .hero-ask p,
   .hero-info .goal {
     display: none;
+  }
+  .hero-view {
+    height: clamp(11rem, 31 * var(--vh), 24rem);
+    margin-top: 0.25rem;
+  }
+  .hero-info {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: baseline;
+    column-gap: 0.875rem;
+    padding-top: 0.625rem;
+  }
+  .hero-info .hero-meta {
+    margin-top: 0;
+    font-size: var(--small);
+  }
+  .hero-info .next,
+  .hero-info dl {
+    grid-column: 1 / -1;
+  }
+  .hero-info dl {
+    order: 1;
+    margin-top: 1.25rem;
+  }
+  .hero-info .next {
+    margin-top: 0.5rem;
+    padding-top: 0.625rem;
   }
 }
 .next {
@@ -389,7 +418,7 @@
   .levels-l {
     display: block;
   }
-  .levels input {
+  .levels .slider {
     --thumb: 3.5rem;
   }
   .levels input::-webkit-slider-thumb {

@@ -242,6 +242,19 @@ a:hover {
   color: var(--hot-ink);
 }
 
+/* 拖条：手指和鼠标由外面这一层接，里面的只给键盘和读屏软件用 */
+.slider {
+  --thumb: 1.75rem;
+  display: block;
+  cursor: ew-resize;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+.slider input {
+  margin: 0;
+  pointer-events: none;
+}
+
 /* 雪道牌：绿圆、蓝方、黑菱 */
 .sign {
   position: relative;

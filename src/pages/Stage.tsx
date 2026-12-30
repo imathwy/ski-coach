@@ -96,10 +96,18 @@ export function StagePage({ s }: { s: Level }) {
     }
   };
   const show = (i: number, scroll = false) => {
-    if (scroll) jump.current = stepId(rungs[i].drill, rungs[i].run);
-    if (tab.value === 'more') turnTo('steps');
+    const id = stepId(rungs[i].drill, rungs[i].run);
+    if (scroll) jump.current = id;
+    tab.value = 'steps';
     at.value = i;
     wrong.value = false;
+    note(`#${id}`);
+  };
+  /** 从“做不到？先找问题”跳到上面去。先在地址里留一站，按返回还回到这里 */
+  const leaveStuck = (go: () => void) => {
+    note('#stuck');
+    history.pushState(null, '', location.href);
+    go();
   };
   // 链接里写了哪一步、哪个动作就看哪个，不然从还没做到的第一步接着看
   useEffect(() => {
@@ -115,9 +123,13 @@ export function StagePage({ s }: { s: Level }) {
       }
       return i >= 0 || !!d;
     };
-    if (!read()) at.value = Math.max(0, rungs.findIndex((_, i) => !did(i)));
-    window.addEventListener('hashchange', read);
-    return () => window.removeEventListener('hashchange', read);
+    // 这时进度刚从本机读出来，要用最新的
+    if (!read()) at.value = Math.max(0, rungs.findIndex((r) => !didRun(progress.peek().drills[r.drill.id], r.run)));
+    const moved = () => {
+      if (!read()) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    };
+    window.addEventListener('hashchange', moved);
+    return () => window.removeEventListener('hashchange', moved);
   }, []);
   useLayoutEffect(() => {
     const el = jump.current && document.getElementById(jump.current);
@@ -128,8 +140,7 @@ export function StagePage({ s }: { s: Level }) {
     el.querySelector('button')?.focus({ preventScroll: true });
   });
 
-  const done = (i: number) => {
-    if (!did(i)) saveProgress(markRun(progress.peek(), rungs[i].drill, rungs[i].run, today()));
+  const onward = (i: number) => {
     if (i + 1 < rungs.length) show(i + 1, true);
     else document.getElementById('exam')?.scrollIntoView();
   };
@@ -185,7 +196,7 @@ export function StagePage({ s }: { s: Level }) {
           {tab.value === 'more' ? (
             <Player drill={extra.value} look={{ view: extra.value.view, overlays: extra.value.overlays }} playing={playing} slim>
               <p class="now" aria-hidden="true">
-                {extra.value.title}
+                <span>{extra.value.title}</span>
               </p>
             </Player>
           ) : (
@@ -193,7 +204,7 @@ export function StagePage({ s }: { s: Level }) {
               {!wrong.value && (
                 <p class="now" aria-hidden="true">
                   <b>{now.run + 1}</b>
-                  {now.drill.runs[now.run].focus}
+                  <span>{now.drill.runs[now.run].focus}</span>
                 </p>
               )}
             </Player>
@@ -219,7 +230,7 @@ export function StagePage({ s }: { s: Level }) {
             ) : (
               <>
                 <p>
-                  {rungs.length} 步，{count > 0 ? `做到了 ${count} 步。` : '点哪一步，小人就演哪一步。'}
+                  {rungs.length} 步，{count > 0 ? `做到了 ${count} 步。` : '点哪一步，小人就演哪一步。'}做不到？<a href="#stuck">先找问题</a>
                 </p>
                 {drills.map((d) => {
                   const mine = now.drill === d;
@@ -244,7 +255,8 @@ export function StagePage({ s }: { s: Level }) {
                         onPick={(i) => show(i0 + i)}
                         onWrong={(on) => (wrong.value = on)}
                         onward={at.value + 1 < rungs.length ? '看下一步' : '对一遍过关标准'}
-                        onDone={(i) => done(i0 + i)}
+                        onNext={(i) => onward(i0 + i)}
+                        onMark={(i, on) => saveProgress(markRun(progress.peek(), d, i, on, today()))}
                         back={(i) => back(i0 + i)}
                       />
                       {mine && (
@@ -312,17 +324,19 @@ export function StagePage({ s }: { s: Level }) {
               <li key={k.see}>
                 <h3>{k.see}</h3>
                 <p>{k.why}</p>
-                <button type="button" class="step-back" onClick={() => show(find(k.go, k.run), true)}>
+                <button type="button" class="step-back" onClick={() => leaveStuck(() => show(find(k.go, k.run), true))}>
                   退回“{drillById(k.go)!.title}”第 {k.run + 1} 步
                 </button>
                 {k.more && (
                   <button
                     type="button"
                     class="step-back"
-                    onClick={() => {
-                      jump.current = k.more!;
-                      showExtra(drillById(k.more!)!);
-                    }}
+                    onClick={() =>
+                      leaveStuck(() => {
+                        jump.current = k.more!;
+                        showExtra(drillById(k.more!)!);
+                      })
+                    }
                   >
                     换个练法：{drillById(k.more)!.title}
                   </button>

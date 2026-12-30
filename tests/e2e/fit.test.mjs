@@ -51,16 +51,18 @@ describe('矮屏', { concurrency: JOBS.length }, () => {
           await fits(page, '.go h1', `${id} 自查 ${n}`);
           await tap('.go-side');
           await on('unsure');
-          await fits(page, '.go-trace', `${id} 说不准 ${n}`);
+          await fits(page, (await page.locator('.go-trace').count()) ? '.go-trace' : '.go .lead', `${id} 说不准 ${n}`);
           await tap('.go-no');
           await on('fix');
           await fits(page, '.go .lead', `${id} 改法 ${n}`);
-          // 连着两次没做到：多出一段劝退一步的话
-          await page.evaluate(() => {
-            const s = JSON.parse(localStorage.getItem('yitang.session'));
-            localStorage.setItem('yitang.session', JSON.stringify({ ...s, misses: 2 }));
-          });
-          await page.reload();
+          await tap('.go-foot button', '再滑这一步');
+          await on('ready');
+          await fits(page, '.go-dose', `${id} 记住改法 ${n}`);
+          await tap('.go-main');
+          await on('ride');
+          await tap('.hold');
+          await on('check');
+          await tap('.go-no');
           await on('fix');
           await fits(page, '.go .lead', `${id} 两次没做到 ${n}`);
           await tap('.go-text', '不像');
@@ -68,8 +70,12 @@ describe('矮屏', { concurrency: JOBS.length }, () => {
           await page.locator('.go-pick button').nth(n % 3).dispatchEvent('click');
           await on('fix');
           await fits(page, '.go .lead', `${id} 自己认的错误 ${n}`);
-          await tap('.go-side, .go-text', '先往下练');
-          await page.waitForSelector('.go-fix', { state: 'detached' });
+          await tap('.go-foot button', '再滑这一步');
+          await on('ready');
+          await fits(page, '.go-dose', `${id} 记住自己认的错误 ${n}`);
+          const at = await page.locator('.go-at').textContent();
+          await tap('.go-side', '跳过');
+          await page.waitForFunction((x) => document.querySelector('.go-at')?.textContent !== x, at);
         }
       }
       await ctx.close();

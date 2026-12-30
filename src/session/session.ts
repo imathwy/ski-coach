@@ -1,3 +1,4 @@
+import { drillById } from '../content';
 import type { Drill } from '../content';
 import type { Answer } from '../store/progress';
 
@@ -25,6 +26,8 @@ export interface Session {
   ticks: boolean[];
   passed: boolean;
   day: string;
+  /** 从哪个练习退过来的。练完这个，好回去接着滑 */
+  after?: string;
 }
 
 export type Action =
@@ -76,7 +79,8 @@ export function reduce(s: Session, a: Action, steps: Step[]): Session {
       if ((s.screen !== 'check' && s.screen !== 'unsure') || step.kind !== 'run') return s;
       if (a.a === 'u' && s.screen === 'check') return { ...s, screen: 'unsure' };
       const answers = s.answers.map((x, i) => (i === step.index ? a.a : x));
-      if (a.a === 'n') return { ...s, answers, misses: s.misses + 1, mistake: 'run', screen: 'fix' };
+      // 第一次先说最常见的原因；自己挑过原因的，再没做到还说那一个
+      if (a.a === 'n') return { ...s, answers, misses: s.misses + 1, mistake: s.misses ? s.mistake : 'run', screen: 'fix' };
       return { ...advance(), answers };
     }
     case 'other':
@@ -92,7 +96,7 @@ export function reduce(s: Session, a: Action, steps: Step[]): Session {
       return s;
     }
     case 'again':
-      return s.screen === 'fix' ? { ...s, screen: 'ready' } : s;
+      return s.screen === 'fix' || s.screen === 'unsure' ? { ...s, screen: 'ready' } : s;
     case 'next':
       return s.screen === 'ready' || s.screen === 'fix' ? advance() : s;
     case 'tick':
@@ -103,21 +107,25 @@ export function reduce(s: Session, a: Action, steps: Step[]): Session {
 }
 
 const KEY = 'yitang.session';
-/** 练到一半的那次，存在本机。存不了就只在当前页面里有效 */
+/** 存不进本机时，放在这里 */
+let spare: string | null = null;
+/** 练到一半的那次，存在本机。存不了就只在这个页面关掉以前有效 */
 export const half = {
   get: () => {
     try {
-      return localStorage.getItem(KEY);
+      return localStorage.getItem(KEY) ?? spare;
     } catch {
-      return null;
+      return spare;
     }
   },
   set: (s: Session | null) => {
+    const raw = s && JSON.stringify(s);
     try {
-      if (s) localStorage.setItem(KEY, JSON.stringify(s));
+      spare = null;
+      if (raw) localStorage.setItem(KEY, raw);
       else localStorage.removeItem(KEY);
     } catch {
-      /* 见上 */
+      spare = raw;
     }
   },
 };
@@ -139,7 +147,19 @@ export function restore(raw: string | null, d: Drill, day: string): Session | nu
       Number.isInteger(s.step) &&
       s.step >= 0 &&
       s.step < d.runs.length + (s.warm ? 2 : 1);
-    return ok && s.screen !== 'start' ? s : null;
+    return ok && (s.screen !== 'start' || drillById(s.after ?? '')) ? s : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 今天滑到一半的那次，不管是哪个练习 */
+export function unfinished(day: string): Session | null {
+  const raw = half.get();
+  try {
+    const d = drillById((JSON.parse(raw ?? '{}') as Session).drill);
+    const s = d ? restore(raw, d, day) : null;
+    return s?.screen === 'start' ? null : s;
   } catch {
     return null;
   }

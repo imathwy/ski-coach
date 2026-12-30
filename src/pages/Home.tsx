@@ -1,17 +1,19 @@
 import { useSignal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
-import { ALL, DRILLS, STAGES, drillsOf, extrasOf, rungsOf, stageById } from '../content';
-import type { Stage as Level, StageId } from '../content';
+import { ALL, DRILLS, STAGES, drillById, drillsOf, extrasOf, rungsOf, stageById } from '../content';
+import type { Drill, Stage as Level, StageId } from '../content';
 import { FAULTS } from '../content/faults';
 import { TURN, turns } from '../engine/motion';
 import type { Stage } from '../engine/stage';
 import { BASE, link } from '../router';
 import { inIosBrowser } from '../session/device';
-import { countPassed, nextDrill, openRun, passedStage, progress, saveProgress, statusOf } from '../store/progress';
+import { unfinished } from '../session/session';
+import { countPassed, lastOpen, nextDrill, openRun, passedStage, progress, saveProgress, statusOf, today } from '../store/progress';
 import { DrillRow, Peek } from '../ui/DrillRow';
 import { Close, Pause, Play } from '../ui/icons';
 import { RunLabel, RunSign, StatusTag, TraceMark } from '../ui/marks';
 import { traceGlyph } from '../ui/trace';
+import { Slider } from '../ui/Slider';
 import { Viewer } from '../ui/Viewer';
 import { Zh } from '../ui/Zh';
 
@@ -32,24 +34,49 @@ function LevelTrace({ seg, h, detail, hair, now, cls }: { seg: number; h: number
   );
 }
 
+/** 没练完的那个：今天滑到一半的，不然就是上次最后练、还没过关的 */
+interface Rest {
+  drill: Drill;
+  /** 停在第几步；-1 = 每一步都做到了，还没过关 */
+  run: number;
+  today: boolean;
+}
+function findRest(): Rest | null {
+  const s = unfinished(today());
+  if (s) {
+    const drill = drillById(s.drill)!;
+    const run = s.step - (s.warm ? 1 : 0);
+    return { drill, run: run < drill.runs.length ? Math.max(0, run) : -1, today: true };
+  }
+  const drill = lastOpen(progress.peek());
+  return drill && { drill, run: openRun(progress.peek(), drill), today: false };
+}
+
 function Hero() {
   const p = progress.value;
   const id = p.stage ?? DEFAULT;
   const level = stageById(id)!;
   const at = STAGES.indexOf(level);
-  const next = nextDrill(p, id);
+  /** 没练完的先接着练。自己换了级别，就只在它那一级提 */
+  const rest = useSignal<Rest | null>(null);
+  const picked = useSignal(false);
+  const on = rest.value && (!picked.value || rest.value.drill.stage === id) ? rest.value : null;
+  const next = on?.drill ?? nextDrill(p, id);
   const [passed, all] = countPassed(p, id);
   const status = statusOf(p, next.id);
-  const left = status === 'doing' ? openRun(p, next) : -1;
+  const left = on ? on.run : status === 'doing' ? openRun(p, next) : -1;
   const playing = useSignal(false);
   const stage = useRef<Stage | null>(null);
 
   const pick = (i: number) => {
-    if (STAGES[i].id !== id) saveProgress({ ...progress.peek(), stage: STAGES[i].id });
+    if (STAGES[i].id === id) return;
+    picked.value = true;
+    saveProgress({ ...progress.peek(), stage: STAGES[i].id });
   };
   const show = (s: Stage, l: Level) => s.setLive({ ...TURN, ...l.demo }, { run: l.run, slope: l.demo.slope ?? TURN.slope });
 
   useEffect(() => {
+    rest.value = findRest();
     playing.value = !matchMedia('(prefers-reduced-motion: reduce)').matches;
     const wide = matchMedia('(min-width: 60rem)');
     const place = () => stage.current?.setShift(wide.matches ? 0.19 : 0, 0.02);
@@ -86,16 +113,7 @@ function Hero() {
       <div class="levels" style={{ '--n': STAGES.length }}>
         <LevelTrace cls="levels-s" seg={60} h={56} detail={9.5} hair={0.9} now={at} />
         <LevelTrace cls="levels-l" seg={200} h={132} detail={18} hair={1.5} now={at} />
-        <input
-          type="range"
-          min="1"
-          max={STAGES.length}
-          step="1"
-          value={at + 1}
-          aria-label="选择级别"
-          aria-valuetext={`${level.name}，${level.tier}`}
-          onInput={(e) => pick(Number(e.currentTarget.value) - 1)}
-        />
+        <Slider min={1} max={STAGES.length} step={1} value={at + 1} aria-label="选择级别" aria-valuetext={`${level.name}，${level.tier}`} onTo={(v) => pick(v - 1)} />
         <div class="levels-names" aria-hidden="true">
           {STAGES.map((s, i) => (
             <button type="button" tabIndex={-1} class={i === at ? 'on' : ''} onClick={() => pick(i)}>
@@ -118,14 +136,14 @@ function Hero() {
         </dl>
         <div class="next">
           <p class="next-how">
-            {status === 'passed' ? '全部过关了，挑一个久没练的复习' : status === 'doing' ? '接着练' : passed ? '下一个练习' : '先练这个'}
-            {status !== 'passed' && passed > 0 && `，这一级已过 ${passed}/${all}`}
+            {on ? (on.today ? '今天没滑完，接着滑' : '上次练到一半，接着练') : status === 'passed' ? '全部过关了，挑一个久没练的复习' : status === 'doing' ? '接着练' : passed ? '下一个练习' : '先练这个'}
+            {!on && status !== 'passed' && passed > 0 && `，这一级已过 ${passed}/${all}`}
           </p>
           <a class="next-drill" href={link.drill(next.id)}>
             <TraceMark drill={next} size={64} />
             <span>
               <strong>{next.title}</strong>
-              <span>{left >= 0 && next.runs[left] ? `上次停在第 ${left + 1} 步：${next.runs[left].focus}` : next.goal}</span>
+              <span>{left >= 0 ? `停在第 ${left + 1} 步：${next.runs[left].focus}` : on ? '每一步都做到了，只差对一遍过关标准' : next.goal}</span>
             </span>
           </a>
           <div class="next-act">
@@ -133,7 +151,7 @@ function Hero() {
               这一级怎么练
             </a>
             <a class="btn-snow" href={link.go(next.id)}>
-              上雪练
+              {on?.today ? '接着滑' : '上雪练'}
             </a>
           </div>
           <InstallTip />

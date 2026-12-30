@@ -22,6 +22,9 @@ describe('自己摆一摆', () => {
   it('一次只说一件事：说最严重的那件', () => {
     expect(judge({ ...NO_DIAL, fore: -0.5, flex: 1 }).knob).toBe('flex');
     expect(judge({ ...NO_DIAL, fore: -1, flex: 0.7 }).knob).toBe('fore');
+    // 刚拖的那条过头了，就先说它；它没过头，才说别的
+    expect(judge({ ...NO_DIAL, sep: -1, fore: -1 }, undefined, 'fore').knob).toBe('fore');
+    expect(judge({ ...NO_DIAL, sep: -1, fore: -0.1 }, undefined, 'fore').knob).toBe('sep');
   });
   it('小幅调整还算合格', () => expect(judge({ ...NO_DIAL, edge: 0.3, fore: -0.1 })).toMatchObject({ ok: true }));
 

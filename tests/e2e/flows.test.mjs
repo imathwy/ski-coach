@@ -32,7 +32,7 @@ describe('功能', { concurrency: 4 }, () => {
     const on = () => page.locator('.runs > .on').getAttribute('id');
     assert.equal(await text(page, 'h1'), '鹤弯');
     assert.equal(await on(), 'one-foot-1');
-    assert.match(await text(page, '.now'), /^1\s*平地单脚站$/);
+    assert.equal(await page.locator('.now').textContent(), '1平地单脚站');
 
     // 鹤弯：外脚吃满，内脚离地
     await page.click('#stork-3 .run-name');
@@ -51,22 +51,36 @@ describe('功能', { concurrency: 4 }, () => {
     await see.click();
     assert.equal(await label(), right);
 
-    // 做到了：记一笔，展开下一步
+    // 只往下看，不算做到；自己勾了才记，勾错了能取消
+    const count = () => text(page, '.ladder .panel > p');
     await page.click('#stork-1 .run-act .btn');
     assert.equal(await on(), 'stork-2');
-    assert.match(await text(page, '#stork-1 .run-mark'), /做到了/);
-    assert.match(await text(page, '.ladder .panel > p'), /做到了 1 步/);
+    assert.equal(await page.locator('.run-mark').count(), 0);
     // 还是不行：退回上一步
     await page.click('#stork-2 .step-back');
     assert.equal(await on(), 'stork-1');
+    await page.check('#stork-1 .did input');
+    assert.match(await text(page, '#stork-1 .run-mark'), /做到了/);
+    assert.match(await count(), /做到了 1 步/);
+    await page.uncheck('#stork-1 .did input');
+    assert.match(await count(), /点哪一步/);
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('yitang.progress')).drills), {});
 
-    // 做不到：从问题直接退回对应的那一步
+    // 做不到：上面就有入口。从问题直接退回对应的那一步，再按返回，还回到那些问题
+    const seen = (id) =>
+      page.waitForFunction((x) => {
+        const box = document.getElementById(x).getBoundingClientRect();
+        return box.top > 0 && box.top < innerHeight;
+      }, id);
+    await page.click('.ladder .panel > p a');
+    await seen('stuck');
     await page.locator('.stuck .step-back').first().click();
     assert.equal(await on(), 'one-foot-3');
-    await page.waitForFunction(() => {
-      const box = document.getElementById('one-foot-3').getBoundingClientRect();
-      return box.top > 0 && box.top < innerHeight;
-    });
+    await seen('one-foot-3');
+    await page.goBack();
+    await seen('stuck');
+    await page.goForward();
+    await seen('one-foot-3');
 
     // 过关标准：全勾上才有下一级的入口，刷新还在
     assert.equal(await page.locator('.exam .btn').count(), 0);
@@ -75,7 +89,7 @@ describe('功能', { concurrency: 4 }, () => {
     await page.reload();
     await ready(page);
     assert.equal(await page.locator('.ticks input:checked').count(), await page.locator('.ticks input').count());
-    assert.equal(await on(), 'one-foot-1', '从还没做到的第一步接着看');
+    assert.equal(await on(), 'one-foot-3', '刷新以后还在刚才那一步');
     await page.click('.exam .btn');
     await page.waitForFunction(() => location.pathname.endsWith('/s/transition/'));
 
@@ -103,7 +117,7 @@ describe('功能', { concurrency: 4 }, () => {
     await page.click('#herringbone .extra-name');
     assert.equal(await on(), 'herringbone');
     assert.match(await label(), /八字爬坡/);
-    assert.equal(await text(page, '.now'), '八字爬坡');
+    assert.equal(await page.locator('.now').textContent(), '八字爬坡');
     assert.equal(await page.locator('#side-step .extra').isVisible(), false, '一次只展开一个');
 
     // 看细节，用页面里的返回和浏览器的后退都回到这一个
@@ -279,7 +293,7 @@ describe('功能', { concurrency: 4 }, () => {
     await page.click('.go-pick li:nth-child(2) button');
     assert.match(await text(page, '.go h1'), /内侧手抬高/);
     await page.click('.go-main');
-    assert.match(await text(page, '.go-note'), /记住改法/);
+    assert.match(await text(page, '.go .lead'), /记住改法/);
 
     for (let i = 0; i < 4; i++) {
       await page.click('.go-main');
@@ -324,6 +338,88 @@ describe('功能', { concurrency: 4 }, () => {
     await page.waitForSelector('.hero-info');
     assert.equal(await text(page, '.hero-info h2'), '鹤弯');
     assert.equal(await text(page, '.next-how'), '先练这个', '更多动作不算进主线的进度');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  it('手指往下翻页，经过级别、进度条、滑块都不会改掉它们；横着拖才改', { skip: SAFARI && '只有 Chrome 能模拟真的手指' }, async () => {
+    const { page, ctx, errors } = await open('', { viewport: { width: 390, height: 664 } });
+    await ready(page);
+    const cdp = await ctx.newCDPSession(page);
+    const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    /** 从元素里 at（0..1）的地方按下去，挪 dx、dy */
+    const swipe = async (sel, at, dx, dy) => {
+      const b = await page.locator(sel).first().boundingBox();
+      const [x, y] = [b.x + b.width * at, b.y + b.height / 2];
+      await touch('touchStart', x, y);
+      for (let i = 1; i <= 10; i++) {
+        await touch('touchMove', x + (dx * i) / 10, y + (dy * i) / 10);
+        await page.waitForTimeout(16);
+      }
+      await touch('touchEnd');
+      await page.waitForTimeout(150);
+    };
+    const stage = () => text(page, '.hero-info h2');
+    const saved = () => page.evaluate(() => localStorage.getItem('yitang.progress'));
+    await swipe('.levels .slider', 0.8, 4, -160);
+    assert.ok((await page.evaluate(() => scrollY)) > 60, '页面应该滚下去');
+    assert.equal(await stage(), '平行式');
+    assert.equal(await saved(), null);
+    await page.evaluate(() => scrollTo(0, 0));
+    await swipe('.levels .slider', 0.36, 100, 6);
+    assert.equal(await stage(), '换弯与小弯');
+    // 点一下也行
+    const b = await page.locator('.levels .slider').boundingBox();
+    await page.touchscreen.tap(b.x + b.width * 0.92, b.y + b.height / 2);
+    assert.equal(await stage(), '动态刻滑');
+
+    await page.goto(new URL('d/cradle/', page.url()).href);
+    await ready(page);
+    const playing = () => page.locator('.play').getAttribute('aria-label');
+    assert.equal(await playing(), '停住');
+    await swipe('.rail .slider', 0.8, 3, -120);
+    assert.equal(await playing(), '停住', '翻页经过，小人应该接着动');
+    await page.evaluate(() => scrollTo(0, 0));
+    await swipe('.rail .slider', 0.3, 80, 4);
+    assert.equal(await playing(), '播放', '横着拖就停下来看');
+    await page.click('#tab-tune');
+    // 小人贴在屏幕上方，滑块要露在它下面才碰得到
+    const show = () => page.locator('.knob').first().evaluate((el) => el.scrollIntoView({ block: 'end' }));
+    await show();
+    await swipe('.knob .slider', 0.9, 3, -60);
+    assert.equal(await text(page, '.verdict strong'), '这是示范动作');
+    await show();
+    await swipe('.knob .slider', 0.5, -110, 4);
+    assert.notEqual(await text(page, '.verdict strong'), '这是示范动作');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  it('练到一半被打断：首页第一个就给它，点一下接着滑；只练到一半的更多动作也一样', async () => {
+    const { page, ctx, errors } = await open('go/stork/');
+    await page.click('.go-main');
+    await page.click('.go-main');
+    await hold(page);
+    await page.click('.go-main');
+    assert.match(await text(page, '.go-at'), /第 2 步/);
+    // 手机收起来，浏览器把页面关了
+    await page.goto(new URL('../../', page.url()).href);
+    await page.waitForSelector('.next-how:has-text("今天没滑完")');
+    assert.match(await text(page, '.next-drill'), /鹤弯[\s\S]*第 2 步/);
+    await page.click('.next-act .btn-snow');
+    await page.waitForSelector('.go-ready');
+    assert.match(await text(page, '.go-at'), /第 2 步/);
+
+    // 第二天再来：不是同一次了，但还是先接着练它
+    await page.evaluate(() => localStorage.removeItem('yitang.session'));
+    await page.goto(new URL('../../', page.url()).href);
+    await page.waitForSelector('.next-how:has-text("上次练到一半")');
+    // 自己换一级看看，就给那一级的
+    await page.locator('.levels input').focus();
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await text(page, '.next-how'), '先练这个');
+    await page.keyboard.press('ArrowLeft');
+    assert.match(await text(page, '.next-drill'), /鹤弯[\s\S]*第 2 步/);
     assert.deepEqual(errors, []);
     await ctx.close();
   });
@@ -410,6 +506,21 @@ describe('功能', { concurrency: 4 }, () => {
     assert.equal(await text(page, '.go-foot .go-main'), '先练“单脚直滑”');
     await page.click('.go-foot .go-main');
     await page.waitForFunction(() => location.pathname.endsWith('/go/one-foot/'));
+    // 练完那个，回来接着滑这一个
+    await page.click('.go-start .go-main');
+    for (;;) {
+      await page.waitForSelector('.go-ready:not(.is-settling), .go-pass:not(.is-settling)');
+      if (await page.locator('.go-pass').count()) break;
+      await page.click('.go-main');
+      await hold(page);
+      await page.waitForSelector('.go:not(.go-ride):not(.is-settling)');
+      if (await page.locator('.go-check').count()) await page.click('.go-main');
+    }
+    for (const box of await page.locator('.go-ticks input').all()) await box.check();
+    await page.click('.go-main');
+    assert.equal(await text(page, '.go-end .go-main'), '回去滑“鹤弯”');
+    await page.click('.go-end .go-main');
+    await page.waitForFunction(() => location.pathname.endsWith('/go/stork/'));
     await ctx.close();
 
     const first = await open('go/glide/');
@@ -420,6 +531,27 @@ describe('功能', { concurrency: 4 }, () => {
     assert.equal(await text(first.page, '.go-foot .go-main'), '再滑这一步');
     assert.equal(await first.page.locator('.go-note').count(), 0);
     await first.ctx.close();
+  });
+
+  it('上雪：改法叫人先练别的动作，就给那个动作的入口；自己挑过的原因，再没做到时还记得', async () => {
+    const { page, ctx, errors } = await open('go/parallel/');
+    await page.click('.go-main');
+    await page.click('.go-main');
+    await hold(page);
+    await page.click('.go-no');
+    await page.click('.go-text:has-text("不像")');
+    await page.click('.go-pick li:nth-child(2) button');
+    assert.match(await text(page, '.go h1'), /双手抱杖弯/);
+    assert.equal(await text(page, '.go-foot .go-main'), '去滑“双手抱杖弯”');
+    await page.click('.go-side'); // 先不去，再滑这一步
+    await page.click('.go-main');
+    await hold(page);
+    await page.click('.go-no');
+    assert.match(await text(page, '.go h1'), /双手抱杖弯/, '不该又回到已经说过不像的那一条');
+    await page.click('.go-foot .go-main');
+    await page.waitForFunction(() => location.pathname.endsWith('/go/cradle/'));
+    assert.deepEqual(errors, []);
+    await ctx.close();
   });
 
   it('前进后退：回到原来的位置，标题跟着换', async () => {

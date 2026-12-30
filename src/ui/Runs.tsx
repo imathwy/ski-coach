@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
-import { doneWhen } from '../content';
+import { doneWhen, drillIn } from '../content';
 import type { Drill } from '../content';
+import { link } from '../router';
 import type { DrillLog } from '../store/progress';
 import { useHeld } from './held';
 import { Check } from './icons';
@@ -11,6 +12,21 @@ export const didRun = (log: DrillLog | undefined, i: number) => !!log?.passed ||
 /** 每一步在页面上的锚点，也能写进链接 */
 export const stepId = (d: Drill, i: number) => `${d.id}-${i + 1}`;
 
+/** 改法。叫人去练另一个动作的，后面接上那个动作的链接 */
+export function Fix({ text }: { text: string }) {
+  const other = drillIn(text);
+  return (
+    <>
+      {text}
+      {other && (
+        <a class="step-back" href={link.drill(other.id)}>
+          去看“{other.title}”
+        </a>
+      )}
+    </>
+  );
+}
+
 interface Props {
   d: Drill;
   /** 展开第几步；null = 都收着 */
@@ -20,15 +36,17 @@ interface Props {
   log?: DrillLog;
   onPick: (i: number) => void;
   onWrong: (on: boolean) => void;
-  /** 按“做到了”以后去哪：按钮上的字 */
+  /** 往下走的按钮上写什么 */
   onward: string;
-  onDone: (i: number) => void;
+  onNext: (i: number) => void;
+  /** 自己勾“在雪上做到了”，也能取消 */
+  onMark: (i: number, on: boolean) => void;
   /** 还是不行，退回哪里 */
   back?: (i: number) => ComponentChildren;
 }
 
 /** 一步一步练。点开一步，小人就演这一步；怎样算做到、没做到问题在哪，写在一起 */
-export function Runs({ d, at, wrong, log, onPick, onWrong, onward, onDone, back }: Props) {
+export function Runs({ d, at, wrong, log, onPick, onWrong, onward, onNext, onMark, back }: Props) {
   const hold = useHeld(at);
   return (
     <ol class="runs">
@@ -68,13 +86,19 @@ export function Runs({ d, at, wrong, log, onPick, onWrong, onward, onDone, back 
                 <dd>{r.stuck.why}</dd>
                 <dt>改法</dt>
                 <dd>
-                  {r.stuck.fix}
+                  <Fix text={r.stuck.fix} />
                   {back?.(i)}
                 </dd>
               </dl>
+              {!log?.passed && (
+                <label class="did">
+                  <input type="checkbox" checked={done} onChange={(e) => onMark(i, e.currentTarget.checked)} />
+                  <span>这一步在雪上做到了</span>
+                </label>
+              )}
               <p class="run-act">
-                <button type="button" class="btn btn-s" onClick={() => onDone(i)}>
-                  {done ? onward : `做到了，${onward}`}
+                <button type="button" class="btn btn-s" onClick={() => onNext(i)}>
+                  {onward}
                 </button>
                 {r.stuck.see !== undefined && (
                   <button type="button" class="btn-line" onClick={() => onWrong(!wrong)}>

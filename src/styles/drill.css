@@ -154,30 +154,30 @@
   line-height: 1.4;
   white-space: nowrap;
 }
-.knob input {
+.knob .slider {
   grid-area: bar;
+}
+.knob input {
+  display: block;
   appearance: none;
   width: 100%;
   height: 2.75rem;
-  margin: 0;
   background:
     linear-gradient(var(--pine), var(--pine)) center / 3px 0.875rem no-repeat,
     linear-gradient(var(--trace), var(--trace)) center / 100% 4px no-repeat;
-  cursor: ew-resize;
-  touch-action: pan-y;
 }
 .knob input::-webkit-slider-thumb {
   appearance: none;
-  width: 1.75rem;
-  height: 1.75rem;
+  width: var(--thumb);
+  height: var(--thumb);
   border: 4px solid var(--pine);
   border-radius: 50%;
   background: var(--yellow);
 }
 .knob input::-moz-range-thumb {
   box-sizing: border-box;
-  width: 1.75rem;
-  height: 1.75rem;
+  width: var(--thumb);
+  height: var(--thumb);
   border: 4px solid var(--pine);
   border-radius: 50%;
   background: var(--yellow);
@@ -313,6 +313,9 @@ li:not(.on) > .run-name:hover {
   gap: 0.625rem;
   margin-top: 0.875rem;
 }
+.did {
+  margin-top: 0.5rem;
+}
 .step-back {
   display: block;
   padding: 0.5rem 0;
@@ -438,13 +441,15 @@ li:not(.on) > .extra-name:hover {
 .ticks {
   margin-top: 0.75rem;
 }
-.ticks label {
+.ticks label,
+.did {
   display: flex;
   gap: 0.875rem;
   padding: 0.5rem 0;
   cursor: pointer;
 }
-.ticks input {
+.ticks input,
+.did input {
   appearance: none;
   flex: none;
   display: grid;
@@ -455,10 +460,12 @@ li:not(.on) > .extra-name:hover {
   border: 2px solid var(--pine);
   border-radius: 0.3rem;
 }
-.ticks input:checked {
+.ticks input:checked,
+.did input:checked {
   background: var(--pine);
 }
-.ticks input:checked::after {
+.ticks input:checked::after,
+.did input:checked::after {
   content: '';
   width: 0.5rem;
   height: 0.875rem;

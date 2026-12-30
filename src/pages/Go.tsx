@@ -1,7 +1,7 @@
 import { useSignal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
-import { ALL, drillById, nextOf, stageOf } from '../content';
+import { ALL, drillById, drillIn, nextOf, stageOf } from '../content';
 import type { Drill } from '../content';
 import { link } from '../router';
 import { buzz, hasVoice, hush, keepAwake, speak } from '../session/device';
@@ -120,7 +120,7 @@ export function GoPage({ d }: { d: Drill }) {
     const day = today();
     const old = restore(half.get(), d, day);
     s.value = old ?? startSession(d, warmFor(d), day);
-    resumed.value = !!old;
+    resumed.value = !!old && old.screen !== 'start';
     void hasVoice().then((v) => (voiceOk.value = v));
   }, [d]);
 
@@ -137,16 +137,22 @@ export function GoPage({ d }: { d: Drill }) {
     half.set(next.screen === 'end' ? null : next);
   };
   const begin = (from: number) => {
-    s.value = startSession(d, from ? null : warmFor(d), today(), from);
+    const { after } = s.value;
+    // 从别的练习退过来的，身子已经热了
+    s.value = { ...startSession(d, from || after ? null : warmFor(d), today(), from), after };
     act({ t: 'begin' });
   };
+  /** 先去练另一个，练完好回到这里 */
+  const detour = (other: Drill) => () => half.set({ ...startSession(other, null, today()), after: d.id });
+  const home = s.value.after ? drillById(s.value.after) : undefined;
 
+  const dose = step.kind === 'run' ? d.runs[step.index].dose : '1 趟';
   const say = step.kind === 'run' ? d.runs[step.index].focus : step.kind === 'warm' ? step.drill.cues[0].say : d.cues[0].say;
 
+  // 屏幕一直亮着才念得出来。不用念的时候随它熄，锁了屏回来还在这里
   useEffect(() => {
-    if (screen !== 'ride') return;
+    if (screen !== 'ride' || !voice) return;
     const release = keepAwake();
-    if (!voice) return release;
     speak(say);
     const t = setInterval(() => speak(say), REMIND);
     return () => {
@@ -213,7 +219,11 @@ export function GoPage({ d }: { d: Drill }) {
         </p>
         <ol class="go-list">
           {d.runs.map((r) => (
-            <li key={r.focus}>{r.focus}</li>
+            <li key={r.focus}>
+              <span>
+                {r.focus} <small>{r.dose}</small>
+              </span>
+            </li>
           ))}
         </ol>
         {voiceOk.value && (
@@ -221,7 +231,7 @@ export function GoPage({ d }: { d: Drill }) {
             <input type="checkbox" checked={!!progress.value.voice} onChange={(e) => saveProgress({ ...progress.peek(), voice: e.currentTarget.checked })} />
             <span>
               <b>滑的时候念要点</b>
-              每 20 秒念一遍。用外放或只戴一边耳机，留一只耳朵听周围。
+              每 20 秒念一遍，屏幕会一直亮着。用外放或只戴一边耳机，留一只耳朵听周围。
             </span>
           </label>
         )}
@@ -245,17 +255,19 @@ export function GoPage({ d }: { d: Drill }) {
     body = (
       <>
         <H big>{say}</H>
-        {resumed.value && <p class="go-note">接着刚才的地方。</p>}
-        <p class="lead">
-          {r ? r.how : step.kind === 'warm' ? `先滑“${step.drill.title}”找找感觉，顺便看看今天的雪是硬是软。` : '不做练习了，正常滑一趟，只想着这一句。'}
-        </p>
-        <p class="go-dose">{r ? r.dose : '1 趟'}</p>
-        {fix && (
-          <p class="go-note">
+        {resumed.value && <p class="go-back">接着刚才的地方。</p>}
+        {fix ? (
+          // 重滑这一步：怎么做已经看过了，只留改法
+          <p class="lead">
             <b>记住改法</b>
             {fix}
           </p>
+        ) : (
+          <p class="lead">
+            {r ? r.how : step.kind === 'warm' ? `先滑“${step.drill.title}”找找感觉，顺便看看今天的雪是硬是软。` : '不做练习了，正常滑一趟，只想着这一句。'}
+          </p>
         )}
+        <p class="go-dose">{dose}</p>
       </>
     );
     foot = (
@@ -277,37 +289,52 @@ export function GoPage({ d }: { d: Drill }) {
     body = (
       <>
         <H big>{say}</H>
+        <p class="go-dose">{dose}</p>
         {at}
       </>
     );
-    foot = <HoldButton onDone={() => act({ t: 'stop' })}>滑完了，按住一秒</HoldButton>;
+    foot = <HoldButton onDone={() => act({ t: 'stop' })}>都滑完了，按住一秒</HoldButton>;
   } else if (screen === 'check' || screen === 'unsure') {
-    const r = d.runs[runNo - 1];
+    const { check } = d.runs[runNo - 1];
+    /** 这一条，看雪上的痕迹就知道 */
+    const traced = /痕|线|印|刷/.test(check);
     body =
       screen === 'check' ? (
-        <H>{r.check}</H>
+        <H>{check}</H>
       ) : (
         <>
-          <H>回头看看你的雪痕</H>
-          <p class="lead">{r.check}</p>
-          <div class="go-trace">
-            <TraceMark drill={d} size={132} />
-            <p>{d.trace}</p>
-          </div>
-          <p class="go-note">也可以请同伴站在山下，录一段正面的视频。</p>
+          <H>{traced ? '回头看看你的雪痕' : '再滑一趟，只盯这一条'}</H>
+          <p class="lead">{check}</p>
+          {traced && (
+            <div class="go-trace">
+              <TraceMark drill={d} size={132} />
+              <p>{d.trace}</p>
+            </div>
+          )}
+          <p class="go-note">自己看不出来，就请同伴站在山下，录一段正面的视频。</p>
+          <button type="button" class="go-text" onClick={() => act({ t: 'answer', a: 'u' })}>
+            还是说不准，先往下练
+          </button>
         </>
       );
+    // 不少题是“有没有……”的反问，光写“做到了”，累的时候容易答反
     foot = (
       <>
         <button type="button" class="go-main" onClick={() => act({ t: 'answer', a: 'y' })}>
-          做到了
+          对，做到了
         </button>
         <button type="button" class="go-main go-no" onClick={() => act({ t: 'answer', a: 'n' })}>
           没做到
         </button>
-        <button type="button" class="go-side" onClick={() => act({ t: 'answer', a: 'u' })}>
-          {screen === 'check' ? '说不准' : '还是说不准，先往下练'}
-        </button>
+        {screen === 'check' ? (
+          <button type="button" class="go-side" onClick={() => act({ t: 'answer', a: 'u' })}>
+            说不准
+          </button>
+        ) : (
+          <button type="button" class="go-side" onClick={() => act({ t: 'again' })}>
+            再滑这一步
+          </button>
+        )}
       </>
     );
   } else if (screen === 'which') {
@@ -337,6 +364,8 @@ export function GoPage({ d }: { d: Drill }) {
     /** 连着两次没做到，先劝退一步：同一个练习的上一步，或者更简单的那个练习。整条路线的第一步没得退 */
     const easier = d.back ? drillById(d.back) : undefined;
     const tired = s.value.misses >= 2 && (runNo > 1 || !!easier);
+    /** 改法就是先去练另一个动作 */
+    const other = w && drillIn(w.fix);
     body = (
       <>
         <H>{w ? w.fix : '换一段更缓的坡，速度放慢，再滑一次。'}</H>
@@ -347,24 +376,33 @@ export function GoPage({ d }: { d: Drill }) {
             退回去做顺了，再回来滑这一步。
           </p>
         )}
-        {s.value.mistake === 'run' && (
-          <button type="button" class="go-text" onClick={() => act({ t: 'other' })}>
-            不像我的情况
-          </button>
-        )}
-        {tired && (
-          <button type="button" class="go-text" onClick={() => act({ t: 'next' })}>
-            不退，先往下练
-          </button>
-        )}
+        <p class="go-links">
+          {w && (
+            <button type="button" class="go-text" onClick={() => act({ t: 'other' })}>
+              不像我的情况
+            </button>
+          )}
+          {(tired || other) && (
+            <button type="button" class="go-text" onClick={() => act({ t: 'next' })}>
+              先往下练
+            </button>
+          )}
+        </p>
       </>
     );
     const again = (
-      <button type="button" class={tired ? 'go-side' : 'go-main'} onClick={() => act({ t: 'again' })}>
+      <button type="button" class={tired || other ? 'go-side' : 'go-main'} onClick={() => act({ t: 'again' })}>
         再滑这一步
       </button>
     );
-    foot = !tired ? (
+    foot = other ? (
+      <>
+        <a class="go-main" href={link.go(other.id)} onClick={detour(other)}>
+          去滑“{other.title}”
+        </a>
+        {again}
+      </>
+    ) : !tired ? (
       <>
         {again}
         <button type="button" class="go-side" onClick={() => act({ t: 'next' })}>
@@ -381,7 +419,7 @@ export function GoPage({ d }: { d: Drill }) {
     ) : (
       <>
         {easier && (
-          <a class="go-main" href={link.go(easier.id)}>
+          <a class="go-main" href={link.go(easier.id)} onClick={detour(easier)}>
             先练“{easier.title}”
           </a>
         )}
@@ -421,7 +459,15 @@ export function GoPage({ d }: { d: Drill }) {
       <>
         <Check class="go-done" size={96} />
         <H>过关了</H>
-        <p class="lead">{whole ? `${level.name}这一级的 ${all} 个练习都过了。对一遍这一级的过关标准，再往上走。` : next ? `下一个练“${next.title}”：${next.goal}` : '回头挑一个最弱的，再练一遍。'}</p>
+        <p class="lead">
+          {home
+            ? `现在回去滑“${home.title}”，应该顺一些。`
+            : whole
+              ? `${level.name}这一级的 ${all} 个练习都过了。对一遍这一级的过关标准，再往上走。`
+              : next
+                ? `下一个练“${next.title}”：${next.goal}`
+                : '回头挑一个最弱的，再练一遍。'}
+        </p>
       </>
     ) : (
       <>
@@ -431,7 +477,11 @@ export function GoPage({ d }: { d: Drill }) {
     );
     foot = (
       <>
-        {whole ? (
+        {home ? (
+          <a class="go-main" href={link.go(home.id)}>
+            回去滑“{home.title}”
+          </a>
+        ) : whole ? (
           <a class="go-main" href={`${link.stage(d.stage)}#exam`}>
             对过关标准
           </a>

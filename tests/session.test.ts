@@ -3,7 +3,7 @@ import { ALL, DRILLS, drillById, stageById } from '../src/content';
 import { ALL_PATHS, metaOf } from '../src/meta';
 import { parse } from '../src/router';
 import { Action, Session, reduce, restore, startSession, stepsOf } from '../src/session/session';
-import { EMPTY, Progress, countPassed, logSession, markRun, nextDrill, openRun, parseProgress, passedStage, statusOf, tickExam, today } from '../src/store/progress';
+import { EMPTY, Progress, countPassed, lastOpen, logSession, markRun, nextDrill, openRun, parseProgress, passedStage, statusOf, tickExam, today } from '../src/store/progress';
 
 const cradle = drillById('cradle')!;
 const parallel = drillById('parallel')!;
@@ -105,6 +105,19 @@ describe('上雪流程', () => {
 });
 
 describe('进度', () => {
+  it('上次最后练的那个没过关，下次就接着练它；过了关就不提', () => {
+    expect(lastOpen(EMPTY)).toBeNull();
+    let p = logSession(EMPTY, drillById('tap')!, ['y'], false, DAY);
+    p = logSession(p, cradle, ['y', null, null, null], false, DAY);
+    expect(lastOpen(p)?.id).toBe('cradle');
+    // 又回去练前一个：以最近的为准
+    p = logSession(p, drillById('tap')!, ['y'], false, DAY);
+    expect(lastOpen(p)?.id).toBe('tap');
+    expect(lastOpen(logSession(p, cradle, [], true, DAY))).toBeNull();
+    // 更新的版本加的动作，这里不认识，跳过去
+    expect(lastOpen({ ...p, drills: { ...p.drills, 'new-move': p.drills.tap } })?.id).toBe('tap');
+  });
+
   const log = (p: Progress, id: string, passed: boolean, day = DAY) => logSession(p, drillById(id)!, [], passed, day);
 
   it('按顺序推荐，过关了才换下一个，这一级都过了就往上走', () => {
@@ -150,8 +163,12 @@ describe('进度', () => {
 
   it('在页面上直接记一步做到了：别的步子不动，也不会变成过关', () => {
     let p = logSession(EMPTY, cradle, ['n', 'n', null, null], false, DAY);
-    p = markRun(p, cradle, 1, DAY);
+    p = markRun(p, cradle, 1, true, DAY);
     expect(p.drills.cradle).toEqual({ last: DAY, times: 1, runs: ['n', 'y', null, null] });
+    // 能取消；一步都不剩，就当没练过
+    p = markRun(p, cradle, 1, false, DAY);
+    expect(p.drills.cradle.runs).toEqual(['n', null, null, null]);
+    expect(markRun(markRun(EMPTY, cradle, 0, true, DAY), cradle, 0, false, DAY).drills).toEqual({});
   });
 
   it('一级的过关标准：一条一条勾，全勾上才算；再点一下就取消', () => {

@@ -63,21 +63,34 @@ function climb(p: Progress, to: StageId): Progress {
   return no(to) > no(p.stage) ? { ...p, stage: to } : p;
 }
 
+/** 上次最后练的那个，要是还没过关。drills 按最近练的排，最后一个最新 */
+export function lastOpen(p: Progress): Drill | null {
+  const known = Object.keys(p.drills).filter(drillById);
+  const id = known[known.length - 1];
+  return id && !p.drills[id].passed ? drillById(id)! : null;
+}
+
 /** 每答完一步就记一次；同一天重复调用不会多算 */
 export function logSession(p: Progress, d: Drill, answers: (Answer | null)[], passed: boolean, day: string): Progress {
-  const old = p.drills[d.id];
+  const { [d.id]: old, ...others } = p.drills as Record<string, DrillLog | undefined>;
   const log: DrillLog = {
     last: day,
     times: old ? old.times + (old.last === day ? 0 : 1) : 1,
     runs: d.runs.map((_, i) => answers[i] ?? old?.runs[i] ?? null),
   };
   if (passed || old?.passed) log.passed = passed ? day : old!.passed;
-  return climb({ ...p, drills: { ...p.drills, [d.id]: log } }, d.stage);
+  return climb({ ...p, drills: { ...(others as Progress['drills']), [d.id]: log } }, d.stage);
 }
 
-/** 没进上雪模式，在页面上直接记“这一步做到了” */
-export const markRun = (p: Progress, d: Drill, i: number, day: string): Progress =>
-  logSession(p, d, d.runs.map((_, j) => (j === i ? 'y' : null)), false, day);
+/** 没进上雪模式，在页面上自己勾：这一步做到了，或者取消 */
+export function markRun(p: Progress, d: Drill, i: number, on: boolean, day: string): Progress {
+  if (on) return logSession(p, d, d.runs.map((_, j) => (j === i ? 'y' : null)), false, day);
+  const { [d.id]: old, ...others } = p.drills;
+  if (!old) return p;
+  const runs = old.runs.map((x, j) => (j === i ? null : x));
+  // 一步都不剩，就当没练过
+  return { ...p, drills: runs.some(Boolean) || old.passed ? { ...p.drills, [d.id]: { ...old, runs } } : others };
+}
 
 /** 这一级的过关标准，勾上或者取消第 i 条。全勾上就去下一级 */
 export function tickExam(p: Progress, stage: StageId, i: number): Progress {

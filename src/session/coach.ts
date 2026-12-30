@@ -100,8 +100,8 @@ export interface Verdict {
   knob: keyof Tuning | null;
 }
 
-/** 教练一次只说一件事：挑超出最多的那一项 */
-export function judge(d: Dial, knobs: Knob[] = KNOBS): Verdict {
+/** 教练一次只说一件事：刚拖的那条过头了就说它，不然挑超出最多的 */
+export function judge(d: Dial, knobs: Knob[] = KNOBS, last: keyof Tuning | null = null): Verdict {
   let worst: { over: number; limit: Limit; id: keyof Tuning } | null = null;
   let moved = false;
   for (const k of knobs) {
@@ -109,7 +109,7 @@ export function judge(d: Dial, knobs: Knob[] = KNOBS): Verdict {
     if (Math.abs(v) > 0.02) moved = true;
     const limit = v < 0 ? k.tooLow : k.tooHigh;
     const over = (Math.abs(v) - Math.abs(limit.at)) / (1 - Math.abs(limit.at));
-    if (over >= 0 && (!worst || over > worst.over)) worst = { over, limit, id: k.id };
+    if (over >= 0 && (!worst || k.id === last || (worst.id !== last && over > worst.over))) worst = { over, limit, id: k.id };
   }
   if (worst) return { ok: false, say: worst.limit.say, why: worst.limit.why, knob: worst.id };
   return moved
