@@ -33,5 +33,6 @@ watchProgress();
 keepData();
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => void import('./offline').then((m) => m.register()));
+  // 没下载下来就算了，下次打开再装：不影响这一次用
+  window.addEventListener('load', () => void import('./offline').then((m) => m.register()).catch(() => {}));
 }
