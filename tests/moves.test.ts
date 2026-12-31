@@ -58,6 +58,18 @@ describe('鹤弯', () => {
   });
 });
 
+describe('标枪弯', () => {
+  it.each([['完整动作', full('javelin')], ['第 2 步', step('javelin', 2)]])('%s：板头交叉着的时候，胯和胸口一直比外侧板更朝弯外', (_, m) => {
+    // 左弯，外脚是右脚，弯外在右边（负）
+    const crossed = span(0, 0.5, 100).filter((p) => sampleMotion(m, p).yawL - sampleMotion(m, p).yawR < -12 * DEG);
+    expect(crossed.length).toBeGreaterThan(30);
+    for (const p of crossed) {
+      const q = pose(m, p);
+      for (const f of [q.pelvisFrame.fwd, q.chestFrame.fwd]) expect((Math.atan2(f[0], f[2]) - q.ch.yawR) / DEG).toBeLessThan(-5);
+    }
+  });
+});
+
 describe('一只脚滑', () => {
   it('单脚刻滑：还没换刃，内脚已经整块提起来，重量全在外脚', () => {
     const m = full('one-ski');

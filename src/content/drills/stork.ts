@@ -278,7 +278,7 @@ export const STORK: Drill[] = [
     terrain: { run: 'green', note: '绿道或缓蓝道，低速' },
     motion: {
       kind: 'turns',
-      spec: { ...mid, T: 7.6, v: 4.8, A: 52, slope: 10, skid: 9, knee: 4, sharp: 1, ang: 0.85, tilt: 6, sep: 0.92, out: 0.95, flexA: 0.42, flexT: 0.32, plant: false, inside: { lift: 0.14, cross: 24, from: 0.14 } },
+      spec: { ...mid, T: 7.6, v: 4.8, A: 52, slope: 10, skid: 9, knee: 4, sharp: 1, ang: 0.85, tilt: 6, sep: 0.35, twist: -32, out: 0.95, flexA: 0.42, flexT: 0.32, plant: false, inside: { lift: 0.14, cross: 24, from: 0.14 } },
     },
     view: 'quarter',
     steps: [
