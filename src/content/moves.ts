@@ -56,6 +56,13 @@ export const SIDE_STEP: ClipSpec = {
 };
 
 /** 八字爬坡：板头朝外打开，内刃咬住雪，一步一步往上走。两脚要站得够宽，板尾才不会叠在一起 */
+/** 板头朝着山下迈：迈到第二步就开始往前溜，越溜越快 */
+export const STEP_AWAY: ClipSpec = {
+  ...SIDE_STEP, T: 5.2, loop: 'once', yawL: -66, yawR: -66, speed: [[0, 0], [0.24, 0.05], [0.5, 0.5], [0.78, 1.1], [1, 1.9]],
+  steps: [0, 0.5].flatMap((a) => SIDE_STEP.steps!.map((x) => ({ ...x, from: a + x.from / 2, to: a + x.to / 2 }))),
+  flex: 0.32, plantR: 0.15, plantL: 0.4, tap: { out: 0.34, fwd: 0.18, stay: 0.6 },
+};
+
 export const HERRINGBONE: ClipSpec = {
   T: 2.3, loop: 'cycle', slope: 8, dir: 180, face: 180, speed: 0, yawL: 203, yawR: 157, stance: 0.76,
   steps: [

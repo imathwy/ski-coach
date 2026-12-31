@@ -1,6 +1,6 @@
 import type { ClipSpec } from '../../engine/motion';
 import type { Drill } from '../types';
-import { BACKWARD_PACE, BACKWARD_STOP, COUNT_STOP, FIVE_STEPS, HERRINGBONE, HOP_GLIDE, HOP_ROW, HOP_SPOT, SIDE_STEP, STAR, STEP_DOWN, STEP_STOP, STEP_TURN, STOP_MARK, WEDGE_ARC } from '../moves';
+import { BACKWARD_PACE, BACKWARD_STOP, COUNT_STOP, FIVE_STEPS, HERRINGBONE, HOP_GLIDE, HOP_ROW, HOP_SPOT, SIDE_STEP, STAR, STEP_AWAY, STEP_DOWN, STEP_STOP, STEP_TURN, STOP_MARK, WEDGE_ARC } from '../moves';
 import { BACKSEAT, BACKSEAT_CLIP, FALL_IN } from '../presets';
 import { stageById } from '../stages';
 
@@ -40,7 +40,7 @@ export const MORE_WEDGE: Drill[] = [
         why: '板子没有横平，板头比板尾低。',
         fix: '停下来，把板头往山上挪一点，横平了再迈。',
         view: 'top', part: 'feet',
-        clip: { yawL: -66, yawR: -66 },
+        clip: STEP_AWAY, reroute: true,
       },
       {
         name: '板子踩平了',
@@ -48,7 +48,7 @@ export const MORE_WEDGE: Drill[] = [
         why: '膝盖是直的，板底平贴着雪，没有刃。',
         fix: '膝盖往山上倾，觉得板边切进雪里了，再抬另一只脚。',
         view: 'front', part: 'shins',
-        clip: { edge: 4, torsoLean: -12, flex: 0.1 },
+        clip: { edge: 4, torsoLean: -12, flex: 0.1, slip: [[0, 0], [0.08, 0], [0.22, 0.4], [0.38, 0], [0.58, 0], [0.72, 0.4], [0.88, 0]] }, reroute: true,
       },
     ],
     runs: [
@@ -109,7 +109,7 @@ export const MORE_WEDGE: Drill[] = [
         why: '板子几乎朝着正上方，内刃咬不住。',
         fix: '板头再打开一点，膝盖往里收。',
         view: 'back', part: 'feet',
-        clip: { yawL: 190, yawR: 170, inner: 3 },
+        clip: { yawL: 190, yawR: 170, inner: 3, slip: [[0, 0], [0.08, 0], [0.26, 0.35], [0.42, 0], [0.58, 0], [0.76, 0.35], [0.92, 0]] }, reroute: true,
       },
       {
         name: '人往后仰',

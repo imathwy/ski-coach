@@ -464,7 +464,9 @@ function footAt(c: Channels, s: Side): [number, number] {
 describe('一步一步迈：脚不会瞬移，踩住的脚不会打滑', () => {
   const stepping = [...right, ...wrong].filter(({ def, motion }) => def.kind === 'clip' && (def.spec.steps || def.spec.yawL !== undefined || motion.prints));
   it('侧踏步、八字爬坡、原地转向、滑冰步、葫芦步都在里面', () => expect(stepping.length).toBeGreaterThan(15));
-  it.each(stepping.map((c) => [c.name, c.motion] as const))('%s', (_, m) => {
+  /** 写明了刃咬不住的错误动作，往下溜得最快的时候每秒几米。别的都是 0 */
+  const slipOf = ({ def }: Case) => (def.kind === 'clip' && Array.isArray(def.spec.slip) ? Math.max(...def.spec.slip.map(([, v]) => v)) : 0);
+  it.each(stepping.map((c) => [c.name, c.motion, slipOf(c)] as const))('%s', (_, m, slip) => {
     const N = 960;
     const dt = m.T / N;
     for (const s of SIDES) {
@@ -487,7 +489,7 @@ describe('一步一步迈：脚不会瞬移，踩住的脚不会打滑', () => {
           // 踩着的板子顺着板头往前滑，不往旁边漂
           const yaw = s === 'L' ? now.yawL : now.yawR;
           const [fwd, side] = [headingFwd(yaw), headingLeft(yaw)];
-          expect(Math.abs(dx * side[0] + dz * side[2]) / dt).toBeLessThan(0.08);
+          expect(Math.abs(dx * side[0] + dz * side[2]) / dt).toBeLessThan(0.08 + slip);
           expect((dx * fwd[0] + dz * fwd[2]) / dt).toBeCloseTo(now.speed / Math.cos(yaw - now.dir), 0);
         }
         last = now;
@@ -535,7 +537,9 @@ describe('站得住：连续弯的合力始终穿过承重脚', () => {
 describe('路线也错了的错误动作', () => {
   it.each(ALL.flatMap((d) => d.mistakes.flatMap((m, i) => (m.reroute ? [[`${d.title}，${m.name}`, d, i] as const] : []))))('%s：走的路真的不一样', (_, d, i) => {
     const [a, b] = [drillMotion(d), mistakeMotion(d, i)];
-    const apart = PHASES.map((p) => [a.at(p), b.at(p)]).map(([u, v]) => Math.hypot(u.x - v.x, u.z - v.z));
+    // 原地踏步的，一圈挪不了多少，看连着做十秒
+    const far = PHASES.map((p) => (a.at(0).speed ? p : (p * 10) / a.T));
+    const apart = far.map((p) => [sampleMotion(a, p), sampleMotion(b, p)]).map(([u, v]) => Math.hypot(u.x - v.x, u.z - v.z));
     expect(Math.max(...apart)).toBeGreaterThan(1);
   });
 });

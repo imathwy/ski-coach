@@ -82,6 +82,8 @@ export interface ClipSpec {
   yawL?: Track;
   yawR?: Track;
   steps?: readonly Step[];
+  /** 刃没咬住：踩在雪上的板子往山下溜多快（米/秒），和 steps 一起用 */
+  slip?: Track;
   /** 小跳 */
   hops?: readonly Hop[];
   /** 没穿板的那只脚 */
@@ -172,7 +174,7 @@ const unload = (load: Fn, idle: Record<Side, Fn>): Fn => (p) => {
 };
 
 /** 两只脚各自走过的路。在雪上：板头朝哪就往哪滑；抬起来：迈到另一只脚旁边 */
-function walk(c: ClipSpec, dir: Fn, speed: Fn, base: Record<Side, Fn>, stance: number) {
+function walk(c: ClipSpec, dir: Fn, speed: Fn, slip: Fn, base: Record<Side, Fn>, stance: number) {
   const wrap = c.loop === 'cycle';
   const steps = c.steps ?? [];
   const of = (s: Side) => steps.filter((x) => x.foot === s).sort((a, b) => a.from - b.from);
@@ -191,7 +193,7 @@ function walk(c: ClipSpec, dir: Fn, speed: Fn, base: Record<Side, Fn>, stance: n
     const f = headingFwd(heading[s](p) * DEG);
     // speed 是人往前走多快。板子斜着往外滑，自己要快一点才跟得上
     const d = (speed(p) * dt) / Math.max(0.5, Math.cos((heading[s](p) - dir(p)) * DEG));
-    return [f[0] * d, f[2] * d];
+    return [f[0] * d, f[2] * d + slip(p) * dt];
   };
   const make = () => ({ x: new Float64Array(room + 1), z: new Float64Array(room + 1), up: 0 });
   const foot = { L: make(), R: make() };
@@ -303,8 +305,9 @@ export function clip(c: ClipSpec): Motion {
   };
   const dir = track(c.dir, 0);
   const speed = track(c.speed, 3);
+  const slip = track(c.slip, 0);
   const stance = track(c.stance, 0.3);
-  const feet = c.steps || c.yawL !== undefined || c.yawR !== undefined ? walk(c, dir, speed, { L: track(c.yawL, 0), R: track(c.yawR, 0) }, stance(0)) : null;
+  const feet = c.steps || c.yawL !== undefined || c.yawR !== undefined ? walk(c, dir, speed, slip, { L: track(c.yawL, 0), R: track(c.yawR, 0) }, stance(0)) : null;
   const yaw: Fn = feet ? (p) => (feet.yaw.L(p) + feet.yaw.R(p)) / 2 : c.yaw === undefined ? dir : track(c.yaw, 0);
   const wedge = track(c.wedge, 0);
   const wedgeEdge = track(c.wedgeEdge, 11);
@@ -351,7 +354,7 @@ export function clip(c: ClipSpec): Motion {
       return Math.max(most, ramp(t, -0.24, 0.08) * (1 - ramp(t, 0.22, 0.75)));
     }, 0);
   /** 站着不滑，板子才会在雪上印出一格一格 */
-  const prints = !!feet && c.speed === 0;
+  const prints = !!feet && c.speed === 0 && !c.slip;
 
   /** 点杖要提前几秒把杖荡出去 */
   const LEAD = 0.55;
@@ -448,6 +451,12 @@ export function clip(c: ClipSpec): Motion {
     );
   }
 
+  /** 这块板实际往哪走：刃咬得住就顺着板头，咬不住就往山下偏 */
+  function skidding(y: number, p: number): number {
+    const [v, down] = [speed(p), slip(p)];
+    return down ? Math.atan2(Math.sin(y) * v, Math.cos(y) * v + down) : y;
+  }
+
   /** 两只脚的实际位置，换算成“中点 + 站宽 + 前后错开” */
   function place(p: number, y: number): Pick<Channels, 'x' | 'z' | 'yawL' | 'yawR' | 'stance' | 'leadL' | 'leadR' | 'dirL' | 'dirR' | 'liftL' | 'liftR' | 'printL' | 'printR'> {
     const f = feet!;
@@ -465,8 +474,8 @@ export function clip(c: ClipSpec): Motion {
       stance: (lx - rx) * l[0] + (lz - rz) * l[2],
       leadL: lead / 2,
       leadR: -lead / 2,
-      dirL: yawL,
-      dirR: yawR,
+      dirL: skidding(yawL, p),
+      dirR: skidding(yawR, p),
       liftL: f.lift.L(p),
       liftR: f.lift.R(p),
       printL: prints ? f.stood.L(p) : -1,
