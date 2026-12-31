@@ -8,6 +8,7 @@ import { EN, t } from '../lang';
 import { BASE, link } from '../router';
 import { Dial, KNOBS, NO_DIAL, judge, knobsFor, toTuning } from '../session/coach';
 import { unfinished } from '../session/session';
+import { stock } from '../session/voice';
 import { WHO, markRun, openRun, progress, saveProgress, statusOf, today } from '../store/progress';
 import { Back, Check, Forward, Warn } from '../ui/icons';
 import { RunLabel, StatusTag, TraceMark } from '../ui/marks';
@@ -142,7 +143,7 @@ function Learn({ d }: { d: Drill }) {
   const { voice, who = WHO } = progress.value;
   useEffect(() => {
     if (!voice) return;
-    const t = setTimeout(() => void import('../session/voice').then((v) => v.stock(who, [d.id]), () => {}), 4000);
+    const t = setTimeout(() => void stock(who, [d.id]), 4000);
     return () => clearTimeout(t);
   }, [d, voice, who]);
 
@@ -218,7 +219,7 @@ function Learn({ d }: { d: Drill }) {
               {d.caution && (
                 <p class="caution">
                   <Warn size={22} />
-                  {d.caution}
+                  <Fix text={d.caution} />
                 </p>
               )}
               <Runs
