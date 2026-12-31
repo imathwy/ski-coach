@@ -101,8 +101,10 @@ export interface TurnSpec {
   inside?: Inside;
   /** 白关弯：新外脚先抬着，过一段再放下承重 */
   late?: boolean;
-  /** 边转边踏步，每个循环踏多少步 */
+  /** 边转边踏步：每个循环两只脚各踏多少步 */
   steps?: number;
+  /** 步子多大，1 = 小步。不写就按快慢定：踏得越慢，步子越大 */
+  stride?: number;
   /** 踏步抬脚时，板尾抬高多少度。负的就是板头翘着、板尾拖着 */
   stepTail?: number;
   /** 换弯处放慢，留出平板滑行的时间 0..0.9。大于 0 时，换弯那一小段板子是全平的 */
@@ -386,15 +388,16 @@ export function turnChannels(s: Timed, p: number, beat?: Beat): Channels {
     const rise = (from: number) => Math.sin(Math.PI * clamp((k - from - 0.06) / 0.38, 0, 1));
     const upL = rise(0);
     const upR = rise(0.5);
-    // 踏得越慢，步子越大，身体越要整个移到那只脚上方，一步一晃
-    const big = clamp(14 / s.steps, 0.6, 2.6);
+    // 踏得越慢，身体越要整个移到那只脚上方；步子也大的话，就一步一晃
+    const slow = clamp(14 / s.steps, 0.6, 2.6);
+    const big = s.stride ?? slow;
     liftL = liftR = 0.075 + 0.055 * big;
     liftL *= upL;
     liftR *= upR;
     wobble = 5 * DEG * Math.max(0, big - 1) * Math.sin(TAU * k);
     pitchL = (s.stepTail ?? 0) * DEG * upL;
     pitchR = (s.stepTail ?? 0) * DEG * upR;
-    bias = 0.5 + 0.18 * loadShape + 0.1 * big * Math.sin(TAU * k);
+    bias = 0.5 + 0.18 * loadShape + 0.1 * slow * Math.sin(TAU * k);
     loadR = plateau(mod(k + 0.25, 1) - 0.25, -0.07, 0.07, 0.43, 0.57);
     [idleL, idleR] = [loadR, 1 - loadR];
     const open = 7 * DEG * Math.sign(sig);
