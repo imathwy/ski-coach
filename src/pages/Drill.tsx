@@ -1,4 +1,4 @@
-import { Signal, useSignal } from '@preact/signals';
+import { useSignal } from '@preact/signals';
 import { useEffect, useMemo } from 'preact/hooks';
 import { ALL, aimName, drillById, drillMotion, drillsOf, easierThan, nextOf, prevOf, stageOf, videosOf } from '../content';
 import type { Drill } from '../content';
@@ -25,16 +25,16 @@ const TABS: [Tab, string][] = [
 ];
 
 /** 单选的行：点一行，小人就演这一行 */
-function Rows({ items, at, name }: { items: { title: string; text: string; why?: string; fix?: string }[]; at: Signal<number>; name: string }) {
+function Rows({ items, at, name, onPick }: { items: { title: string; text: string; why?: string; fix?: string }[]; at: number; name: string; onPick: (i: number) => void }) {
   return (
     <ul class="rows" aria-label={name}>
       {items.map((it, i) => (
-        <li key={it.title} class={at.value === i ? 'on' : ''}>
-          <button type="button" aria-pressed={at.value === i} onClick={() => (at.value = i)}>
+        <li key={it.title} class={at === i ? 'on' : ''}>
+          <button type="button" aria-pressed={at === i} onClick={() => onPick(i)}>
             <strong>{it.title}</strong>
             <span>{it.text}</span>
           </button>
-          {it.fix && at.value === i && (
+          {it.fix && at === i && (
             <dl class="remedy">
               <dt>{t('问题在哪', 'What’s wrong')}</dt>
               <dd>{it.why}</dd>
@@ -245,10 +245,18 @@ function Learn({ d }: { d: Drill }) {
               </a>
             </>
           )}
-          {tab.value === 'cues' && <Rows name={t('要领', 'Cues')} at={cue} items={d.cues.map((x) => ({ title: x.say, text: x.feel }))} />}
+          {tab.value === 'cues' && <Rows name={t('要领', 'Cues')} at={cue.value} onPick={(i) => (cue.value = i)} items={d.cues.map((x) => ({ title: x.say, text: x.feel }))} />}
           {tab.value === 'wrong' && (
             <>
-              <Rows name={t('常见错误', 'Common mistakes')} at={err} items={d.mistakes.map((x) => ({ title: x.name, text: x.looks, why: x.why, fix: x.fix }))} />
+              <Rows
+                name={t('常见错误', 'Common mistakes')}
+                at={err.value}
+                onPick={(i) => {
+                  err.value = i;
+                  showWrong.value = true; // 上一个可能停在“对的”
+                }}
+                items={d.mistakes.map((x) => ({ title: x.name, text: x.looks, why: x.why, fix: x.fix }))}
+              />
               {back && (
                 <p class="easier">
                   {t('改了还是不行，先退回去练', 'Tried the fix and still stuck? Go back and work on ')}

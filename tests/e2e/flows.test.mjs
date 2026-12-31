@@ -203,6 +203,9 @@ describe('功能', { concurrency: 4 }, () => {
     assert.equal(await text(page, '.pin'), '杖跟着板头转');
     await page.click('.compare button:nth-child(2)');
     assert.equal(await text(page, '.pin'), '这样才对');
+    // 换一个错误，又从“错的”演起
+    await page.click('.rows li:nth-child(2) button');
+    assert.equal(await text(page, '.pin-wrong'), await text(page, '.rows .on strong'));
 
     await page.click('#tab-tune');
     assert.equal(await text(page, '.verdict strong'), '这是示范动作');
