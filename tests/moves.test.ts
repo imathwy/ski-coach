@@ -255,6 +255,23 @@ describe('错误动作的下场，和文字说的一样', () => {
   });
 });
 
+describe('急停的头两步', () => {
+  const [slow, hold] = [0, 1].map((i) => runMotion(drillById('hockey-stop')!, i));
+  const stop = (m: Motion) => span(0, 1, 200).find((p) => p > 0.4 && sampleMotion(m, p).speed < 0.01)!;
+  it('第 1 步慢得多，板子横过来以后先溜一小段，再立刃', () => {
+    expect(Math.max(...span(0, 1, 100).map((p) => sampleMotion(slow, p).speed))).toBeLessThan(2.6);
+    const across = span(0, 1, 200).find((p) => sampleMotion(slow, p).yawR > 70 * DEG)!;
+    for (const p of span(across, across + 0.1)) expect(sampleMotion(slow, p).edgeR / DEG).toBeLessThan(8);
+    expect(sampleMotion(slow, across + 0.1).speed).toBeGreaterThan(1.8);
+  });
+  it('第 2 步停住以后站满三秒，低头看，胸口还朝着山下', () => {
+    expect((1 - stop(hold)) * hold.T).toBeGreaterThan(3);
+    const q = sampleMotion(hold, 0.8);
+    expect(q.nod / DEG).toBeGreaterThan(30);
+    expect(q.torsoYaw / DEG).toBeLessThan(20);
+  });
+});
+
 describe('板子打开多大', () => {
   it('葫芦步最宽跟肩差不多', () => {
     for (const m of [full('swizzle'), step('swizzle', 1)]) {

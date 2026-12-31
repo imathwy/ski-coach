@@ -71,6 +71,16 @@ describe.each(STAGES)('$name 这一级', (s) => {
   });
 });
 
+describe('点哪一步，小人就演哪一步', () => {
+  it.each(['cradle', 'thousand-steps', 'hockey-stop'])('%s：挨着的两步，动作和口令都不一样', (id) => {
+    const d = drillById(id)!;
+    for (let i = 1; i < d.runs.length; i++) {
+      expect(runMotion(d, i)).not.toBe(runMotion(d, i - 1));
+      expect(beatsOf(d, i)).not.toEqual(beatsOf(d, i - 1));
+    }
+  });
+});
+
 describe.each(ALL)('$title', (d) => {
   it('教练要说的都有：步骤、要领、错误、分组、过关标准', () => {
     expect(d.steps.length).toBeGreaterThanOrEqual(3);
