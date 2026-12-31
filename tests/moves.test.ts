@@ -1,9 +1,10 @@
 /** 单个动作有没有演对。通用的检查（骨长、脚不滑、两块板不叠）在 engine.test.ts */
 import { describe, expect, it } from 'vitest';
 import { ALL, beatsOf, drillById, drillMotion, mistakeMotion, runMotion } from '../src/content';
+import { SKI } from '../src/engine/body';
 import { DEG, dist } from '../src/engine/math';
 import { Motion, sampleMotion } from '../src/engine/motion';
-import { solvePose } from '../src/engine/pose';
+import { SkiPose, solvePose } from '../src/engine/pose';
 
 const full = (id: string) => drillMotion(drillById(id)!);
 const step = (id: string, n: number) => runMotion(drillById(id)!, n - 1);
@@ -33,6 +34,13 @@ describe('鹤弯', () => {
     const mid = sampleMotion(m, 0.25);
     expect(mid.loadR).toBe(1);
     expect(mid.stance).toBeLessThan(sampleMotion(m, 0).stance - 0.08);
+  });
+  it.each(['one-foot', 'stork', 'inside-foot', 'stork-bar', 'early-switch', 'one-j'])('%s：板尾只抬一拳多高，板头还点着雪', (id) => {
+    const high = (s: SkiPose, along: number) => s.origin[1] + s.frame.fwd[1] * along;
+    const top = span(0, 1, 200).flatMap((p) => Object.values(pose(full(id), p).ski)).reduce((a, b) => (high(b, -SKI.back) > high(a, -SKI.back) ? b : a));
+    expect(high(top, -SKI.back)).toBeGreaterThan(0.14);
+    expect(high(top, -SKI.back)).toBeLessThan(0.18);
+    expect(high(top, 0.6)).toBeLessThan(0.03);
   });
   it.each(['stork', 'stork-bar'])('%s 的三步：过了正下方再抬，正对山下时抬，一进弯就抬', (id) => {
     // 左弯前半段板头在右边，角度是负的；到正下方是 0

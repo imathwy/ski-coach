@@ -7,13 +7,17 @@ import { TRAVERSE } from './stem';
 const demo = stageById('stork')!.demo;
 const mid = stageById('carve')!.demo;
 
+/** 左右轮流抬脚，靴子离雪 h 米 */
+const lifted = (h: number): Pick<ClipSpec, 'liftL' | 'liftR'> => ({
+  liftL: [[0, 0], [0.08, 0], [0.18, h], [0.34, h], [0.44, 0]],
+  liftR: [[0, 0], [0.58, 0], [0.68, h], [0.84, h], [0.94, 0]],
+});
 /** 左右轮流单脚：前半段站右脚、抬左脚，后半段反过来 */
 const ONE_FOOT: ClipSpec = {
   T: 6.4, loop: 'cycle', slope: 6, dir: 0, speed: 3, flex: 0.32,
-  liftL: [[0, 0], [0.08, 0], [0.18, 0.13], [0.34, 0.13], [0.44, 0]],
-  liftR: [[0, 0], [0.58, 0], [0.68, 0.13], [0.84, 0.13], [0.94, 0]],
-  tailL: [[0, 0], [0.08, 0], [0.18, 11], [0.34, 11], [0.44, 0]],
-  tailR: [[0, 0], [0.58, 0], [0.68, 11], [0.84, 11], [0.94, 0]],
+  ...lifted(0.07),
+  tailL: [[0, 0], [0.08, 0], [0.18, 7], [0.34, 7], [0.44, 0]],
+  tailR: [[0, 0], [0.58, 0], [0.68, 7], [0.84, 7], [0.94, 0]],
   loadR: [[0, 0.5], [0.1, 1], [0.4, 1], [0.5, 0.5], [0.6, 0], [0.9, 0]],
 };
 
@@ -61,7 +65,7 @@ export const STORK: Drill[] = [
         fix: '小腿压住鞋舌，把脚跟往屁股的方向提。',
         view: 'side', part: 'inside',
         clip: {
-          ...BACKSEAT_CLIP, arms: 'ready',
+          ...BACKSEAT_CLIP, ...lifted(0.13), arms: 'ready',
           tailL: [[0, 0], [0.08, 0], [0.18, -9], [0.34, -9], [0.44, 0]],
           tailR: [[0, 0], [0.58, 0], [0.68, -9], [0.84, -9], [0.94, 0]],
         },
@@ -86,8 +90,8 @@ export const STORK: Drill[] = [
         demo: {
           clip: {
             ...TRAVERSE,
-            liftL: [[0, 0], [0.18, 0], [0.3, 0.13], [0.66, 0.13], [0.78, 0]],
-            tailL: [[0, 0], [0.18, 0], [0.3, 11], [0.66, 11], [0.78, 0]],
+            liftL: [[0, 0], [0.18, 0], [0.3, 0.07], [0.66, 0.07], [0.78, 0]],
+            tailL: [[0, 0], [0.18, 0], [0.3, 7], [0.66, 7], [0.78, 0]],
             loadR: [[0, 0.8], [0.24, 1], [0.7, 1], [0.84, 0.8]],
           },
           beats: [[0, '全部站到山下脚'], [0.2, '抬起山上脚'], [0.34, '数到三，走直线'], [0.68, '轻轻放下']],
@@ -133,7 +137,7 @@ export const STORK: Drill[] = [
         why: '人比外脚先进了弯，重心落在两脚中间，内脚一抬就没有东西撑。',
         fix: '先把上身移到外脚上方，再抬脚。',
         view: 'front', part: 'chest',
-        turn: { ...FALL_IN, inside: { lift: 0.08, tail: 7, from: 0.08, to: 0.38 }, spread: 0 },
+        turn: { ...FALL_IN, inside: { lift: 0.07, tail: 7, from: 0.08, to: 0.38 }, spread: 0 },
       },
       {
         name: '仰着抬',
@@ -149,7 +153,7 @@ export const STORK: Drill[] = [
         why: '内腿自己在使劲，或者脚踝是松的，板子就荡开了。',
         fix: '板头点住雪，内靴贴着外靴，让它跟着外脚走。',
         view: 'top', part: 'inside',
-        turn: { inside: { lift: 0.13, tail: 6, cross: -24, from: 0.14 }, spread: 0 },
+        turn: { inside: { lift: 0.08, tail: 5, cross: -24, from: 0.14 }, spread: 0 },
       },
       {
         name: '外膝往里塌',
@@ -165,13 +169,13 @@ export const STORK: Drill[] = [
         focus: '弯尾抬内脚', how: '滑平行式中弯。板头过了正下方，再抬起内侧板尾，抬到弯尾。',
         dose: '3 趟', check: '抬到弯尾，板头还点着雪？',
         stuck: { why: '弯中没有踩住外脚，到弯尾才临时换重心。', fix: '板头朝山下那一刻就踩实外脚，数一下再抬。', see: 0 },
-        demo: { turn: { inside: { lift: 0.13, tail: 11, from: 0.57, to: 0.98 } }, beats: [[0, '站上新的外脚'], [0.1, '踩实，先不抬'], [0.28, '过了正下方，抬内脚'], [0.43, '轻轻放下']] },
+        demo: { turn: { inside: { lift: 0.07, tail: 7, from: 0.57, to: 0.98 } }, beats: [[0, '站上新的外脚'], [0.1, '踩实，先不抬'], [0.28, '过了正下方，抬内脚'], [0.43, '轻轻放下']] },
       },
       {
         focus: '弯中就抬', how: '板头正对山下时抬起来，一直抬到弯尾。',
         dose: '3 趟', check: '抬着的时候，弯还是圆的？',
         stuck: { why: '外脚在硬拧，板尾就甩开了。', fix: '速度放慢，只倾外脚的脚踝，让板子自己转。' },
-        demo: { turn: { inside: { lift: 0.13, tail: 11, from: 0.38, to: 0.96 } }, beats: [[0, '站上新的外脚'], [0.09, '踩实外脚'], [0.19, '板头朝山下，抬内脚'], [0.42, '轻轻放下']] },
+        demo: { turn: { inside: { lift: 0.07, tail: 7, from: 0.38, to: 0.96 } }, beats: [[0, '站上新的外脚'], [0.09, '踩实外脚'], [0.19, '板头朝山下，抬内脚'], [0.42, '轻轻放下']] },
       },
       {
         focus: '一进弯就抬', how: '一换弯就抬起新的内脚，整个弯只站外脚。',
@@ -201,7 +205,7 @@ export const STORK: Drill[] = [
     back: 'stork',
     why: '鹤弯是练习，平时滑还是两只脚都在雪上。这一步练的是：内脚放下来了，重量照样留在外脚。',
     terrain: { run: 'blue', note: '先在绿道，熟练以后上缓蓝道' },
-    motion: { kind: 'turns', spec: { ...demo, T: 7, v: 4.5, A: 56, slope: 12, out: 0.96, spread: 0, inside: { lift: 0.11, tail: 9, from: 0.1, to: 0.54 } } },
+    motion: { kind: 'turns', spec: { ...demo, T: 7, v: 4.5, A: 56, slope: 12, out: 0.96, spread: 0, inside: { lift: 0.07, tail: 7, from: 0.1, to: 0.54 } } },
     view: 'front',
     overlays: ['load'],
     steps: [
@@ -252,7 +256,7 @@ export const STORK: Drill[] = [
         focus: '弯尾再抬一次', how: '放回雪面以后，到弯尾再抬一次，检查有没有踩上去。',
         dose: '3 趟', check: '弯尾那一下，马上就抬得起来？',
         stuck: { why: '内脚落地以后，身体慢慢靠了过去。', fix: '外侧手一直往外靴的方向伸，放下内脚也别收回来。', see: 0 },
-        demo: { turn: { inside: { lift: 0.11, tail: 9, taps: 2, from: 0.06, to: 0.92 } }, beats: [[0, '站上外脚'], [0.05, '抬起内脚'], [0.18, '放回雪面，不踩'], [0.28, '弯尾再抬一次'], [0.42, '放下，换脚']] },
+        demo: { turn: { inside: { lift: 0.07, tail: 7, taps: 2, from: 0.06, to: 0.92 } }, beats: [[0, '站上外脚'], [0.05, '抬起内脚'], [0.18, '放回雪面，不踩'], [0.28, '弯尾再抬一次'], [0.42, '放下，换脚']] },
       },
       {
         focus: '一直贴着，不踩', how: '正常节奏滑中弯，内脚贴着雪走，随时抬得起来。',
@@ -318,7 +322,7 @@ export const STORK: Drill[] = [
         stuck: { why: '重心没有移到站着的脚上，板子一抬就歪。', fix: '先单脚站稳两秒，再把抬起的板头慢慢摆过去。' },
         demo: {
           clip: {
-            ...ONE_FOOT, slope: 0, speed: 0, tailL: 0, tailR: 0, torso: 0, head: 0,
+            ...ONE_FOOT, ...lifted(0.13), slope: 0, speed: 0, tailL: 0, tailR: 0, torso: 0, head: 0,
             crossL: [[0, 0], [0.12, 0], [0.22, 26], [0.34, 26], [0.44, 0]],
             crossR: [[0, 0], [0.62, 0], [0.72, 26], [0.84, 26], [0.94, 0]],
           },
