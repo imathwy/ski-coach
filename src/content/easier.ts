@@ -87,3 +87,5 @@ export const STEP_BACK: Record<string, Record<number, number>> = {
   cradle: { 4: 2 }, // 第 3 步弯更小、腿更快
   'slip-set': { 3: 1 }, // 第 2 步要会点杖
 };
+/** 第 no 步没做到，退回第几步 */
+export const stepBack = (id: string, no: number): number => STEP_BACK[id]?.[no] ?? no - 1;

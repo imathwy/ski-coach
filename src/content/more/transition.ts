@@ -455,6 +455,7 @@ export const MORE_TRANSITION: Drill[] = [
     terrain: { run: 'blue', note: '稍陡、平整的蓝道，靠边做' },
     motion: { kind: 'clip', spec: SLIP_TURN },
     view: 'front',
+    downhill: true,
     steps: [
       '横着往下溜，胸口朝山下。',
       '两块板放平，两条腿一起转，板头经过正下方。',

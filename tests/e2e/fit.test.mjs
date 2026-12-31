@@ -46,6 +46,20 @@ describe('矮屏', { concurrency: JOBS.length }, () => {
     await ctx.close();
   });
 
+  it('系统字号调大三成：换视角的按钮不和“慢放”叠在一起', async () => {
+    const { page, ctx } = await open('d/stork/');
+    await page.addStyleTag({ content: 'html{font-size:130%}' });
+    for (const width of [320, 360, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      const bad = await page.evaluate(() => {
+        const slow = document.querySelector('.speed').getBoundingClientRect();
+        return [...document.querySelectorAll('.views button')].filter((x) => ((r) => r.right > slow.left + 1 && r.bottom > slow.top + 1 && r.top < slow.bottom - 1)(x.getBoundingClientRect())).map((x) => x.textContent);
+      });
+      assert.deepEqual(bad, [], `${width} 宽`);
+    }
+    await ctx.close();
+  });
+
   it('首页：小屏、横屏，第一屏就看得到“上雪练”，两个按钮并排', async () => {
     const { page, ctx } = await open('');
     const bad = [];

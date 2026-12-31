@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { ALL, STAGES, drillById, drillIn, drillsOf, easierThan, nextOf, stageOf } from '../content';
 import type { Drill } from '../content';
-import { STEP_BACK } from '../content/easier';
+import { stepBack } from '../content/easier';
 import { EN, t } from '../lang';
 import { link } from '../router';
 import { Lit, buzz, canSpeak, canStayLit, hush, inApp, keepAwake, openPlayer, play } from '../session/device';
@@ -552,7 +552,7 @@ export function GoPage({ d }: { d: Drill }) {
   } else if (screen === 'fix') {
     const w = why();
     /** 退到第几步（从 1 数）。多半是上一步；上一步反而更难的，退得更远 */
-    const prev = STEP_BACK[d.id]?.[runNo] ?? runNo - 1;
+    const prev = stepBack(d.id, runNo);
     /** 连着两次没做到，先劝退一步：同一个练习的上一步，或者更简单的那个练习。整条路线的第一步没得退 */
     const easier = easierThan(d);
     const tired = s.value.misses >= 2 && (runNo > 1 || !!easier);

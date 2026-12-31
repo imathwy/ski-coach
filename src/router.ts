@@ -86,8 +86,13 @@ function enter() {
   document.title = metaOf(route.value).title;
 }
 
+/** 按返回回来的，原来滚到哪；点链接来的是 null。会自己翻到某一步的页面先看它，别把人从原来的地方拉走 */
+export let backAt: number | null = null;
+
 function navigate(href: string) {
+  history.replaceState({ y: scrollY }, '');
   history.pushState(null, '', href);
+  backAt = null;
   enter();
   // 等新页面渲染出来，再定位
   setTimeout(() => {
@@ -102,7 +107,10 @@ function navigate(href: string) {
 
 export function startRouter() {
   enter();
-  window.addEventListener('popstate', enter);
+  window.addEventListener('popstate', (e) => {
+    backAt = e.state?.y ?? null;
+    enter();
+  });
   document.addEventListener('click', (e) => {
     if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const a = (e.target as Element | null)?.closest?.('a');

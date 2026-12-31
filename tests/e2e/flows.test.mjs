@@ -5,6 +5,9 @@ import { env, hear, hold, open, ready, SAFARI, settled, setup, text } from './br
 
 setup();
 
+/** 点下去离开这一页的时候，页面滚到了哪，记在 window.left 里 */
+const noteLeft = (page) => page.evaluate(() => addEventListener('click', () => (window.left = scrollY), { capture: true, once: true }));
+
 describe('功能', { concurrency: 4 }, () => {
   it('首页：键盘选级别，内容跟着换，刷新后还记得', async () => {
     const { page, ctx } = await open('');
@@ -138,11 +141,43 @@ describe('功能', { concurrency: 4 }, () => {
     await page.locator('#tab-more').focus();
     await page.keyboard.press('ArrowLeft');
     assert.equal(await page.locator('#tab-steps').getAttribute('aria-selected'), 'true');
-    assert.equal(await page.evaluate(() => location.hash), '');
+    assert.equal(await page.evaluate(() => location.hash), '#glide-1');
     await page.click('.ladder-more');
     assert.equal(await on(), 'herringbone');
     await page.locator('.stuck .step-back').first().click();
     assert.equal(await page.locator('.runs > .on').count(), 1);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  it('叫人去练的那一步就算正开着，也滚过去；上一步反而更难的，退到更容易的；出去再回来，停在原来的地方', async () => {
+    const { page, ctx, errors } = await open('s/parallel/');
+    await ready(page);
+    const on = () => page.locator('.runs > .on').getAttribute('id');
+    const seen = (id) => page.waitForFunction((x) => ((r) => r.top >= 0 && r.top < innerHeight - 60)(document.getElementById(x).getBoundingClientRect()), id);
+    const first = await on();
+    await page.locator('.stuck .step-back').first().click();
+    assert.equal(await on(), first, '平行式第一条，指的就是正开着的那一步');
+    await seen(first);
+
+    await page.click('#cradle-4 .run-name');
+    assert.equal(await text(page, '#cradle-4 .step-back'), '还是不行，退回第 2 步');
+    await page.click('#tab-more');
+    await page.click('#tab-steps');
+    await page.click('#rung-cradle a');
+    await page.waitForFunction(() => location.pathname.endsWith('/d/cradle/'));
+    await page.goBack();
+    await page.locator('#cradle-4.on').waitFor();
+
+    await page.goto(`${env.site.url}d/cradle/#cradle-4`);
+    await ready(page);
+    assert.equal(await text(page, '#cradle-4 .step-back'), '还是不行，退回第 2 步');
+    await noteLeft(page);
+    await page.locator('main a[href*="/fix/"]').last().click();
+    await page.waitForFunction(() => location.pathname.includes('/fix/'));
+    await page.goBack();
+    await page.locator('#cradle-4.on').waitFor();
+    await page.waitForFunction(() => Math.abs(scrollY - window.left) < 3);
     assert.deepEqual(errors, []);
     await ctx.close();
   });
@@ -293,12 +328,14 @@ describe('功能', { concurrency: 4 }, () => {
     await page.click('#side-step-2 .step-back');
     await at('side-step-1');
 
-    // 换一步也记着：上雪看一眼再退回来，还在这一步。收起来就不记了
+    // 换一步也记着：上雪看一眼再退回来，还开着这一步，页面停在刚才离开的地方。收起来就不记了
     await page.click('#side-step-2 .run-name');
+    await noteLeft(page);
     await page.click('.btn-snow-big');
     await page.waitForSelector('.go');
     await page.goBack();
-    await at('side-step-2');
+    await page.locator('#side-step-2.on').waitFor();
+    await page.waitForFunction(() => Math.abs(scrollY - window.left) < 3);
     await page.click('#side-step-2 .run-name');
     assert.equal(await page.evaluate(() => location.hash), '');
     assert.equal(await page.locator('.runs > .on').count(), 0);

@@ -95,6 +95,7 @@ export const MORE_STEM: Drill[] = [
     terrain: { run: 'blue', note: '稍陡、雪面平整的坡' },
     motion: { kind: 'clip', spec: SLIP_SET },
     view: 'front',
+    downhill: true,
     start: 0.3,
     steps: [
       '板子横好，胸口朝着山下，放平，直直地往下溜。',

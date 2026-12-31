@@ -125,8 +125,22 @@ export function judge(d: Dial, knobs: Knob[] = KNOBS, last: keyof Tuning | null 
 /** 示范里胸口本来就一直朝着山下的（抱杖弯、小弯），拖到头也没有拧过头 */
 const FACING: Limit = { at: 0.75, say: '对，胸口就朝着山下', why: '这个练习从头到尾都这样，只有腿在下面转。', right: true };
 
+/** 板子横着、胸口朝着山下的（横滑一类） */
+const ACROSS: Limit = { at: 0.75, say: '对，胸口就朝着山下', why: '板子横着，胸口也朝着山下。腰觉得别扭，就少转一点。', right: true };
+
+/** 停在哪一刻让人摆：平常是弯中。那一刻板子要是平的，就换到立刃最大的一刻，不然“立刃”拖到头，小人也不动 */
+export function stillAt(m: Motion, usual: number): number {
+  const edge = (p: number) => {
+    const c = m.at(p);
+    return Math.max(Math.abs(c.edgeL), Math.abs(c.edgeR));
+  };
+  if (edge(usual) > 6.5 * DEG) return usual;
+  const best = Array.from({ length: 40 }, (_, i) => i / 40).reduce((a, b) => (edge(b) > edge(a) ? b : a));
+  return edge(best) > 8 * DEG ? best : usual;
+}
+
 /** 这个动作里真正起作用的旋钮：直滑没有立刃和反弓可调。站内脚的练习不给反弓：往弯里倒的那句评语，说的是站外脚 */
-export function knobsFor(m: Motion): Knob[] {
+export function knobsFor(m: Motion, downhill = false): Knob[] {
   let turn = 0;
   let chest = 0;
   let edge = 0;
@@ -140,6 +154,6 @@ export function knobsFor(m: Motion): Knob[] {
     if (e > 8 * DEG) inside += (c.lean > 0 ? 1 - c.loadR : c.loadR) - 0.6;
   }
   return KNOBS.filter((k) => (k.id === 'sep' ? turn > 20 * DEG : k.id === 'edge' ? edge > 8 * DEG : k.id === 'ang' ? edge > 8 * DEG && inside <= 0 : true)).map((k) =>
-    k.id === 'sep' && chest < turn / 3 ? { ...k, tooHigh: FACING } : k,
+    k.id === 'sep' && (downhill || chest < turn / 3) ? { ...k, tooHigh: downhill ? ACROSS : FACING } : k,
   );
 }
