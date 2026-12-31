@@ -317,7 +317,7 @@ export const WEDGE: Drill[] = [
         why: '小腿离开了鞋舌，脚上的力传不到板头。',
         fix: '小腿压住鞋舌，再去换脚。',
         view: 'side', part: 'hips',
-        turn: BACKSEAT,
+        turn: { ...BACKSEAT, T: 6, v: 3.3 }, legs: [{ A: 12 }, { A: 4 }, { A: 8 }, { A: 16 }], reroute: true,
       },
     ],
     runs: [

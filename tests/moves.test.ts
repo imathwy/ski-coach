@@ -254,6 +254,12 @@ describe('错误动作的下场，和文字说的一样', () => {
     // 往左转的时候，重量在左脚
     expect(sampleMotion(m, 0.25).loadR).toBeLessThan(0.3);
   });
+  it('犁式转弯后坐：两只脚照样轮流踩，板子几乎不拐', () => {
+    const cs = span(0, 1, 100).map((p) => sampleMotion(bad('wedge-turn', 3), p));
+    expect(Math.max(...cs.map((c) => c.loadR))).toBeGreaterThan(0.75);
+    expect(Math.min(...cs.map((c) => c.loadR))).toBeLessThan(0.25);
+    for (const c of cs) expect(Math.abs(c.dir) / DEG).toBeLessThan(20);
+  });
   it('按错了边：手按着里侧的膝盖，外侧的手悬着', () => {
     const q = pose(bad('wedge-knees', 1), 0.25);
     expect(dist(q.arm.L.hand, q.leg.L.knee) + 0.1).toBeLessThan(dist(q.arm.R.hand, q.leg.R.knee));
