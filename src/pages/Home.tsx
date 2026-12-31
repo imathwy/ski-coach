@@ -24,7 +24,7 @@ const DEFAULT: StageId = 'parallel';
 /** 每一级连成一条雪痕：从两道粗刷痕，收到两条细线 */
 function LevelTrace({ seg, h, detail, hair, now, cls }: { seg: number; h: number; detail: number; hair: number; now: number; cls: string }) {
   return (
-    <svg class={cls} viewBox={`0 0 ${seg * STAGES.length} ${h}`} aria-hidden="true">
+    <svg class={cls} viewBox={`0 0 ${seg * STAGES.length} ${h}`} preserveAspectRatio="none" aria-hidden="true">
       {STAGES.map((s, i) => (
         <g class={i === now ? 'on' : i < now ? 'past' : ''} transform={`translate(${i * seg} 0)`}>
           {traceGlyph(turns(s.demo), { w: seg, h, dir: 'right', detail, hair }).paths.map((d) => (

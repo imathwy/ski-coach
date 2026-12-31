@@ -574,8 +574,10 @@ html[lang='en'] .row-text small {
   .levels-s {
     display: none;
   }
-  .levels-l {
+  /* 问的是“你在练哪种弯”，级别的名字就要在第一屏里：窗口矮，雪痕跟着压扁。--rest 是别的东西加起来的高度 */
+  .levels .levels-l {
     display: block;
+    height: clamp(2.75rem, 100 * var(--vh) - var(--rest, 38.4rem), (min(100vw, var(--wide)) - var(--gutter) * 2) * 0.0943);
   }
   .levels .slider {
     --thumb: 3.5rem;
@@ -628,10 +630,39 @@ html[lang='en'] .row-text small {
   }
 }
 
-/* 屏幕矮，先让出怎么用那一句，按钮才留在第一屏 */
-@media (min-width: 60rem) and (max-height: 42rem) {
+/* 屏幕矮，先让出怎么用那一句和“练成”（下面的路线里有），按钮和级别才留在第一屏 */
+@media (min-width: 60rem) and (max-height: 50rem) {
   .hero-ask p:not(.slogan) {
     display: none;
+  }
+  .hero-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    align-content: start;
+    column-gap: 1rem;
+  }
+  .hero-info > dl,
+  .hero-info > .next {
+    flex-basis: 100%;
+  }
+}
+@media (min-width: 60rem) and (max-height: 42rem) {
+  .hero {
+    --rest: 34rem;
+  }
+  html[lang='en'] .hero {
+    --rest: 34.5rem;
+  }
+  .hero-ask {
+    padding-top: 0.25rem;
+  }
+  .hero-info .goal {
+    display: none;
+  }
+  .next {
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
   }
 }
 /* 英文长，字收小一点；屏幕矮，“练成”也不写，下面的路线里有 */
@@ -649,11 +680,6 @@ html[lang='en'] .row-text small {
 }
 @media (min-width: 60rem) and (max-height: 46rem) {
   html[lang='en'] .hero-info .goal {
-    display: none;
-  }
-}
-@media (min-width: 60rem) and (max-height: 38rem) {
-  .hero-info .goal {
     display: none;
   }
 }
