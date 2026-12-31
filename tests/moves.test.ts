@@ -58,6 +58,31 @@ describe('鹤弯', () => {
   });
 });
 
+describe('内脚点雪', () => {
+  /** 左弯弯里，内脚（左脚）每次落在雪上，最多踩了多少重量 */
+  const landings = (m: Motion) => {
+    const out: number[][] = [];
+    let down = false;
+    for (const p of span(0.1, 0.4, 300)) {
+      const c = sampleMotion(m, p);
+      const now = c.liftL < 0.005;
+      if (now && !down) out.push([]);
+      if (now) out[out.length - 1].push(1 - c.loadR);
+      if (c.liftL > 0.03) expect(1 - c.loadR).toBeLessThan(0.02);
+      down = now;
+    }
+    return out.map((x) => Math.max(...x));
+  };
+  it('做对的时候，落到雪上也不踩', () => {
+    for (const x of landings(full('tap'))) expect(x).toBeLessThan(0.02);
+  });
+  it('点一下，踩一下：每次落地，一半的重量跟过去', () => {
+    const x = landings(mistakeMotion(drillById('tap')!, 0));
+    expect(x).toHaveLength(2);
+    for (const w of x) expect(w).toBeGreaterThan(0.5);
+  });
+});
+
 describe('标枪弯', () => {
   it.each([['完整动作', full('javelin')], ['第 2 步', step('javelin', 2)]])('%s：板头交叉着的时候，胯和胸口一直比外侧板更朝弯外', (_, m) => {
     // 左弯，外脚是右脚，弯外在右边（负）

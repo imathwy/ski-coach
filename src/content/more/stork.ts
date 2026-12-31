@@ -193,7 +193,7 @@ export const MORE_STORK: Drill[] = [
         why: '重心在两脚中间，内脚成了拐杖。',
         fix: '先把上身移到外脚上方，再点。',
         view: 'front', part: 'chest',
-        turn: { ...FALL_IN, inside: { lift: 0.08, tail: 7, taps: 3, from: 0.1, to: 0.9 }, spread: 0, skid: 22 },
+        turn: { ...FALL_IN, inside: { lift: 0.08, tail: 7, taps: 3, stomp: 1, from: 0.1, to: 0.9 }, spread: 0, skid: 22 },
       },
       {
         name: '用大腿往上拽',

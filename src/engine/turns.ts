@@ -21,6 +21,8 @@ export interface Inside {
   tip?: number;
   /** 不是一直抬着，而是一下一下点雪，半个循环点几下 */
   taps?: number;
+  /** 0..1：点下去的时候，重量跟着踩过去几成（错误动作用） */
+  stomp?: number;
   /** 1 = 反过来抬外脚，只用内脚滑 */
   outer?: number;
   /** 板尾比板头多抬多少度 */
@@ -35,7 +37,7 @@ export interface Inside {
   /** 0..1：这个动作做到几成。首页换级别时用来渐变 */
   mix?: number;
 }
-const INSIDE = { tail: 0, tip: 0, taps: 0, outer: 0, cross: 0, load: 1, from: 0.02, to: 0.94, mix: 1 };
+const INSIDE = { tail: 0, tip: 0, taps: 0, stomp: 0, outer: 0, cross: 0, load: 1, from: 0.02, to: 0.94, mix: 1 };
 
 /** 两种抬脚之间的过渡；没有抬脚的那一边当作抬了 0 */
 export function mixInside(a: Inside | undefined, b: Inside | undefined, t: number): Inside | undefined {
@@ -320,14 +322,16 @@ export function turnChannels(s: Timed, p: number, beat?: Beat): Channels {
 
   const P = mod(W, 1);
   if (s.inside) {
-    const { lift, tail, tip, taps, outer, cross, load, from, to, mix } = { ...INSIDE, ...s.inside };
+    const { lift, tail, tip, taps, stomp, outer, cross, load, from, to, mix } = { ...INSIDE, ...s.inside };
     // 左弯抬左脚，右弯抬右脚
     const [startL, startR] = outer ? [0.5, 0] : [0, 0.5];
     const when = (start: number) => (mod(P - start + 0.25, 1) - 0.25) * 2;
+    /** 点雪的时候，0 = 正碰着雪，1 = 抬到最高 */
+    const off = (k: number) => (taps ? Math.sin(Math.PI * taps * clamp((k - from) / (to - from), 0, 1)) ** 2 : 1);
     const up = (start: number) => {
       const k = when(start);
-      const on = plateau(k, from, from + 0.16, to - 0.14, to);
-      return taps ? on * Math.sin(Math.PI * taps * clamp((k - from) / (to - from), 0, 1)) ** 2 : on;
+      // 踩过去的那只脚，要在雪上停一会儿
+      return plateau(k, from, from + 0.16, to - 0.14, to) * lerp(off(k), ramp(off(k), 0.35, 1), stomp);
     };
     const [upL, upR] = [up(startL), up(startR)];
     edgeL += tip * DEG * upL;
@@ -344,7 +348,10 @@ export function turnChannels(s: Timed, p: number, beat?: Beat): Channels {
       edgeR = lerp(edgeR, edgeR * 0.2, upR);
     }
     // 重量比抬脚早一步移走，脚放稳了再还回来；中间点雪的时候不还。soft：身体挪过去，比重量换得早，也换得慢
-    const idle = (start: number, soft = 0) => mix * plateau(when(start), from - 0.16 - soft, from + 0.02 + soft, to - 0.02 - soft, to + 0.14 + soft);
+    const idle = (start: number, soft = 0) => {
+      const k = when(start);
+      return mix * plateau(k, from - 0.16 - soft, from + 0.02 + soft, to - 0.02 - soft, to + 0.14 + soft) * (1 - stomp * (1 - ramp(off(k), 0, 0.35 + 13 * soft)));
+    };
     const shift = (offL: number, offR: number) => {
       const [onlyR, onlyL, both] = [offL * (1 - offR), offR * (1 - offL), (1 - offL) * (1 - offR)];
       return (both * loadR + onlyR * load + onlyL * (1 - load)) / Math.max(1e-6, 1 - offL * offR);
