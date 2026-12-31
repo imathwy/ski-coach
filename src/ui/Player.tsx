@@ -156,6 +156,9 @@ export function Player({ drill, look, playing, freeze = null, slim = false, onWr
     if (freeze !== null) stage.current?.seek(freeze);
   }, [freeze]);
 
+  /** 读屏念的进度：弯的哪一段，加上这时的大字 */
+  const spoken = (p: number) => `${partOfTurn(motion, p)}${t('：', ': ')}${beatAt(beats, p)}`;
+
   const onTick = ({ phase, pose, anchor }: Tick) => {
     if (dot.current) {
       dot.current.style.left = `${phase * 100}%`;
@@ -284,11 +287,13 @@ export function Player({ drill, look, playing, freeze = null, slim = false, onWr
             step={5}
             defaultValue={start * 1000}
             aria-label={t('动作进度', 'Timeline')}
-            aria-valuetext={`${partOfTurn(motion, Number(range()?.value ?? start * 1000) / 1000)}${t('：', ': ')}${beat.value}`}
+            aria-valuetext={spoken(Number(range()?.value ?? start * 1000) / 1000)}
             onTo={(to) => {
               playing.value = false;
               stage.current?.pause(); // 立刻停，不等下一次渲染
               stage.current?.seek(to / 1000);
+              // 大字没换就不会重新渲染，念的这句要自己改
+              range()!.setAttribute('aria-valuetext', spoken(to / 1000));
             }}
           />
         </div>

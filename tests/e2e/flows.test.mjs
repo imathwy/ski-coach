@@ -181,7 +181,13 @@ describe('功能', { concurrency: 4 }, () => {
     const held = await at();
     await page.waitForTimeout(250);
     assert.equal(await at(), held, '拖动以后应该停住');
-    assert.match(await page.locator('.rail input').getAttribute('aria-valuetext'), /(左|右)弯，(换弯|入弯|弯中|出弯)：.+/);
+    const spoken = () => page.locator('.rail input').getAttribute('aria-valuetext');
+    assert.match(await spoken(), /(左|右)弯，(换弯|入弯|弯中|出弯)：.+/);
+    // 大字没换，读屏念的位置也跟着走
+    await page.keyboard.press('End');
+    assert.match(await spoken(), /^右弯，换弯/);
+    await page.keyboard.press('PageDown');
+    assert.match(await spoken(), /^右弯，出弯/);
 
     await page.click('#tab-cues');
     assert.equal(await text(page, '.pin'), '杖对准山下');
