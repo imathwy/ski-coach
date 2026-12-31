@@ -162,6 +162,12 @@ a:hover {
   font-weight: 600;
   color: var(--pine-soft);
 }
+/* 从主屏幕的图标打开时，新的 iPhone 会把最上面一条糊掉：往下让一点。矮屏的旧 iPhone 不糊，也让不起 */
+@media (display-mode: standalone) and (max-width: 30rem) and (min-height: 45rem) {
+  .top {
+    padding-top: 1.25rem;
+  }
+}
 /* 四个入口加上换语言，手机上也要排得下。最窄的手机上去掉“路线”：点名字回首页，也看得到 */
 @media (max-width: 29.99rem) {
   .top nav {
