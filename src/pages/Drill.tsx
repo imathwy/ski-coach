@@ -154,7 +154,7 @@ function Learn({ d }: { d: Drill }) {
   };
 
   return (
-    <div class="learn">
+    <div class={`learn ${tab.value === 'tune' ? 'learn-tune' : ''}`}>
       <header class="drill-head">
         <a class="crumb" href={d.extra ? link.more(s.id, d) : link.stage(s.id)}>
           <Back size={18} />
@@ -178,6 +178,7 @@ function Learn({ d }: { d: Drill }) {
           look={look}
           playing={playing}
           freeze={tab.value === 'tune' ? (d.motion.kind === 'turns' ? 0.26 : 0.55) : null}
+          slim={tab.value === 'tune'}
           onWrong={tab.value === 'wrong' ? (on) => (showWrong.value = on) : undefined}
         >
           {tab.value === 'how' && run.value !== null && !runWrong.value && (
@@ -280,7 +281,7 @@ function Learn({ d }: { d: Drill }) {
           {tab.value === 'tune' && (
             <div class="tune">
               <p class={`verdict ${verdict.ok ? '' : 'bad'}`} aria-live="polite">
-                <strong>{verdict.say}</strong>
+                <strong>{verdict.say}</strong>{' '}
                 <span>{verdict.why}</span>
               </p>
               {knobs.map((x) => (

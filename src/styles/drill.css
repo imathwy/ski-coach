@@ -29,6 +29,10 @@
   --view: max(200px, min(35 * var(--vh), 100vw));
   --ctl: 4.25rem;
 }
+/* 自己摆：拖哪一根，镜头自己会换，视角按钮收起来，地方留给讲原因的那句 */
+.learn-tune {
+  --ctl: 4.25rem;
+}
 .learn-stage {
   position: sticky;
   top: 0;
@@ -118,20 +122,25 @@
   margin-top: 1rem;
 }
 
+/* 吸在小人下面，拖哪一根都看得到为什么 */
 .verdict {
-  min-height: 5.5rem;
+  position: sticky;
+  z-index: 1;
+  top: calc(var(--view) + var(--ctl));
+  min-height: 3.25rem;
+  background: var(--snow);
+  font-size: var(--small);
   line-height: 1.5;
 }
 .verdict strong {
-  display: block;
-  font: 400 var(--h3) / 1.3 var(--display);
+  font-weight: 600;
 }
 .verdict.bad strong {
   color: var(--hot-ink);
 }
 /* 英文多出一行。先把地方留好，拖的时候下面的滑杆才不会跟着跳 */
 html[lang='en'] .verdict {
-  min-height: 7rem;
+  min-height: 4.75rem;
 }
 .knob {
   display: grid;
@@ -606,6 +615,18 @@ li:not(.on) > .extra-name:hover {
   }
   .ladder .panel {
     scroll-margin-top: 4.5rem;
+  }
+  .verdict {
+    top: 0;
+    min-height: 5.5rem;
+    font-size: inherit;
+  }
+  html[lang='en'] .verdict {
+    min-height: 7rem;
+  }
+  .verdict strong {
+    display: block;
+    font: 400 var(--h3) / 1.3 var(--display);
   }
   .drill-head {
     grid-area: head;

@@ -213,6 +213,13 @@ describe('功能', { concurrency: 4 }, () => {
     await fore.focus();
     for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowLeft');
     assert.equal(await text(page, '.verdict strong'), '坐到后面去了');
+    // 拖最下面那根，讲原因的那句也露在小人下面
+    await page.locator('.knob input').last().press('Home');
+    const seen = await page.locator('.verdict span').evaluate((el) => {
+      const { left, top } = el.getClientRects()[0];
+      return el.contains(document.elementFromPoint(left + 4, top + 4));
+    });
+    assert.ok(seen, '原因被小人挡住了');
     await page.click('.tune .btn-line');
     assert.equal(await text(page, '.verdict strong'), '这是示范动作');
     assert.deepEqual(errors, []);
