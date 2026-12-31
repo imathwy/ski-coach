@@ -177,7 +177,7 @@ export const MORE_DYNAMIC: Drill[] = [
         why: '小脚趾侧不好使劲，人就往后躲。',
         fix: '内膝往前送，小腿压住鞋舌。',
         view: 'side', part: 'hips',
-        turn: { ...BACKSEAT, fore: -0.31, pitch: -0.44, flexA: 0.7 },
+        turn: { ...BACKSEAT, fore: -0.31, pitch: -0.44, flexA: 0.7, A: 16 }, reroute: true,
       },
     ],
     runs: [

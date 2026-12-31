@@ -307,7 +307,7 @@ export const STEM: Drill[] = [
         why: '内脚上还踩着重量，当然挪不动。',
         fix: '收之前，先试试能不能把内脚抬起来。',
         view: 'front', part: 'inside',
-        turn: { wedge: 15, out: 0.52, ang: 0.2 },
+        turn: { wedge: 15, out: 0.44, ang: 0.2 },
       },
       {
         name: '板尾甩出去',

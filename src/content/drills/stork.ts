@@ -227,7 +227,7 @@ export const STORK: Drill[] = [
         why: '内脚一落地，身体就顺势靠了过去。',
         fix: '外侧手往外靴的方向伸，把人留在外脚上方。',
         view: 'front', part: 'inside',
-        turn: { ...FALL_IN, ang: 0.3, out: 0.24, skid: 24 },
+        turn: { ...FALL_IN, ang: 0.3, out: 0.24, skid: 24, v: 6, surge: 0.2, surgeLag: 0.15 }, reroute: true,
       },
       {
         name: '内脚跑到前面',

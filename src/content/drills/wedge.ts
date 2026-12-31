@@ -384,7 +384,7 @@ export const WEDGE: Drill[] = [
         why: '把转弯当成了压弯，身体倒向弯里。',
         fix: '反过来，用外侧手去够外靴。',
         view: 'front', part: 'hands',
-        turn: { arms: 'planeIn', tilt: -15, ang: 0, out: 0.32 },
+        turn: { arms: 'planeIn', tilt: -24, ang: 0, out: 0.2, A: 9, v: 3.1 }, reroute: true,
       },
       {
         name: '手臂带着身体转',

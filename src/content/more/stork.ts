@@ -399,7 +399,7 @@ export const MORE_STORK: Drill[] = [
         why: '重心没有在外脚上，抬脚时只好倒过去。',
         fix: '先把内侧手抬高一点，再抬内脚。',
         view: 'front', part: 'hands',
-        turn: { ang: 0, tilt: -15, inside: { lift: 0.07, tail: 7, from: 0.14, to: 0.5 }, spread: 0 },
+        turn: { ang: 0, tilt: -15, out: 0.42, inside: { lift: 0.07, tail: 7, from: 0.14, to: 0.36 }, spread: 0 },
       },
       {
         name: '杖跟着板头转',
@@ -543,7 +543,7 @@ export const MORE_STORK: Drill[] = [
         why: '少了一只脚，心里慌，人就往后躲。',
         fix: '小腿顶住鞋舌，手放在身前。',
         view: 'side', part: 'hips',
-        turn: { ...BACK, fore: -0.16 },
+        turn: { ...BACK, fore: -0.16, A: 9, tilt: -16 }, reroute: true,
       },
     ],
     runs: [
