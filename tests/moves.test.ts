@@ -1,15 +1,19 @@
 /** 单个动作有没有演对。通用的检查（骨长、脚不滑、两块板不叠）在 engine.test.ts */
 import { describe, expect, it } from 'vitest';
 import { ALL, beatsOf, drillById, drillMotion, mistakeMotion, runMotion } from '../src/content';
+import type { Mistake } from '../src/content/types';
 import { SKI } from '../src/engine/body';
 import { DEG, dist } from '../src/engine/math';
 import { Motion, sampleMotion } from '../src/engine/motion';
-import { SkiPose, solvePose } from '../src/engine/pose';
+import { Channels, SkiPose, footOf, lowerOf, solvePose } from '../src/engine/pose';
 import { Hill } from '../src/engine/scene';
+import { VIEWS, azOf } from '../src/engine/stage';
 
 const full = (id: string) => drillMotion(drillById(id)!);
 const step = (id: string, n: number) => runMotion(drillById(id)!, n - 1);
 const pose = (m: Motion, p: number) => solvePose(sampleMotion(m, p));
+/** 两块板的中线朝哪，度 */
+const facing = (c: Channels) => (c.yawL + c.yawR) / 2 / DEG;
 /** 从 a 到 b 取 n+1 个时刻 */
 const span = (a: number, b: number, n = 40) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
 
@@ -248,7 +252,7 @@ describe('错误动作的下场，和文字说的一样', () => {
     const m = bad('wedge-stop', 1);
     expect(v(m, 0.99)).toBeGreaterThan(v(m, 0));
   });
-  it.each([['犁式转弯，往弯里倒', 'wedge-turn'], ['手扶膝转弯，按错了边', 'wedge-knees']])('%s：人歪进弯里，板子还是朝着山下', (_, id) => {
+  it.each([['犁式转弯，往弯里倒', 'wedge-turn'], ['飞机手犁式弯，翅膀往弯里倾', 'airplane'], ['手扶膝转弯，按错了边', 'wedge-knees']])('%s：人歪进弯里，板子还是朝着山下', (_, id) => {
     const m = bad(id, 1);
     for (const p of span(0, 1)) expect(Math.abs(sampleMotion(m, p).dir) / DEG).toBeLessThan(12);
     // 往左转的时候，重量在左脚
@@ -285,9 +289,73 @@ describe('错误动作的下场，和文字说的一样', () => {
       expect(air(a + 0.1, a + 0.4)).toBe(0);
     }
   });
+  it('变向横滑降，上身跟着转：板头转到一半，停在半路大半秒，才拧过去', () => {
+    const stuck = (m: Motion) => (span(0, 0.5, 200).filter((p) => Math.abs(facing(sampleMotion(m, p))) < 60 && Math.abs(facing(sampleMotion(m, p + 0.0025)) - facing(sampleMotion(m, p))) < 0.7).length * m.T) / 400;
+    expect(stuck(bad('pivot-slip', 1))).toBeGreaterThan(0.6);
+    expect(stuck(full('pivot-slip'))).toBeLessThan(0.2);
+  });
+  it('犁式花环，硬拽山上脚：指着的一直是山上脚', () => {
+    // 往左横穿，山上脚是左脚
+    const { part } = drillById('garland')!.mistakes[0];
+    for (const p of span(0, 0.999)) expect(footOf(pose(bad('garland', 1), p), part!)).toBe('L');
+  });
   it('腿绷着：两只脚几乎搓不开', () => {
     const apart = (m: Motion) => Math.max(...span(0, 1, 200).map((p) => Math.abs(sampleMotion(m, p).leadL - sampleMotion(m, p).leadR)));
     expect(apart(bad('shuffle', 2))).toBeLessThan(apart(full('shuffle')) * 0.4);
+  });
+});
+
+describe('“看起来”写了什么下场，小人就演出什么下场', () => {
+  /** 这样写的错误动作：[写的话, 对的, 错的] */
+  const says = (re: RegExp, words: (k: Mistake) => string = (k) => k.looks) =>
+    ALL.flatMap((d) => d.mistakes.flatMap((k, i) => (re.test(words(k)) ? [[`${d.title}：${words(k)}`, drillMotion(d), mistakeMotion(d, i)] as const] : [])));
+  const all = (m: Motion) => span(0, 0.999, 400).map((p) => sampleMotion(m, p));
+  const reach = (m: Motion, f: (c: Channels) => number) => Math.max(...all(m).map(f)) - Math.min(...all(m).map(f));
+  const top = (m: Motion) => Math.max(...all(m).map((c) => c.speed));
+  /** 滑起来以后第几秒停住，一直没停就是无穷 */
+  const halt = (m: Motion) => {
+    const cs = all(m);
+    const going = cs.findIndex((c) => c.speed > 1);
+    const i = cs.findIndex((c, k) => k > going && c.speed < 0.4);
+    return i < 0 ? Infinity : (i / 400) * m.T;
+  };
+  it.each(says(/横着刹住|就刹住|就停了/))('%s｜停得比对的早', (_, right, wrong) => expect(halt(wrong)).toBeLessThan(halt(right) - 0.5));
+  it.each(says(/慢不下来|一路往下溜|滑过了头/))('%s｜对的停住了，它还在滑', (_, right, wrong) => {
+    expect(sampleMotion(right, 0.99).speed).toBeLessThan(0.05);
+    expect(sampleMotion(wrong, 0.99).speed).toBeGreaterThan(1);
+  });
+  it.each(says(/每个弯都是一次急停/))('%s｜左右两个弯，速度都掉一大半', (_, _right, wrong) => {
+    for (const a of [0, 0.5]) expect(Math.min(...span(a, a + 0.5).map((p) => sampleMotion(wrong, p).speed))).toBeLessThan(top(wrong) / 2);
+  });
+  it.each(says(/越滑越快/))('%s｜比对的快得多', (_, right, wrong) => expect(top(wrong)).toBeGreaterThan(top(right) + 1));
+  it.each(says(/都不转|不肯转|直着走|转到一半就停/))('%s｜板头转过的角度，不到对的一半', (_, right, wrong) => expect(reach(wrong, facing)).toBeLessThan(reach(right, facing) / 2));
+  it.each(says(/变成直滑/))('%s｜板头几乎指着正下方', (_, right, wrong) => {
+    const low = (m: Motion) => Math.min(...all(m).map((c) => Math.abs(facing(c))));
+    expect(low(wrong)).toBeLessThan(20);
+    expect(low(right)).toBeGreaterThan(60);
+  });
+  it.each(says(/弯越滑越大|弯越拉越长/))('%s｜弯又宽又长', (_, right, wrong) => {
+    for (const f of [(c: Channels) => c.x, (c: Channels) => c.z]) expect(reach(wrong, f)).toBeGreaterThan(reach(right, f) * 1.2);
+  });
+  it.each(says(/往[前后下](滑走|溜)|滑开了/))('%s｜走的路和对的不一样', (_, right, wrong) => {
+    // 一直往前算十秒：原地踏步的，一圈只差一点
+    const at = (m: Motion) => sampleMotion(m, m.loop === 'cycle' ? 10 / m.T : 0.999);
+    expect(Math.hypot(at(wrong).x - at(right).x, at(wrong).z - at(right).z)).toBeGreaterThan(1);
+  });
+  // 倾得最厉害的那一刻，内脚是弯里的那只
+  it.each([...says(/重量[^，。]*内脚|内脚反而踩实/), ...says(/重心没有在外脚上|重心落在两脚中间/, (k) => k.why)])('%s｜弯中内脚过半', (_, _right, wrong) => {
+    const mid = all(wrong).reduce((a, b) => (Math.abs(b.lean) > Math.abs(a.lean) ? b : a));
+    expect(mid.lean > 0 ? 1 - mid.loadR : mid.loadR).toBeGreaterThan(0.5);
+  });
+  it.each(says(/重量[^，。]*山上脚|山下那块板没有重量/))('%s｜后半段山上脚过半', (_, _right, wrong) => {
+    for (const p of span(0.5, 0.95)) expect(lowerOf(pose(wrong, p)) === 'R' ? 1 - sampleMotion(wrong, p).loadR : sampleMotion(wrong, p).loadR).toBeGreaterThan(0.5);
+  });
+  // 顺着板子看，人往哪边倒一眼就看出来；从板子旁边看，倒的方向正好顺着镜头，等于没倒
+  it.each(ALL.flatMap((d) => d.mistakes.flatMap((k, i) => (/往山上[靠倒歪躲]|靠山|山里|贴着山|靠在山上/.test(k.name + k.looks) ? [[`${d.title}：${k.name}`, k, drillMotion(d), mistakeMotion(d, i)] as const] : []))))('%s｜镜头看得出人往山上倒', (_, k, right, wrong) => {
+    const { face } = k.reroute ? wrong : right;
+    const most = Math.max(...all(wrong).map((c) => Math.abs(c.torsoLean)));
+    const seen = all(wrong).filter((c) => Math.abs(c.torsoLean) > most * 0.9).map((c) => Math.abs(Math.cos((facing(c) - azOf(VIEWS[k.view], face, c.dir)) * DEG)));
+    expect(seen.reduce((a, b) => a + b) / seen.length).toBeGreaterThan(0.75);
   });
 });
 
