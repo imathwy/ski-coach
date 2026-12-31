@@ -224,11 +224,14 @@ describe('写在文档里的数字', () => {
     ['README.md', `${STAGES.length} 级，主线 ${DRILLS.length} 个练习，拆成 ${steps} 步`],
     ['README.md', `把 ${ALL.length} 个动作从易到难排在一起`],
     ['README.md', `${Object.keys(VIDEOS).length} 个动作附上 YouTube 上的真人示范`],
+    ['README.md', `有中文的 ${Object.values(VIDEOS).filter((v) => v.some((x) => x.lang === t('中文', 'Chinese'))).length} 个动作`],
+    ['README.md', `从 ${FAULTS.length} 种感觉反查原因`],
     ['PRODUCT.md', `全站 ${ALL.length} 个动作`],
     ['DESIGN.md', `把 ${ALL.length} 个动作按级别从易到难排成一列`],
     ['README.en.md', `${STAGES.length} levels, ${DRILLS.length} main drills, ${steps} steps`],
     ['README.en.md', `all ${ALL.length} drills from easy to hard`],
     ['README.en.md', `${Object.keys(VIDEOS).length} drills link to real skiers on YouTube`],
+    ['README.en.md', `one of ${FAULTS.length} things that feel wrong`],
   ])('%s：%s', (file, text) => expect(readFileSync(file, 'utf8')).toContain(text));
 });
 
