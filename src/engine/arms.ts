@@ -26,6 +26,8 @@ export type ArmSpec =
   | 'behind'
   /** 手扶膝盖 */
   | 'knees'
+  /** 错误示范：按的是里侧的膝盖 */
+  | 'kneesIn'
   /** 手在膝盖外侧，把两膝往弯里推 */
   | 'press'
   /** 外手推胯，内手举高 */
@@ -154,6 +156,9 @@ export function arm(spec: ArmSpec, side: Side, st: ArmState): ArmChannels {
     case 'knees':
       // 弯外侧的手按实，里侧的手抬起来一点，看得出在按哪边
       return at([0.24, -0.36, 0.3], READY.pole, { toKnee: 1 - 0.6 * inn });
+    case 'kneesIn':
+      // 该按的外侧手，反倒离开了膝盖
+      return at([0.24 + 0.1 * out, -0.36 + 0.14 * out, 0.3], READY.pole, { toKnee: 1 - out });
     case 'press':
       return at([0.24, -0.42, 0.24], READY.pole, { toKnee: 1, press: out - inn });
     case 'raise': {

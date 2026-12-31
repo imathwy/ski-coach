@@ -210,7 +210,7 @@ export const WEDGE: Drill[] = [
         why: '害怕时会本能地往后躲。板头没有重量，八字就没有抓地力。',
         fix: '手往前送，先把小腿压回鞋舌，再推脚跟。',
         view: 'side', part: 'hips',
-        clip: BACKSEAT_CLIP,
+        clip: { ...BACKSEAT_CLIP, wedgeEdge: 4, speed: [[0, 2.8], [0.3, 3.1], [1, 3.2]] }, reroute: true,
       },
       {
         name: '板底放平了',
@@ -301,7 +301,7 @@ export const WEDGE: Drill[] = [
         why: '以为身体往哪边歪就往哪边转，重量就落到了内脚。',
         fix: '用外侧的肩膀去找外侧的靴子。',
         view: 'front', part: 'chest',
-        turn: { ...FALL_IN, tilt: -14, out: 0.3 },
+        turn: { ...FALL_IN, tilt: -24, out: 0.2, A: 9, v: 3.1 }, reroute: true,
       },
       {
         name: '拧肩膀带弯',

@@ -328,7 +328,7 @@ export const MORE_DYNAMIC: Drill[] = [
         focus: '斜着滑，往山上跨', how: '斜滑降，从山下脚蹬出去，往山上跨一大步，连跨三步。',
         dose: '左右各 3 趟', check: '每跨一步，都比原来高了一截？',
         stuck: { why: '落地时板子朝着山下，又滑回去了。', fix: '山上脚落地时，板头跟原来一样横着，刃先咬住。' },
-        demo: { clip: traverseStep(0.34, 3, 5.4), view: 'front', beats: [[0, '踩住山下脚'], [0.09, '蹬，往山上跨，跟上'], [0.37, '再蹬，再跨'], [0.66, '再蹬，再跨'], [0.92, '站稳，斜着滑']] },
+        demo: { clip: traverseStep(0.34, 3, 6.5), view: 'front', beats: [[0, '踩住山下脚'], [0.07, '蹬，往山上跨，跟上'], [0.306, '再蹬，再跨'], [0.541, '再蹬，再跨'], [0.78, '站稳，斜着滑']] },
       },
       {
         focus: '跨完就转', how: '中弯，弯尾蹬一步，跨上去，马上转进新弯。',
@@ -450,7 +450,7 @@ export const MORE_DYNAMIC: Drill[] = [
         why: '弯尾腿顶直了，板子一下没了压力。',
         fix: '弯尾先软外腿，让膝盖上来，头别上来。',
         view: 'side', part: 'knees',
-        turn: { flexA: 0.56, flexT: 0.04 },
+        turn: { flexA: 0.56, flexT: 0.04, hop: { n: 2, h: 0.06 } },
       },
     ],
     runs: [

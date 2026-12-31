@@ -19,8 +19,12 @@ export interface Inside {
   lift: number;
   /** 抬着的时候，脚踝再往小脚趾那一侧倾多少度 */
   tip?: number;
+  /** 0..1：弯转起来，外侧跟上了，多倾的那几度还留几成 */
+  keep?: number;
   /** 不是一直抬着，而是一下一下点雪，半个循环点几下 */
   taps?: number;
+  /** 0..1：点下去的时候，重量跟着踩过去几成（错误动作用） */
+  stomp?: number;
   /** 1 = 反过来抬外脚，只用内脚滑 */
   outer?: number;
   /** 板尾比板头多抬多少度 */
@@ -35,7 +39,7 @@ export interface Inside {
   /** 0..1：这个动作做到几成。首页换级别时用来渐变 */
   mix?: number;
 }
-const INSIDE = { tail: 0, tip: 0, taps: 0, outer: 0, cross: 0, load: 1, from: 0.02, to: 0.94, mix: 1 };
+const INSIDE = { tail: 0, tip: 0, keep: 1, taps: 0, stomp: 0, outer: 0, cross: 0, load: 1, from: 0.02, to: 0.94, mix: 1 };
 
 /** 两种抬脚之间的过渡；没有抬脚的那一边当作抬了 0 */
 export function mixInside(a: Inside | undefined, b: Inside | undefined, t: number): Inside | undefined {
@@ -53,6 +57,8 @@ export interface TurnSpec {
   v: number;
   /** 快慢随弯变多少：板头朝山下时快这么多，横过来时慢这么多（0.2 = 两成） */
   surge: number;
+  /** 最快的那一刻，比板头正对山下晚多少（占整个循环）。刹不住的，要到弯尾才最快 */
+  surgeLag: number;
   /** 换弯时板头偏离滚落线的角度 */
   A: number;
   slope: number;
@@ -109,6 +115,8 @@ export interface TurnSpec {
   bare?: Side;
   /** 边滑边前后搓脚，每个循环搓几个来回 */
   shuffle?: number;
+  /** 搓脚的时候，每只脚往前、往后各多少米 */
+  scuff: number;
   /** 边转边跳：每个循环跳 n 下，每下离雪 h 米。at 是第一下跳到最高的时刻，不写就是身体越过板子的那一刻 */
   hop?: { n: number; h: number; at?: number };
 }
@@ -124,6 +132,7 @@ export const TURN: TurnSpec = {
   T: 7,
   v: 4.6,
   surge: 0,
+  surgeLag: 0.03,
   A: 60,
   slope: 12,
   skid: 14,
@@ -151,6 +160,7 @@ export const TURN: TurnSpec = {
   hold: 0,
   aFrame: 0,
   spread: 0,
+  scuff: 0.13,
 };
 
 /** 换弯处放慢的时间映射及其导数 */
@@ -158,8 +168,7 @@ const warpOf = (hold: number, p: number) => p - (hold / (2 * TAU)) * Math.sin(2 
 const rateOf = (hold: number, p: number) => 1 - hold * Math.cos(2 * TAU * p);
 
 /** 此刻多快。过了滚落线一点点最快，刚换完弯最慢 */
-const SURGE_LAG = 0.03;
-const pace = (s: TurnSpec, p: number) => s.v * (1 - s.surge * Math.cos(2 * TAU * (p - SURGE_LAG)));
+const pace = (s: TurnSpec, p: number) => s.v * (1 - s.surge * Math.cos(2 * TAU * (p - s.surgeLag)));
 
 /** 板子立得住几成：1 = 平时，0 = 全平。留平板的弯，从名义换弯点到身体越过板子，这一段正好是平的 */
 function grip(s: TurnSpec, cross: number, p: number): number {
@@ -175,7 +184,7 @@ function support(s: TurnSpec, p: number, flat: number): { gx: number; gz: number
   const rate = (s.A * DEG * Math.sin(TAU * W) * TAU * rateOf(s.hold, p)) / s.T;
   const n = G * Math.cos(s.slope * DEG);
   const side = pace(s, p) * rate;
-  const along = (s.v * s.surge * 2 * TAU * Math.sin(2 * TAU * (p - SURGE_LAG))) / s.T;
+  const along = (s.v * s.surge * 2 * TAU * Math.sin(2 * TAU * (p - s.surgeLag))) / s.T;
   return {
     dir,
     gx: ((side * Math.cos(dir) + along * Math.sin(dir)) / n) * flat,
@@ -320,18 +329,21 @@ export function turnChannels(s: Timed, p: number, beat?: Beat): Channels {
 
   const P = mod(W, 1);
   if (s.inside) {
-    const { lift, tail, tip, taps, outer, cross, load, from, to, mix } = { ...INSIDE, ...s.inside };
+    const { lift, tail, tip, keep, taps, stomp, outer, cross, load, from, to, mix } = { ...INSIDE, ...s.inside };
     // 左弯抬左脚，右弯抬右脚
     const [startL, startR] = outer ? [0.5, 0] : [0, 0.5];
     const when = (start: number) => (mod(P - start + 0.25, 1) - 0.25) * 2;
+    /** 点雪的时候，0 = 正碰着雪，1 = 抬到最高 */
+    const off = (k: number) => (taps ? Math.sin(Math.PI * taps * clamp((k - from) / (to - from), 0, 1)) ** 2 : 1);
     const up = (start: number) => {
       const k = when(start);
-      const on = plateau(k, from, from + 0.16, to - 0.14, to);
-      return taps ? on * Math.sin(Math.PI * taps * clamp((k - from) / (to - from), 0, 1)) ** 2 : on;
+      // 踩过去的那只脚，要在雪上停一会儿
+      return plateau(k, from, from + 0.16, to - 0.14, to) * lerp(off(k), ramp(off(k), 0.35, 1), stomp);
     };
     const [upL, upR] = [up(startL), up(startR)];
-    edgeL += tip * DEG * upL;
-    edgeR -= tip * DEG * upR;
+    const ahead = (start: number) => tip * DEG * lerp(1, keep, ramp(when(start), 0.16, 0.5));
+    edgeL += ahead(startL) * upL;
+    edgeR -= ahead(startR) * upR;
     liftL = lift * upL;
     liftR = lift * upR;
     pitchL = tail * DEG * upL;
@@ -344,7 +356,10 @@ export function turnChannels(s: Timed, p: number, beat?: Beat): Channels {
       edgeR = lerp(edgeR, edgeR * 0.2, upR);
     }
     // 重量比抬脚早一步移走，脚放稳了再还回来；中间点雪的时候不还。soft：身体挪过去，比重量换得早，也换得慢
-    const idle = (start: number, soft = 0) => mix * plateau(when(start), from - 0.16 - soft, from + 0.02 + soft, to - 0.02 - soft, to + 0.14 + soft);
+    const idle = (start: number, soft = 0) => {
+      const k = when(start);
+      return mix * plateau(k, from - 0.16 - soft, from + 0.02 + soft, to - 0.02 - soft, to + 0.14 + soft) * (1 - stomp * (1 - ramp(off(k), 0, 0.35 + 13 * soft)));
+    };
     const shift = (offL: number, offR: number) => {
       const [onlyR, onlyL, both] = [offL * (1 - offR), offR * (1 - offL), (1 - offL) * (1 - offR)];
       return (both * loadR + onlyR * load + onlyL * (1 - load)) / Math.max(1e-6, 1 - offL * offR);
@@ -395,7 +410,7 @@ export function turnChannels(s: Timed, p: number, beat?: Beat): Channels {
     if (s.bare === 'L') [liftL, pitchL, loadR, lagL, idleL, edgeL] = [0.07, 6 * DEG, 1, -0.05, 1, hang('L')];
     else [liftR, pitchR, loadR, lagR, idleR, edgeR] = [0.07, 6 * DEG, 0, -0.05, 1, hang('R')];
   }
-  if (s.shuffle) lagL = 0.13 * Math.sin(TAU * s.shuffle * P);
+  if (s.shuffle) lagL = s.scuff * Math.sin(TAU * s.shuffle * P);
   if (s.shuffle) lagR = -lagL;
 
   // 0 = 弯中，1 = 正在换弯

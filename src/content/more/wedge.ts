@@ -379,7 +379,7 @@ export const MORE_WEDGE: Drill[] = [
         why: '想往哪边转，身体就先往哪边倒。',
         fix: '嘴里喊“右手，左转”，按下去再看板子往哪走。',
         view: 'front', part: 'knees',
-        turn: { ...FALL_IN, out: 0.3 },
+        turn: { ...FALL_IN, tilt: -16, out: 0.25, arms: 'kneesIn', A: 10, v: 3 }, reroute: true,
       },
       {
         name: '撑在膝盖上歇着',

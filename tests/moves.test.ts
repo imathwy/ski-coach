@@ -1,9 +1,10 @@
 /** 单个动作有没有演对。通用的检查（骨长、脚不滑、两块板不叠）在 engine.test.ts */
 import { describe, expect, it } from 'vitest';
 import { ALL, beatsOf, drillById, drillMotion, mistakeMotion, runMotion } from '../src/content';
+import { SKI } from '../src/engine/body';
 import { DEG, dist } from '../src/engine/math';
 import { Motion, sampleMotion } from '../src/engine/motion';
-import { solvePose } from '../src/engine/pose';
+import { SkiPose, solvePose } from '../src/engine/pose';
 
 const full = (id: string) => drillMotion(drillById(id)!);
 const step = (id: string, n: number) => runMotion(drillById(id)!, n - 1);
@@ -24,6 +25,18 @@ describe('内脚先倾，第 1 步', () => {
   });
 });
 
+describe('内脚先倾，转弯的时候', () => {
+  /** 往左弯里，内侧小腿比外侧多倾多少度 */
+  const ahead = (m: Motion, p: number) => (pose(m, p).ski.L.edge - pose(m, p).ski.R.edge) / DEG;
+  it.each([['连着滑', full('phantom'), 0.05, 12, 0.25], ['第 2 步', step('phantom', 2), 0.2, 5, 0.44]] as const)('%s：起弯时内侧先倾，到弯中外侧跟上，两条小腿差不多一样斜', (_, m, start, lead, mid) => {
+    expect(ahead(m, start)).toBeGreaterThan(lead);
+    for (const p of span(mid, mid + 0.15)) {
+      expect(ahead(m, p)).toBeGreaterThan(0);
+      expect(ahead(m, p)).toBeLessThan(10);
+    }
+  });
+});
+
 describe('鹤弯', () => {
   it.each([['鹤弯', full('stork')], ['抱杖鹤弯', full('stork-bar')], ['抬板头', step('lift-ways', 3)]])('%s：重量先到外脚，再抬内脚；抬起来以后两只靴子收近', (_, m) => {
     // 左弯，外脚是右脚
@@ -33,6 +46,13 @@ describe('鹤弯', () => {
     const mid = sampleMotion(m, 0.25);
     expect(mid.loadR).toBe(1);
     expect(mid.stance).toBeLessThan(sampleMotion(m, 0).stance - 0.08);
+  });
+  it.each(['one-foot', 'stork', 'inside-foot', 'stork-bar', 'early-switch', 'one-j'])('%s：板尾只抬一拳多高，板头还点着雪', (id) => {
+    const high = (s: SkiPose, along: number) => s.origin[1] + s.frame.fwd[1] * along;
+    const top = span(0, 1, 200).flatMap((p) => Object.values(pose(full(id), p).ski)).reduce((a, b) => (high(b, -SKI.back) > high(a, -SKI.back) ? b : a));
+    expect(high(top, -SKI.back)).toBeGreaterThan(0.14);
+    expect(high(top, -SKI.back)).toBeLessThan(0.18);
+    expect(high(top, 0.6)).toBeLessThan(0.03);
   });
   it.each(['stork', 'stork-bar'])('%s 的三步：过了正下方再抬，正对山下时抬，一进弯就抬', (id) => {
     // 左弯前半段板头在右边，角度是负的；到正下方是 0
@@ -55,6 +75,43 @@ describe('鹤弯', () => {
   it('抱杖鹤弯，胸口和杖一直对着山下', () => {
     for (const m of [full('stork-bar'), ...[1, 2, 3].map((n) => step('stork-bar', n))])
       for (const p of span(0, 1)) expect(Math.abs(sampleMotion(m, p).torsoYaw) / DEG).toBeLessThan(12);
+  });
+});
+
+describe('内脚点雪', () => {
+  /** 左弯弯里，内脚（左脚）每次落在雪上，最多踩了多少重量 */
+  const landings = (m: Motion) => {
+    const out: number[][] = [];
+    let down = false;
+    for (const p of span(0.1, 0.4, 300)) {
+      const c = sampleMotion(m, p);
+      const now = c.liftL < 0.005;
+      if (now && !down) out.push([]);
+      if (now) out[out.length - 1].push(1 - c.loadR);
+      if (c.liftL > 0.03) expect(1 - c.loadR).toBeLessThan(0.02);
+      down = now;
+    }
+    return out.map((x) => Math.max(...x));
+  };
+  it('做对的时候，落到雪上也不踩', () => {
+    for (const x of landings(full('tap'))) expect(x).toBeLessThan(0.02);
+  });
+  it('点一下，踩一下：每次落地，一半的重量跟过去', () => {
+    const x = landings(mistakeMotion(drillById('tap')!, 0));
+    expect(x).toHaveLength(2);
+    for (const w of x) expect(w).toBeGreaterThan(0.5);
+  });
+});
+
+describe('标枪弯', () => {
+  it.each([['完整动作', full('javelin')], ['第 2 步', step('javelin', 2)]])('%s：板头交叉着的时候，胯和胸口一直比外侧板更朝弯外', (_, m) => {
+    // 左弯，外脚是右脚，弯外在右边（负）
+    const crossed = span(0, 0.5, 100).filter((p) => sampleMotion(m, p).yawL - sampleMotion(m, p).yawR < -12 * DEG);
+    expect(crossed.length).toBeGreaterThan(30);
+    for (const p of crossed) {
+      const q = pose(m, p);
+      for (const f of [q.pelvisFrame.fwd, q.chestFrame.fwd]) expect((Math.atan2(f[0], f[2]) - q.ch.yawR) / DEG).toBeLessThan(-5);
+    }
   });
 });
 
@@ -163,6 +220,77 @@ describe('错只出在文字说的那几个弯', () => {
     const m = mistakeMotion(drillById('lane-change')!, 0);
     for (const a of [0, 0.5]) expect(twist(m, a + 0.02, a + 0.08)).toBeGreaterThan(40);
     for (const a of [0.25, 0.75]) expect(twist(m, a, a + 0.1)).toBeLessThan(12);
+  });
+});
+
+describe('错误动作的下场，和文字说的一样', () => {
+  const bad = (id: string, n: number) => mistakeMotion(drillById(id)!, n - 1);
+  const v = (m: Motion, p: number) => sampleMotion(m, p).speed;
+  it('坐着刹车：八字推开了，一直没慢下来', () => {
+    const m = bad('wedge-stop', 1);
+    expect(v(m, 0.99)).toBeGreaterThan(v(m, 0));
+  });
+  it.each([['犁式转弯，往弯里倒', 'wedge-turn'], ['手扶膝转弯，按错了边', 'wedge-knees']])('%s：人歪进弯里，板子还是朝着山下', (_, id) => {
+    const m = bad(id, 1);
+    for (const p of span(0, 1)) expect(Math.abs(sampleMotion(m, p).dir) / DEG).toBeLessThan(12);
+    // 往左转的时候，重量在左脚
+    expect(sampleMotion(m, 0.25).loadR).toBeLessThan(0.3);
+  });
+  it('按错了边：手按着里侧的膝盖，外侧的手悬着', () => {
+    const q = pose(bad('wedge-knees', 1), 0.25);
+    expect(dist(q.arm.L.hand, q.leg.L.knee) + 0.1).toBeLessThan(dist(q.arm.R.hand, q.leg.R.knee));
+  });
+  it('八字越推越大：板尾越开越大，走着走着就刹住了', () => {
+    const m = bad('wedge-wiggle', 2);
+    const open = (p: number) => (sampleMotion(m, p).yawR - sampleMotion(m, p).yawL) / 2 / DEG;
+    const slow = span(0, 1, 200).reduce((a, b) => (v(m, b) < v(m, a) ? b : a));
+    expect(v(m, slow)).toBeLessThan(0.4);
+    expect(v(m, slow)).toBeLessThan(v(m, 0.1) / 6);
+    expect(open(slow)).toBeGreaterThan(open(0.05) * 2);
+  });
+  it('平行式中弯后坐：从弯中到弯尾，越滑越快', () => {
+    const m = bad('parallel', 3);
+    for (const a of [0.25, 0.75]) expect(v(m, a + 0.15)).toBeGreaterThan(v(m, a) + 1);
+  });
+  it.each([['屈腿换弯', 'retraction', 1], ['小弯刻滑', 'short-carve', 2]])('%s，站起来换弯：每次换弯，板子都飘离雪面几厘米，再落回来', (_, id, n) => {
+    const m = bad(id, n);
+    const air = (from: number, to: number) => Math.max(...span(from, to, 100).map((p) => sampleMotion(m, p).air));
+    for (const a of [0, 0.5]) {
+      expect(air(a - 0.05, a + 0.1)).toBeGreaterThan(0.05);
+      expect(air(a - 0.05, a + 0.1)).toBeLessThan(0.1);
+      expect(air(a + 0.1, a + 0.4)).toBe(0);
+    }
+  });
+  it('腿绷着：两只脚几乎搓不开', () => {
+    const apart = (m: Motion) => Math.max(...span(0, 1, 200).map((p) => Math.abs(sampleMotion(m, p).leadL - sampleMotion(m, p).leadR)));
+    expect(apart(bad('shuffle', 2))).toBeLessThan(apart(full('shuffle')) * 0.4);
+  });
+});
+
+describe('斜滑降里踏步', () => {
+  it.each([['斜滑降踏步', full('traverse-step')], ['斜滑降踏步第 1 步', step('traverse-step', 1)], ['跨步进弯第 2 步', step('skate-arc', 2)]])('%s：踏之前、踏完以后，人都踩在山下脚上', (_, m) => {
+    // 往左横穿，山下脚是右脚
+    for (const p of [...span(0, 0.04, 4), ...span(0.86, 1, 10)]) {
+      expect(sampleMotion(m, p).loadR).toBeGreaterThan(0.7);
+      expect(sampleMotion(m, p).bias).toBeGreaterThan(0.6);
+    }
+  });
+});
+
+describe('急停的头两步', () => {
+  const [slow, hold] = [0, 1].map((i) => runMotion(drillById('hockey-stop')!, i));
+  const stop = (m: Motion) => span(0, 1, 200).find((p) => p > 0.4 && sampleMotion(m, p).speed < 0.01)!;
+  it('第 1 步慢得多，板子横过来以后先溜一小段，再立刃', () => {
+    expect(Math.max(...span(0, 1, 100).map((p) => sampleMotion(slow, p).speed))).toBeLessThan(2.6);
+    const across = span(0, 1, 200).find((p) => sampleMotion(slow, p).yawR > 70 * DEG)!;
+    for (const p of span(across, across + 0.1)) expect(sampleMotion(slow, p).edgeR / DEG).toBeLessThan(8);
+    expect(sampleMotion(slow, across + 0.1).speed).toBeGreaterThan(1.8);
+  });
+  it('第 2 步停住以后站满三秒，低头看，胸口还朝着山下', () => {
+    expect((1 - stop(hold)) * hold.T).toBeGreaterThan(3);
+    const q = sampleMotion(hold, 0.8);
+    expect(q.nod / DEG).toBeGreaterThan(30);
+    expect(q.torsoYaw / DEG).toBeLessThan(20);
   });
 });
 

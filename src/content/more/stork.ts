@@ -11,14 +11,15 @@ const BACK = { ...BACKSEAT, arms: 'ready' as const };
 const ONE = { ...demo, T: 8, v: 3.4, A: 44, slope: 9, flexA: 0.5, inside: undefined, stance: 0.2, spread: 0, bare: 'L' as const };
 /** 从横着停开始，提起山下脚，只转一个弯，自己停住 */
 const ONE_TURN: ClipSpec = {
-  ...TURN_STOP, T: 7.6,
+  ...TURN_STOP, T: 7.6, slope: 9,
   dir: [[0, -74], [0.12, -74], [0.24, -58], [0.44, 0], [0.66, 78], [0.8, 98], [1, 99]],
   speed: [[0, 2], [0.12, 2.1], [0.24, 2.6], [0.44, 3.8], [0.54, 3.9], [0.7, 2], [0.82, 0.2], [0.86, 0], [1, 0]],
   yaw: [[0, -74], [0.12, -74], [0.24, -54], [0.42, 6], [0.62, 86], [0.77, 101], [1, 100]],
-  stance: 0.2,
+  // 提起来的脚收到另一只靴子旁边，膝盖弯着，才倾得动
+  stance: [[0, 0.2], [0.03, 0.2], [0.13, 0.13], [0.3, 0.13], [0.46, 0.17], [0.7, 0.17], [0.8, 0.2]], flex: [[0, 0.34], [0.12, 0.44], [0.4, 0.44], [0.66, 0.5], [0.82, 0.38], [1, 0.32]],
   loadR: [[0, 0.3], [0.04, 0.5], [0.12, 1], [0.7, 1], [0.82, 0.8], [1, 0.76]],
   liftL: [[0, 0], [0.04, 0], [0.12, 0.055], [0.7, 0.055], [0.8, 0]],
-  edgeL: [[0, 0], [0.06, 0], [0.16, 15], [0.66, 15], [0.78, 0]],
+  edgeL: [[0, 0], [0.06, 0], [0.16, 15], [0.26, 14], [0.44, 5], [0.66, 5], [0.78, 0]],
   tipLead: 0.02, plantL: undefined,
 };
 
@@ -133,7 +134,7 @@ export const MORE_STORK: Drill[] = [
         why: '身体比外脚先进了弯。',
         fix: '外侧手往外靴的方向伸，把人留在外脚上方。',
         view: 'front', part: 'chest',
-        clip: { torsoLean: [[0, 0], [0.2, 4], [0.42, 24], [1, 20]], liftL: [[0, 0], [0.12, 0], [0.24, 0.12], [0.4, 0.12], [0.48, 0]], tailL: [[0, 0], [0.12, 0], [0.24, 10], [0.4, 10], [0.48, 0]], loadR: [[0, 0.52], [0.2, 0.98], [0.38, 0.96], [0.5, 0.4], [1, 0.4]] },
+        clip: { torsoLean: [[0, 0], [0.2, 4], [0.42, 24], [1, 20]], liftL: [[0, 0], [0.12, 0], [0.24, 0.07], [0.4, 0.07], [0.48, 0]], tailL: [[0, 0], [0.12, 0], [0.24, 7], [0.4, 7], [0.48, 0]], loadR: [[0, 0.52], [0.2, 0.98], [0.38, 0.96], [0.5, 0.4], [1, 0.4]] },
       },
     ],
     runs: [
@@ -172,7 +173,7 @@ export const MORE_STORK: Drill[] = [
     back: 'stork',
     why: '一直抬着，还能靠憋一口气撑过去。一下一下地点，憋不住。每点一下，就等于检查一次重量在不在外脚上。',
     terrain: { run: 'green', note: '绿道或缓蓝道，压过的雪面' },
-    motion: { kind: 'turns', spec: { ...demo, inside: { lift: 0.1, tail: 9, taps: 4, from: 0.1, to: 0.96 } } },
+    motion: { kind: 'turns', spec: { ...demo, inside: { lift: 0.07, tail: 7, taps: 4, from: 0.1, to: 0.96 } } },
     view: 'front',
     overlays: ['load'],
     steps: [
@@ -193,7 +194,7 @@ export const MORE_STORK: Drill[] = [
         why: '重心在两脚中间，内脚成了拐杖。',
         fix: '先把上身移到外脚上方，再点。',
         view: 'front', part: 'chest',
-        turn: { ...FALL_IN, inside: { lift: 0.08, tail: 7, taps: 3, from: 0.1, to: 0.9 }, spread: 0, skid: 22 },
+        turn: { ...FALL_IN, inside: { lift: 0.07, tail: 7, taps: 3, stomp: 1, from: 0.1, to: 0.9 }, spread: 0, skid: 22 },
       },
       {
         name: '用大腿往上拽',
@@ -209,13 +210,13 @@ export const MORE_STORK: Drill[] = [
         focus: '只在弯尾点', how: '过了弯中，再点两下。',
         dose: '3 趟', check: '点的时候，外脚没有松？',
         stuck: { why: '重量到弯尾才换过去，来不及了。', fix: '板头朝山下的时候，就把外脚踩实。', see: 0 },
-        demo: { turn: { inside: { lift: 0.1, tail: 9, taps: 2, from: 0.58, to: 0.96 } }, beats: [[0, '踩实外脚'], [0.29, '点两下'], [0.47, '换脚']] },
+        demo: { turn: { inside: { lift: 0.07, tail: 7, taps: 2, from: 0.58, to: 0.96 } }, beats: [[0, '踩实外脚'], [0.29, '点两下'], [0.47, '换脚']] },
       },
       {
         focus: '从正下方开始点', how: '板头一朝山下就开始点，点到弯尾。',
         dose: '3 趟', check: '左右次数一样多，点得一样轻？',
         stuck: { why: '不顺手的那只外脚撑不住，内脚只好早点落下来。', fix: '先滑两趟“鹤弯”，专门练那一边，再来点。', see: 0 },
-        demo: { turn: { inside: { lift: 0.1, tail: 9, taps: 3, from: 0.4, to: 0.96 } }, beats: [[0, '踩实外脚'], [0.2, '点三下'], [0.47, '换脚']] },
+        demo: { turn: { inside: { lift: 0.07, tail: 7, taps: 3, from: 0.4, to: 0.96 } }, beats: [[0, '踩实外脚'], [0.2, '点三下'], [0.47, '换脚']] },
       },
       {
         focus: '整个弯都点', how: '一换弯就开始点，一直点到下一次换弯。',
@@ -277,7 +278,7 @@ export const MORE_STORK: Drill[] = [
         focus: '抬板尾', how: '板头点着雪，只抬板尾，滑一趟。',
         dose: '2 趟', check: '板尾一直离开雪面，板头还点着雪？',
         stuck: { why: '大腿一使劲，整块板都离开雪了。', fix: '大腿放松，只把脚跟往上提一点。' },
-        demo: { turn: { inside: { lift: 0.12, tail: 11, from: 0.14 } }, beats: [[0, '站上新的外脚'], [0.08, '只抬板尾'], [0.28, '板头点着雪'], [0.45, '放下，换脚']] },
+        demo: { turn: { inside: { lift: 0.07, tail: 7, from: 0.14 } }, beats: [[0, '站上新的外脚'], [0.08, '只抬板尾'], [0.28, '板头点着雪'], [0.45, '放下，换脚']] },
       },
       {
         focus: '整块端平', how: '板头板尾抬得一样高，端着滑完一个弯。',
@@ -308,7 +309,7 @@ export const MORE_STORK: Drill[] = [
     back: 'stork',
     why: '鹤弯最容易塌的，就是换脚那一下。把换脚提前到两个弯中间，斜着滑的时候慢慢换，就不慌了。',
     terrain: { run: 'green', note: '平整的宽绿道' },
-    motion: { kind: 'turns', spec: { ...demo, T: 8.4, inside: { lift: 0.11, tail: 8, from: -0.2, to: 0.76 } } },
+    motion: { kind: 'turns', spec: { ...demo, T: 8.4, inside: { lift: 0.07, tail: 7, from: -0.2, to: 0.76 } } },
     view: 'front',
     byHill: true,
     overlays: ['load'],
@@ -357,7 +358,7 @@ export const MORE_STORK: Drill[] = [
         focus: '缩短到一拍', how: '换脚以后只数一下就转，弯变小一点。',
         dose: '4 趟', check: '每个弯都是先站稳，再转？',
         stuck: { why: '节奏一快，又变回边转边换。', fix: '把数出来的那一下喊出声，喊完再转。' },
-        demo: { turn: { T: 6.8, inside: { lift: 0.11, tail: 8, from: -0.1, to: 0.84 } }, beats: [[0, '放平，转'], [0.12, '站在外脚上滑'], [0.4, '放下内脚'], [0.45, '换脚']] },
+        demo: { turn: { T: 6.8, inside: { lift: 0.07, tail: 7, from: -0.1, to: 0.84 } }, beats: [[0, '放平，转'], [0.12, '站在外脚上滑'], [0.4, '放下内脚'], [0.45, '换脚']] },
       },
     ],
     pass: ['连续 6 个弯，都是先换脚再转', '换脚以后，能只用新的脚斜着滑两个板长'],
@@ -398,7 +399,7 @@ export const MORE_STORK: Drill[] = [
         why: '重心没有在外脚上，抬脚时只好倒过去。',
         fix: '先把内侧手抬高一点，再抬内脚。',
         view: 'front', part: 'hands',
-        turn: { ang: 0, tilt: -15, inside: { lift: 0.08, tail: 8, from: 0.14, to: 0.5 }, spread: 0 },
+        turn: { ang: 0, tilt: -15, inside: { lift: 0.07, tail: 7, from: 0.14, to: 0.5 }, spread: 0 },
       },
       {
         name: '杖跟着板头转',
@@ -414,13 +415,13 @@ export const MORE_STORK: Drill[] = [
         focus: '端着杖，只在弯尾抬', how: '手退出腕带，端平杖，过了弯中再抬内脚。',
         dose: '3 趟', check: '抬脚的时候，杖没有晃？',
         stuck: { why: '抬脚前没有踩实外脚，只好用上身来补。', fix: '数一下再抬：先踩实，再抬脚。', see: 0 },
-        demo: { turn: { inside: { lift: 0.12, tail: 10, from: 0.57, to: 0.98 } }, beats: [[0, '杖端平'], [0.08, '踩实外脚，先不抬'], [0.28, '过了弯中，抬内脚'], [0.43, '放下，换脚']] },
+        demo: { turn: { inside: { lift: 0.07, tail: 7, from: 0.57, to: 0.98 } }, beats: [[0, '杖端平'], [0.08, '踩实外脚，先不抬'], [0.28, '过了弯中，抬内脚'], [0.43, '放下，换脚']] },
       },
       {
         focus: '板头朝山下就抬', how: '早一点抬，抬着滑完后半个弯。',
         dose: '3 趟', check: '抬着的时候，杖还对着山下？',
         stuck: { why: '抬着脚，外脚就拧不动，上身跟着去带。', fix: '速度慢一点，等外侧板自己转。', see: 1 },
-        demo: { turn: { inside: { lift: 0.13, tail: 11, from: 0.38, to: 0.96 } }, beats: [[0, '杖端平'], [0.08, '踩实外脚'], [0.19, '板头朝山下，抬内脚'], [0.43, '放下，换脚']] },
+        demo: { turn: { inside: { lift: 0.07, tail: 7, from: 0.38, to: 0.96 } }, beats: [[0, '杖端平'], [0.08, '踩实外脚'], [0.19, '板头朝山下，抬内脚'], [0.43, '放下，换脚']] },
       },
       {
         focus: '整个弯都抬着', how: '一换弯就抬，端着杖滑完整个弯。',
@@ -445,7 +446,7 @@ export const MORE_STORK: Drill[] = [
     back: 'inside-foot',
     why: '很多人一想转弯，就去推外脚。反过来先管内脚：它一提、一倾，重量就到了外脚，外侧板也跟着立起来。',
     terrain: { run: 'green', note: '平整的绿道或缓蓝道' },
-    motion: { kind: 'turns', spec: { ...demo, stance: 0.2, spread: 0, tipLead: 0.02, inside: { lift: 0.06, tip: 15, from: -0.05, to: 0.9 } } },
+    motion: { kind: 'turns', spec: { ...demo, stance: 0.2, spread: 0, tipLead: 0.02, inside: { lift: 0.06, tip: 15, keep: 0.35, from: -0.05, to: 0.9 } } },
     view: 'front',
     overlays: ['load'],
     steps: [

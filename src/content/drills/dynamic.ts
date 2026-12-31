@@ -206,7 +206,7 @@ export const DYNAMIC: Drill[] = [
         why: '以前学的是站高换弯，速度一快就不管用了。',
         fix: '想象头顶上有个很低的天花板。',
         view: 'front', part: 'head',
-        turn: { flexA: 0.5, flexT: 0.04 },
+        turn: { flexA: 0.5, flexT: 0.04, hop: { n: 2, h: 0.07 } },
       },
       {
         name: '收腿变后坐',

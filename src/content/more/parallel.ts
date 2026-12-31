@@ -248,7 +248,7 @@ export const MORE_PARALLEL: Drill[] = [
         why: '脚踝和膝盖都锁住了，腿动不了。',
         fix: '先蹲低一点，上下颠两下，再开始搓。',
         view: 'side', part: 'knees',
-        turn: { flexA: 0.08, flexT: 0.03, shuffle: 3, arms: 'wide' },
+        turn: { flexA: 0.08, flexT: 0.03, scuff: 0.015, arms: 'wide' },
       },
     ],
     runs: [

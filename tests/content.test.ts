@@ -72,6 +72,16 @@ describe.each(STAGES)('$name 这一级', (s) => {
   });
 });
 
+describe('点哪一步，小人就演哪一步', () => {
+  it.each(['cradle', 'thousand-steps', 'hockey-stop'])('%s：挨着的两步，动作和口令都不一样', (id) => {
+    const d = drillById(id)!;
+    for (let i = 1; i < d.runs.length; i++) {
+      expect(runMotion(d, i)).not.toBe(runMotion(d, i - 1));
+      expect(beatsOf(d, i)).not.toEqual(beatsOf(d, i - 1));
+    }
+  });
+});
+
 describe.each(ALL)('$title', (d) => {
   it('教练要说的都有：步骤、要领、错误、分组、过关标准', () => {
     expect(d.steps.length).toBeGreaterThanOrEqual(3);
@@ -92,7 +102,7 @@ describe.each(ALL)('$title', (d) => {
       for (const text of [m.looks, m.why, m.fix]) expect(text).toMatch(SENTENCE);
       const o = d.motion.kind === 'clip' ? [m.clip] : [m.turn, ...(m.legs ?? [])];
       expect(o.flatMap((x) => Object.keys(x ?? {})).length, m.name).toBeGreaterThan(0);
-      if (m.legs) expect(d.motion.kind === 'line' && m.legs.length === d.motion.seq.length, `${m.name}：一个弯一项`).toBe(true);
+      if (m.legs) expect(d.motion.kind === 'line' ? m.legs.length === d.motion.seq.length : d.motion.kind === 'turns' && m.legs.length % 2 === 0, `${m.name}：一个弯一项，左右成双`).toBe(true);
     }
   });
   it('每一组只有一个自查问题', () => {
