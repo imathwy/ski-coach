@@ -55,6 +55,8 @@ export interface TurnSpec {
   v: number;
   /** 快慢随弯变多少：板头朝山下时快这么多，横过来时慢这么多（0.2 = 两成） */
   surge: number;
+  /** 最快的那一刻，比板头正对山下晚多少（占整个循环）。刹不住的，要到弯尾才最快 */
+  surgeLag: number;
   /** 换弯时板头偏离滚落线的角度 */
   A: number;
   slope: number;
@@ -111,6 +113,8 @@ export interface TurnSpec {
   bare?: Side;
   /** 边滑边前后搓脚，每个循环搓几个来回 */
   shuffle?: number;
+  /** 搓脚的时候，每只脚往前、往后各多少米 */
+  scuff: number;
   /** 边转边跳：每个循环跳 n 下，每下离雪 h 米。at 是第一下跳到最高的时刻，不写就是身体越过板子的那一刻 */
   hop?: { n: number; h: number; at?: number };
 }
@@ -126,6 +130,7 @@ export const TURN: TurnSpec = {
   T: 7,
   v: 4.6,
   surge: 0,
+  surgeLag: 0.03,
   A: 60,
   slope: 12,
   skid: 14,
@@ -153,6 +158,7 @@ export const TURN: TurnSpec = {
   hold: 0,
   aFrame: 0,
   spread: 0,
+  scuff: 0.13,
 };
 
 /** 换弯处放慢的时间映射及其导数 */
@@ -160,8 +166,7 @@ const warpOf = (hold: number, p: number) => p - (hold / (2 * TAU)) * Math.sin(2 
 const rateOf = (hold: number, p: number) => 1 - hold * Math.cos(2 * TAU * p);
 
 /** 此刻多快。过了滚落线一点点最快，刚换完弯最慢 */
-const SURGE_LAG = 0.03;
-const pace = (s: TurnSpec, p: number) => s.v * (1 - s.surge * Math.cos(2 * TAU * (p - SURGE_LAG)));
+const pace = (s: TurnSpec, p: number) => s.v * (1 - s.surge * Math.cos(2 * TAU * (p - s.surgeLag)));
 
 /** 板子立得住几成：1 = 平时，0 = 全平。留平板的弯，从名义换弯点到身体越过板子，这一段正好是平的 */
 function grip(s: TurnSpec, cross: number, p: number): number {
@@ -177,7 +182,7 @@ function support(s: TurnSpec, p: number, flat: number): { gx: number; gz: number
   const rate = (s.A * DEG * Math.sin(TAU * W) * TAU * rateOf(s.hold, p)) / s.T;
   const n = G * Math.cos(s.slope * DEG);
   const side = pace(s, p) * rate;
-  const along = (s.v * s.surge * 2 * TAU * Math.sin(2 * TAU * (p - SURGE_LAG))) / s.T;
+  const along = (s.v * s.surge * 2 * TAU * Math.sin(2 * TAU * (p - s.surgeLag))) / s.T;
   return {
     dir,
     gx: ((side * Math.cos(dir) + along * Math.sin(dir)) / n) * flat,
@@ -402,7 +407,7 @@ export function turnChannels(s: Timed, p: number, beat?: Beat): Channels {
     if (s.bare === 'L') [liftL, pitchL, loadR, lagL, idleL, edgeL] = [0.07, 6 * DEG, 1, -0.05, 1, hang('L')];
     else [liftR, pitchR, loadR, lagR, idleR, edgeR] = [0.07, 6 * DEG, 0, -0.05, 1, hang('R')];
   }
-  if (s.shuffle) lagL = 0.13 * Math.sin(TAU * s.shuffle * P);
+  if (s.shuffle) lagL = s.scuff * Math.sin(TAU * s.shuffle * P);
   if (s.shuffle) lagR = -lagL;
 
   // 0 = 弯中，1 = 正在换弯

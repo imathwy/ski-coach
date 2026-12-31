@@ -101,6 +101,8 @@ export const mistakeMotion = (d: Drill, i: number): Motion =>
   once(`${d.id}!${i}`, () => {
     const { turn, clip: over, legs } = d.mistakes[i];
     if (d.motion.kind === 'clip') return clip({ ...d.motion.spec, ...over });
+    // 平时每个弯都一样，错了就一个弯比一个弯糟
+    if (d.motion.kind === 'turns' && legs) return line(d.motion.spec, legs, turn);
     return d.motion.kind === 'line' ? line(d.motion.spec, d.motion.seq.map((leg, k) => ({ ...leg, ...legs?.[k] })), turn) : turns({ ...d.motion.spec, ...turn } as Partial<TurnSpec>);
   });
 

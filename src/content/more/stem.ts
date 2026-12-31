@@ -10,6 +10,8 @@ const INTO_HILL = { torsoLean: 32, loadR: 0.24 };
 const STEP_UP: ClipSpec = traverseStep(0.2, 4, 6);
 const ARC: ClipSpec = uphillArc(45, 5.6, 4, 5);
 const WIGGLE = { ...demo, A: 16, T: 2.4, wedge: 9, v: 3, slope: 8, sep: 1, plant: false };
+/** 八字越推越大，走着走着就刹住。收小了，才又滑起来 */
+const BRAKING = [[9, 3], [12, 2.9], [16, 2.4], [20, 1.7], [24, 0.9], [26, 0.25], [20, 0.5], [12, 1.8]].map(([wedge, v]) => ({ wedge, v, flexA: 0.4 + 0.01 * wedge, flexT: 0.3 + 0.01 * wedge }));
 
 export const MORE_STEM: Drill[] = [
   {
@@ -321,7 +323,7 @@ export const MORE_STEM: Drill[] = [
         why: '想转得快，就使劲把板子往外推。',
         fix: '八字的大小别动，只换踩哪只脚。',
         view: 'front', part: 'feet',
-        turn: { wedge: 21, flexA: 0.62, flexT: 0.56 },
+        legs: BRAKING, reroute: true,
       },
     ],
     runs: [

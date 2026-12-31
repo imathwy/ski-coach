@@ -69,7 +69,7 @@ export const PARALLEL: Drill[] = [
         why: '弯尾没有跟上板子，人被留在后面。',
         fix: '弯尾把手往前伸，小腿压住鞋舌，再换弯。',
         view: 'side', part: 'hips',
-        turn: BACKSEAT,
+        turn: { ...BACKSEAT, v: 5.2, surge: 0.25, surgeLag: 0.15 }, reroute: true,
       },
       {
         name: '弯没滑完就换',

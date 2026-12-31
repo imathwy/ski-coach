@@ -211,6 +211,41 @@ describe('错只出在文字说的那几个弯', () => {
   });
 });
 
+describe('文字说停不住、转不动，小人就真的停不住、转不动', () => {
+  const bad = (id: string, n: number) => mistakeMotion(drillById(id)!, n - 1);
+  const v = (m: Motion, p: number) => sampleMotion(m, p).speed;
+  it('坐着刹车：八字推开了，一直没慢下来', () => {
+    const m = bad('wedge-stop', 1);
+    expect(v(m, 0.99)).toBeGreaterThan(v(m, 0));
+  });
+  it.each([['犁式转弯，往弯里倒', 'wedge-turn'], ['手扶膝转弯，按错了边', 'wedge-knees']])('%s：人歪进弯里，板子还是朝着山下', (_, id) => {
+    const m = bad(id, 1);
+    for (const p of span(0, 1)) expect(Math.abs(sampleMotion(m, p).dir) / DEG).toBeLessThan(12);
+    // 往左转的时候，重量在左脚
+    expect(sampleMotion(m, 0.25).loadR).toBeLessThan(0.3);
+  });
+  it('按错了边：手按着里侧的膝盖，外侧的手悬着', () => {
+    const q = pose(bad('wedge-knees', 1), 0.25);
+    expect(dist(q.arm.L.hand, q.leg.L.knee) + 0.1).toBeLessThan(dist(q.arm.R.hand, q.leg.R.knee));
+  });
+  it('八字越推越大：板尾越开越大，走着走着就刹住了', () => {
+    const m = bad('wedge-wiggle', 2);
+    const open = (p: number) => (sampleMotion(m, p).yawR - sampleMotion(m, p).yawL) / 2 / DEG;
+    const slow = span(0, 1, 200).reduce((a, b) => (v(m, b) < v(m, a) ? b : a));
+    expect(v(m, slow)).toBeLessThan(0.4);
+    expect(v(m, slow)).toBeLessThan(v(m, 0.1) / 6);
+    expect(open(slow)).toBeGreaterThan(open(0.05) * 2);
+  });
+  it('平行式中弯后坐：从弯中到弯尾，越滑越快', () => {
+    const m = bad('parallel', 3);
+    for (const a of [0.25, 0.75]) expect(v(m, a + 0.15)).toBeGreaterThan(v(m, a) + 1);
+  });
+  it('腿绷着：两只脚几乎搓不开', () => {
+    const apart = (m: Motion) => Math.max(...span(0, 1, 200).map((p) => Math.abs(sampleMotion(m, p).leadL - sampleMotion(m, p).leadR)));
+    expect(apart(bad('shuffle', 2))).toBeLessThan(apart(full('shuffle')) * 0.4);
+  });
+});
+
 describe('板子打开多大', () => {
   it('葫芦步最宽跟肩差不多', () => {
     for (const m of [full('swizzle'), step('swizzle', 1)]) {

@@ -91,7 +91,7 @@ describe.each(ALL)('$title', (d) => {
       for (const text of [m.looks, m.why, m.fix]) expect(text).toMatch(SENTENCE);
       const o = d.motion.kind === 'clip' ? [m.clip] : [m.turn, ...(m.legs ?? [])];
       expect(o.flatMap((x) => Object.keys(x ?? {})).length, m.name).toBeGreaterThan(0);
-      if (m.legs) expect(d.motion.kind === 'line' && m.legs.length === d.motion.seq.length, `${m.name}：一个弯一项`).toBe(true);
+      if (m.legs) expect(d.motion.kind === 'line' ? m.legs.length === d.motion.seq.length : d.motion.kind === 'turns' && m.legs.length % 2 === 0, `${m.name}：一个弯一项，左右成双`).toBe(true);
     }
   });
   it('每一组只有一个自查问题', () => {
