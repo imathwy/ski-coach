@@ -213,10 +213,10 @@ export function GoPage({ d }: { d: Drill }) {
     if (voice && (screen === 'start' || screen === 'ready')) return atHand(who, said, (x) => (kept.value = x ? 'yes' : 'no'));
   }, [screen, voice, who, said]);
 
-  // 要念的先下载好，山上不一定有信号：先是这次要滑的，再是附近的练习
+  // 要念的先下载好，山上不一定有信号：先是这次要滑的，再是做不到时退回去的那个，然后是附近的练习
   useEffect(() => {
     if (!voice) return;
-    void stock(who, [...new Set([d, warm ?? d, ...nearby(d)].map((x) => x.id))]);
+    void stock(who, [...new Set([d, warm ?? d, easierThan(d)?.drill ?? d, ...nearby(d)].map((x) => x.id))]);
     // 手机只准在手指点下去的时候开始出声
     window.addEventListener('click', openPlayer, true);
     return () => window.removeEventListener('click', openPlayer, true);

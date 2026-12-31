@@ -73,7 +73,7 @@ const own = () => {
   return all.sort((a, b) => rank(b) - rank(a))[0];
 };
 
-/** 试过了，念不出来：有的浏览器有这个功能，手机里却一个声音都没装 */
+/** 试过了，念不出来：有的浏览器有这个功能，手机里却没装这种语言的声音 */
 const dumb = signal(false);
 /** 手机里有哪些声音，要过一会儿才列得出来。列出来了，再看一次 */
 const listed = signal(0);
@@ -83,12 +83,12 @@ export function canSpeak(): boolean | undefined {
   if (typeof speechSynthesis === 'undefined' || dumb.value) return false;
   if (!watching) speechSynthesis.addEventListener?.('voiceschanged', () => void listed.value++);
   watching = true;
-  return (listed.value >= 0 && speechSynthesis.getVoices().length > 0) || undefined;
+  return (listed.value >= 0 && !!own()) || undefined;
 }
 /** 念到一半被停掉、被下一句换掉的，不算念不出来 */
 const spoke = (e: SpeechSynthesisErrorEvent) => {
   const cut = e.error === 'canceled' || e.error === 'interrupted';
-  if (!cut && !speechSynthesis.getVoices().length) dumb.value = true;
+  if (!cut && !own()) dumb.value = true;
   return cut;
 };
 

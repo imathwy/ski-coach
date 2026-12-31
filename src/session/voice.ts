@@ -70,7 +70,7 @@ export function coach(who: Who, id: string, order: number[], tell: (now: Coach) 
     try {
       if (!url) throw new Error('not loaded');
       await play(url);
-      tell('on');
+      if (on) tell('on');
     } catch (e) {
       const why = (e as Error).name;
       // 念到一半被停掉、被下一句换掉，不算放不出来
