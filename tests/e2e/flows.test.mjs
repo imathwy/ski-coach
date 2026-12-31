@@ -397,6 +397,12 @@ describe('功能', { concurrency: 4 }, () => {
     await page.waitForFunction(() => location.pathname.endsWith('/s/parallel/'));
     assert.match(await text(page, '.rung:has(#cradle-1) header'), /双手抱杖弯[\s\S]*过关/);
     assert.equal(await page.locator('#cradle-1.is-done, #cradle-2.is-done, #cradle-3.is-done, #cradle-4.is-done').count(), 4);
+    // 动作页的过关标准，过了关才打勾
+    await page.click('.rung:has(#cradle-1) h2 a');
+    await page.locator('.pass li svg').first().waitFor();
+    await page.goto(`${env.site.url}d/tap/`);
+    await page.locator('.pass .todo').first().waitFor();
+    assert.equal(await page.locator('.pass li svg').count(), 0);
     assert.deepEqual(errors, []);
     await ctx.close();
   });

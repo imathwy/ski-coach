@@ -540,6 +540,15 @@ li:not(.on) > .extra-name:hover {
 .pass li svg {
   margin-top: 0.22em;
 }
+/* 过了关才打勾，之前是空心圈 */
+.pass .todo {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0.36em 3px 0;
+  border: 2px solid var(--trace);
+  border-radius: 50%;
+}
 .track {
   display: flex;
   align-items: center;
