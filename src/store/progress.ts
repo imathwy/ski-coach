@@ -191,4 +191,8 @@ export function watchProgress() {
   window.addEventListener('storage', (e) => {
     if (e.key === KEY || e.key === null) loadProgress();
   });
+  // 按“返回”，浏览器可能把整页原样放回来，中间别的页面记的它不知道
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) loadProgress();
+  });
 }

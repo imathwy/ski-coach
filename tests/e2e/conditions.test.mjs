@@ -54,6 +54,8 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
     await page.waitForTimeout(500);
     assert.equal(await page.locator('.update').count(), 0);
+    // 说明里告诉人：离线要用的存好了
+    await page.locator('.stored', { hasText: '已经存好了' }).waitFor();
     await ctx.close();
   });
 

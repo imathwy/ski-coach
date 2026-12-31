@@ -220,6 +220,14 @@
 .next-how {
   color: var(--pine-soft);
 }
+/* 第一次上雪的，一点就到第 1 级。手指点得到的范围比字高 */
+.next-how button {
+  margin: -0.625rem 0 -0.625rem 0.75rem;
+  padding: 0.625rem 0;
+  color: var(--pine);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
 .next-drill {
   display: flex;
   align-items: center;

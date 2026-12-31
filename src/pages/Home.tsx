@@ -87,6 +87,8 @@ function Hero() {
   /** 练习都过了，过关标准还没对完：下一件事是对标准，不是下一级的练习 */
   const exam = !on && passed === all && !passedStage(p, id);
   const examUrl = `${link.stage(id)}#exam`;
+  /** 第一次来，还没选过级别：默认的这一级是给会滑的人的 */
+  const fresh = !p.stage && at > 0 && !Object.keys(p.drills).length;
   const above = next.stage === id ? null : stageById(next.stage)!;
   const shown = useRef(id);
   shown.current = id;
@@ -213,6 +215,11 @@ function Hero() {
                           ? t('下一个练习', 'Next drill')
                           : t('先练这个', 'Start with this one')}
                 {!on && !above && status !== 'passed' && passed > 0 && t(`，这一级已过 ${passed}/${all}`, `, ${passed} of ${all} passed`)}
+                {fresh && (
+                  <button type="button" onClick={() => pick(0)}>
+                    {t('第一次上雪？从犁式开始', 'New to skiing? Level 1')}
+                  </button>
+                )}
               </p>
               <a class="next-drill" href={link.drill(next.id)}>
                 <TraceMark drill={next} size={64} />

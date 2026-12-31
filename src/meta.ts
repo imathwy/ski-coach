@@ -13,7 +13,8 @@ export interface Meta {
   description: string;
 }
 
-const page = (name: string) => t(`${name}｜${SITE}`, `${name} | ${SITE}`);
+/** 转发出去的卡片、搜索结果里只有标题：写上是滑雪的 */
+const page = (name: string) => t(`${name}｜${SITE}双板滑雪`, `${name} | ${SITE} ski drills`);
 
 /** 每一页的标题和摘要：预渲染和前端跳转共用 */
 export function metaOf(r: Route): Meta {

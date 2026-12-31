@@ -29,6 +29,9 @@ export function Keep() {
   const text = useSignal('');
   const bad = useSignal(false);
   const field = useRef<HTMLTextAreaElement>(null);
+  /** 离线要用的都存好了 */
+  const stored = useSignal(false);
+  useEffect(() => void navigator.serviceWorker?.ready.then(() => (stored.value = true)), []);
   const has = Object.keys(progress.value.drills).length > 0 || !!progress.value.exams;
 
   /** 打开的是带进度的链接：先问一句，再并进来。回答以前，链接留在地址栏里，中途刷新、更新、换个浏览器打开都还在 */
@@ -206,13 +209,16 @@ export function Keep() {
       </div>
 
       <h3 id="install">{t('放到手机主屏幕', 'Add it to your home screen')}</h3>
-      <p>{t('没信号也能打开，还能全屏显示。', 'It opens with no signal, and in full screen.')}</p>
+      <p>
+        {t('没信号也能打开，还能全屏显示。', 'It opens with no signal, and in full screen. ')}
+        {stored.value && <b class="stored">{t('离线要用的，已经存好了。', 'Saved for offline use.')}</b>}
+      </p>
       <ul class="install">
         <li>
           <b>{t('iPhone、iPad', 'iPhone, iPad')}</b>
           {t(
-            '用 Safari 打开，点“共享”按钮，选“添加到主屏幕”。没看到这个按钮，就先点网址旁边的菜单按钮。加好以后，趁有网从图标打开一次，等十来秒，以后没信号也能开。',
-            'Open this page in Safari, tap the Share button and choose “Add to Home Screen.” If you don’t see that button, tap the menu button next to the address first. Then open the new icon once while you’re online and give it about ten seconds. After that, it opens with no signal.',
+            '用 Safari 打开，点“共享”按钮，选“添加到主屏幕”。没看到“共享”，先点网址旁边的菜单按钮。列表里没有“添加到主屏幕”，就点“查看更多”。加好以后，趁有网从图标打开，翻到这里，等上面写着“已经存好了”，以后没信号也能开。',
+            'Open this page in Safari, tap the Share button and choose “Add to Home Screen.” If you don’t see Share, tap the menu button next to the address first. If “Add to Home Screen” isn’t in the list, tap “View More.” Then open the new icon while you’re online, come back here and wait until it says “Saved for offline use” above. After that, it opens with no signal.',
           )}
         </li>
         <li>
