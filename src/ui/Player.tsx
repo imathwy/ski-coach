@@ -99,6 +99,8 @@ export function Player({ drill, look, playing, freeze = null, slim = false, onWr
   const shown = useRef<Motion | null>(null);
   const dot = useRef<HTMLSpanElement>(null);
   const rail = useRef<HTMLDivElement>(null);
+  /** 小人还没来，人就拖了进度：记着拖到哪，来了从那里开始 */
+  const asked = useRef<number | null>(null);
   const range = () => rail.current?.querySelector('input');
   const pin = useRef<HTMLDivElement>(null);
   const leader = useRef<SVGSVGElement>(null);
@@ -143,9 +145,12 @@ export function Player({ drill, look, playing, freeze = null, slim = false, onWr
   };
 
   useEffect(() => {
+    asked.current = null;
+  }, [motion]);
+  useEffect(() => {
     if (stage.current) apply(stage.current);
     // 小人没来或者停着，没有人报演到哪了，换了步子大字自己跟上
-    beat.value = beatAt(beats, stage.current?.phase ?? start);
+    beat.value = beatAt(beats, stage.current?.phase ?? asked.current ?? start);
   }, [motion, beats, look.part, look.wrong, look.tone, look.tuning, look.view, marks.join(), here.value]);
   // 和文字在同一帧里更新，按钮不会慢半拍
   useLayoutEffect(() => {
@@ -159,13 +164,19 @@ export function Player({ drill, look, playing, freeze = null, slim = false, onWr
   /** 读屏念的进度：弯的哪一段，加上这时的大字 */
   const spoken = (p: number) => `${partOfTurn(motion, p)}${t('：', ': ')}${beatAt(beats, p)}`;
 
+  const place = (phase: number) => {
+    if (!dot.current) return;
+    dot.current.style.left = `${phase * 100}%`;
+    dot.current.style.top = `${(line.at(phase) / H) * 100}%`;
+  };
   const onTick = ({ phase, pose, anchor }: Tick) => {
-    if (dot.current) {
-      dot.current.style.left = `${phase * 100}%`;
-      dot.current.style.top = `${(line.at(phase) / H) * 100}%`;
-    }
+    place(phase);
     const at = range();
-    if (at) at.value = String(Math.round(phase * 1000));
+    if (at) {
+      at.value = String(Math.round(phase * 1000));
+      // 停着的时候大字没换，页面不会重画，念的位置要自己改
+      if (!playing.peek()) at.setAttribute('aria-valuetext', spoken(phase));
+    }
     const b = beatAt(beats, phase);
     if (b !== beat.peek()) beat.value = b;
     if (gauge.current) {
@@ -219,6 +230,8 @@ export function Player({ drill, look, playing, freeze = null, slim = false, onWr
           s.setSpeed(SPEEDS[speed.value]);
           apply(s);
           s.setView(look.view);
+          if (asked.current !== null) s.seek(asked.current);
+          asked.current = null;
         }}
         onTick={onTick}
         onOrbit={() => {
@@ -290,9 +303,14 @@ export function Player({ drill, look, playing, freeze = null, slim = false, onWr
             aria-valuetext={spoken(Number(range()?.value ?? start * 1000) / 1000)}
             onTo={(to) => {
               playing.value = false;
-              stage.current?.pause(); // 立刻停，不等下一次渲染
-              stage.current?.seek(to / 1000);
-              // 大字没换就不会重新渲染，念的这句要自己改
+              if (stage.current) {
+                stage.current.pause(); // 立刻停，不等下一次渲染
+                stage.current.seek(to / 1000);
+              } else {
+                asked.current = to / 1000;
+                place(asked.current);
+                beat.value = beatAt(beats, asked.current);
+              }
               range()!.setAttribute('aria-valuetext', spoken(to / 1000));
             }}
           />

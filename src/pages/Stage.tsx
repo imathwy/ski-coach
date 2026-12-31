@@ -2,8 +2,9 @@ import { useSignal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { STAGES, aimName, drillById, drillsOf, easierThan, extrasOf, rungsOf } from '../content';
 import type { Drill, Stage as Level } from '../content';
+import { stepBack } from '../content/easier';
 import { t } from '../lang';
-import { link } from '../router';
+import { backAt, link } from '../router';
 import { markRun, passedStage, progress, saveProgress, statusOf, tickExam, today } from '../store/progress';
 import { useHeld } from '../ui/held';
 import { Back, Check, Forward } from '../ui/icons';
@@ -78,6 +79,13 @@ export function StagePage({ s }: { s: Level }) {
   const playing = useSignal(false);
   /** 换好以后，把哪一块滚到眼前 */
   const jump = useRef('');
+  const jumps = useSignal(0);
+  void jumps.value;
+  /** 要去的就是现在开着的那一步，什么都没变，也得重画一次才会滚过去 */
+  const jumpTo = (id: string) => {
+    jump.current = id;
+    jumps.value++;
+  };
 
   const now = rungs[at.value];
   const did = (i: number) => didRun(p.drills[rungs[i].drill.id], rungs[i].run);
@@ -93,14 +101,11 @@ export function StagePage({ s }: { s: Level }) {
   };
   const turnTo = (t: Tab) => {
     if (t === 'more') showExtra(extra.value);
-    else {
-      tab.value = t;
-      note('');
-    }
+    else show(at.value); // 看到第几步也记下，去别的页面再回来还是它
   };
   const show = (i: number, scroll = false) => {
     const id = stepId(rungs[i].drill, rungs[i].run);
-    if (scroll) jump.current = id;
+    if (scroll) jumpTo(id);
     tab.value = 'steps';
     at.value = i;
     wrong.value = false;
@@ -114,20 +119,22 @@ export function StagePage({ s }: { s: Level }) {
   };
   // 链接里写了哪一步、哪个动作就看哪个，不然从还没做到的第一步接着看
   useEffect(() => {
-    const read = () => {
+    const read = (scroll = true) => {
       const id = location.hash.slice(1);
       const i = rungs.findIndex((r) => stepId(r.drill, r.run) === id);
-      if (i >= 0) show(i, true);
+      if (i >= 0) show(i, scroll);
       const d = id === 'more' ? extras[0] : extras.find((x) => x.id === id);
       if (d) {
-        jump.current = id === 'more' ? 'panel' : id;
+        if (scroll) jumpTo(id === 'more' ? 'panel' : id);
         tab.value = 'more';
         extra.value = d;
       }
       return i >= 0 || !!d;
     };
     // 这时进度刚从本机读出来，要用最新的
-    if (!read()) at.value = Math.max(0, rungs.findIndex((r) => !didRun(progress.peek().drills[r.drill.id], r.run)));
+    const y = backAt;
+    if (!read(y === null)) at.value = Math.max(0, rungs.findIndex((r) => !didRun(progress.peek().drills[r.drill.id], r.run)));
+    if (y !== null) requestAnimationFrame(() => window.scrollTo(0, y));
     const moved = () => {
       if (!read()) document.getElementById(location.hash.slice(1))?.scrollIntoView();
     };
@@ -153,12 +160,15 @@ export function StagePage({ s }: { s: Level }) {
   /** 退一步：同一个练习里往前一步，已经是第一步就退回更简单的练习 */
   const back = (i: number) => {
     const { drill, run } = rungs[i];
-    if (run > 0)
+    if (run > 0) {
+      const no = stepBack(drill.id, run + 1);
+      if (!no) return null;
       return (
-        <button type="button" class="step-back" onClick={() => show(i - 1, true)}>
-          {t(`还是不行，退回第 ${run} 步`, `Still stuck? Go back to step ${run}`)}
+        <button type="button" class="step-back" onClick={() => show(find(drill.id, no - 1), true)}>
+          {t(`还是不行，退回第 ${no} 步`, `Still stuck? Go back to step ${no}`)}
         </button>
       );
+    }
     const easier = easierThan(drill);
     if (!easier) return null;
     const to = find(easier.drill.id, easier.run ?? 0);
@@ -288,7 +298,7 @@ export function StagePage({ s }: { s: Level }) {
                   type="button"
                   class="step-back ladder-more"
                   onClick={() => {
-                    jump.current = 'panel';
+                    jumpTo('panel');
                     showExtra(extra.value);
                   }}
                 >
@@ -352,7 +362,7 @@ export function StagePage({ s }: { s: Level }) {
                     class="step-back"
                     onClick={() =>
                       leaveStuck(() => {
-                        jump.current = k.more!;
+                        jumpTo(k.more!);
                         showExtra(drillById(k.more!)!);
                       })
                     }

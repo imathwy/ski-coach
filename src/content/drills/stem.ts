@@ -120,6 +120,7 @@ export const STEM: Drill[] = [
       },
     },
     view: 'front',
+    downhill: true,
     steps: [
       '板子横着停在坡上，胸口转向山下。',
       '两只脚踝慢慢松开，板子快放平了，人就顺着坡往下溜。',

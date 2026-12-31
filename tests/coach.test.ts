@@ -4,7 +4,7 @@ import { DEG } from '../src/engine/math';
 import { sampleMotion } from '../src/engine/motion';
 import { solvePose } from '../src/engine/pose';
 import { tune } from '../src/engine/tuning';
-import { KNOBS, NO_DIAL, judge, knobsFor, toTuning } from '../src/session/coach';
+import { KNOBS, NO_DIAL, judge, knobsFor, stillAt, toTuning } from '../src/session/coach';
 
 describe('自己摆一摆', () => {
   it('滑块在正中，就是教练示范', () => {
@@ -35,8 +35,8 @@ describe('自己摆一摆', () => {
   });
 
   it('示范里胸口一直朝着山下的，拖到头不算拧过头；别处有错照样先说错', () => {
-    const say = (id: string, dial: Partial<typeof NO_DIAL>) => judge({ ...NO_DIAL, ...dial }, knobsFor(drillMotion(drillById(id)!)), 'sep');
-    for (const id of ['cradle', 'pole-behind', 'window', 'short-turn', 'stork-bar']) expect(say(id, { sep: 1 }).ok, id).toBe(true);
+    const say = (id: string, dial: Partial<typeof NO_DIAL>) => judge({ ...NO_DIAL, ...dial }, knobsFor(drillMotion(drillById(id)!), drillById(id)!.downhill), 'sep');
+    for (const id of ['cradle', 'pole-behind', 'window', 'short-turn', 'stork-bar', 'sideslip', 'slip-set', 'slip-turn']) expect(say(id, { sep: 1 }).ok, id).toBe(true);
     for (const id of ['parallel', 'carve', 'stork']) expect(say(id, { sep: 1 }).ok, id).toBe(false);
     expect(say('cradle', { sep: 1, fore: -1 })).toMatchObject({ ok: false, knob: 'fore' });
   });
@@ -65,6 +65,17 @@ describe('自己摆一摆', () => {
       const at = Array.from({ length: 40 }, (_, i) => i / 40).reduce((a, b) => (edge(b) > edge(a) ? b : a));
       expect(edge(at, 1) - edge(at), `${d.id} 立起来`).toBeGreaterThan(7);
       if (d.id !== 'outrigger') expect(edge(at) - edge(at, -1), `${d.id} 放平`).toBeGreaterThan(7); // 伸出去的那条腿是直的，放不平
+    }
+  });
+
+  it('停下来让人摆的那一刻，“立刃”拖得动', () => {
+    for (const d of ALL) {
+      const m = drillMotion(d);
+      if (!knobsFor(m).some((k) => k.id === 'edge')) continue;
+      const c = sampleMotion(m, stillAt(m, d.motion.kind === 'turns' ? 0.26 : 0.55));
+      const at = (edge: number) => tune(c, toTuning({ ...NO_DIAL, edge }));
+      const moved = Math.max(Math.abs(at(1).edgeL - at(-1).edgeL), Math.abs(at(1).edgeR - at(-1).edgeR));
+      expect(moved / DEG, d.id).toBeGreaterThan(12);
     }
   });
 

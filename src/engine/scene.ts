@@ -78,6 +78,8 @@ export class Hill {
   private static readonly TREE_TILE = 88;
   private static readonly STAKE_GAP = 11;
   private static readonly STAKES = 14;
+  /** 离镜头不到这么远（米）的标志杆不画 */
+  private static readonly CLEAR = 4.5;
   private static readonly PROPS = 24;
   /** 横在雪上的杖、插在雪里的短桩 */
   private readonly props: Record<Prop['kind'], InstancedMesh>;
@@ -159,6 +161,8 @@ export class Hill {
   private lastTile = NaN;
   /** 每棵树此刻的位置和大小，以及连同树影在内的包围球 */
   private readonly stand = Array.from({ length: Hill.TREES }, () => ({ tree: new Matrix4(), shadow: new Matrix4(), ball: new Sphere() }));
+  /** 每根标志杆此刻插在哪 */
+  private readonly posts = Array.from({ length: Hill.STAKES * 2 }, () => new Vector3());
   private readonly frustum = new Frustum();
   private readonly m4 = new Matrix4();
   private readonly q = new Quaternion();
@@ -196,13 +200,9 @@ export class Hill {
     const z0 = Math.floor(z / G) - Math.floor(Hill.STAKES * 0.6);
     for (let i = 0; i < Hill.STAKES; i++) {
       [-1, 1].forEach((s, k) => {
-        this.m4.compose(this.pv.set(s * this.half, 0, (z0 + i) * G), this.q, this.sv.setScalar(1));
-        this.stakes.setMatrixAt(i * 2 + k, this.m4);
-        this.discs.setMatrixAt(i * 2 + k, this.m4);
+        this.posts[i * 2 + k].set(s * this.half, 0, (z0 + i) * G);
       });
     }
-    this.stakes.instanceMatrix.needsUpdate = true;
-    this.discs.instanceMatrix.needsUpdate = true;
     this.place(z);
   }
 
@@ -224,7 +224,7 @@ export class Hill {
     }
   }
 
-  /** 镜头外的树不画。一圈九十多棵，同时看得见的不到一半 */
+  /** 镜头外的树不画：一圈九十多棵，同时看得见的不到一半。太近的标志杆也不画：侧面看时一根从镜头跟前擦过，能挡住半个画面 */
   cull(camera: PerspectiveCamera) {
     this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const { trees, shadows, at } = this.forest;
@@ -238,7 +238,17 @@ export class Hill {
     });
     trees.forEach((im, k) => (im.count = seat[k]));
     shadows.count = n;
-    [...trees, shadows].forEach((im) => (im.instanceMatrix.needsUpdate = true));
+    let k = 0;
+    for (const at of this.posts) {
+      // 远近只按镜头正前方量：侧面看时镜头和人并排走，一根杆从进画面到出画面都一样远，不会半路消失
+      const away = -this.toWorld(at.x, 0.85, at.z, this.pv).applyMatrix4(camera.matrixWorldInverse).z;
+      if (away < Hill.CLEAR) continue;
+      this.m4.compose(at, this.q, this.sv.setScalar(1));
+      this.stakes.setMatrixAt(k, this.m4);
+      this.discs.setMatrixAt(k++, this.m4);
+    }
+    this.stakes.count = this.discs.count = k;
+    [...trees, shadows, this.stakes, this.discs].forEach((im) => (im.instanceMatrix.needsUpdate = true));
   }
 
   dispose() {

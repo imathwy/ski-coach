@@ -3,10 +3,11 @@ import { useEffect, useMemo } from 'preact/hooks';
 import { ALL, aimName, drillById, drillMotion, drillsOf, easierThan, nextOf, prevOf, stageOf, videosOf } from '../content';
 import type { Drill } from '../content';
 import { faultsFor } from '../content/faults';
+import { stepBack } from '../content/easier';
 import { sourceById } from '../content/sources';
 import { EN, t } from '../lang';
-import { BASE, link } from '../router';
-import { Dial, KNOBS, NO_DIAL, judge, knobsFor, toTuning } from '../session/coach';
+import { BASE, backAt, link } from '../router';
+import { Dial, KNOBS, NO_DIAL, judge, knobsFor, stillAt, toTuning } from '../session/coach';
 import { unfinished } from '../session/session';
 import { stock } from '../session/voice';
 import { WHO, markRun, openRun, progress, saveProgress, statusOf, today } from '../store/progress';
@@ -16,6 +17,7 @@ import { Look, Player, runLook } from '../ui/Player';
 import { Fix, Runs, stepId } from '../ui/Runs';
 import { Slider } from '../ui/Slider';
 import { Tabs } from '../ui/Tabs';
+import { useStored } from '../ui/useStored';
 
 type Tab = 'how' | 'cues' | 'wrong' | 'tune';
 const TABS: [Tab, string][] = [
@@ -71,10 +73,9 @@ function Learn({ d }: { d: Drill }) {
   const playing = useSignal(false);
   /** 今天滑到一半：点“上雪练”会接着滑，停在哪一步由那边说 */
   const going = useSignal(false);
-  useEffect(() => {
-    going.value = unfinished(today())?.drill === d.id;
-  }, [d]);
-  const knobs = useMemo(() => knobsFor(drillMotion(d)), [d]);
+  useStored(() => (going.value = unfinished(today())?.drill === d.id), d);
+  const knobs = useMemo(() => knobsFor(drillMotion(d), d.downhill), [d]);
+  const still = useMemo(() => stillAt(drillMotion(d), d.motion.kind === 'turns' ? 0.26 : 0.55), [d]);
   const tuning = useMemo(() => toTuning(dial.value), [dial.value]);
 
   const verdict = judge(dial.value, knobs, knob.value);
@@ -126,17 +127,20 @@ function Learn({ d }: { d: Drill }) {
   };
   // 预先生成的页面都是“怎么做”，接上以后再换。写着第几步的（退回来只练那一步），就翻到那一步
   useEffect(() => {
-    const read = () => {
+    const read = (scroll = true) => {
       const at = location.hash.slice(1);
       const i = d.runs.findIndex((_, n) => stepId(d, n) === at);
       go(TABS.find(([t]) => t === at)?.[0] ?? 'how');
       if (i < 0) return;
       show(i);
-      reveal(i, 'start');
+      if (scroll) reveal(i, 'start');
     };
-    read();
-    window.addEventListener('hashchange', read);
-    return () => window.removeEventListener('hashchange', read);
+    const y = backAt;
+    read(y === null);
+    if (y !== null) requestAnimationFrame(() => window.scrollTo(0, y));
+    const moved = () => read();
+    window.addEventListener('hashchange', moved);
+    return () => window.removeEventListener('hashchange', moved);
   }, []);
 
   // 开了语音的，在这里看动作时就把声音下好，到了山上不一定有信号。等几秒再下，先让给 3D 画面
@@ -178,7 +182,7 @@ function Learn({ d }: { d: Drill }) {
           drill={d}
           look={look}
           playing={playing}
-          freeze={tab.value === 'tune' ? (d.motion.kind === 'turns' ? 0.26 : 0.55) : null}
+          freeze={tab.value === 'tune' ? still : null}
           slim={tab.value === 'tune'}
           onWrong={tab.value === 'wrong' ? (on) => (showWrong.value = on) : undefined}
         >
@@ -234,26 +238,30 @@ function Learn({ d }: { d: Drill }) {
                 onward={run.value !== null && run.value + 1 < d.runs.length ? t('看下一步', 'Next step') : t('对一遍过关标准', 'Go to the checklist')}
                 onNext={onward}
                 onMark={(i, on) => saveProgress(markRun(progress.peek(), d, i, on, today()))}
-                back={(i) =>
-                  i > 0 ? (
+                back={(i) => {
+                  if (!i)
+                    return (
+                      easier && (
+                        <a class="step-back" href={link.easier(easier)}>
+                          {t(`还是不行，退回${easier.name}`, `Still stuck? Go back to ${easier.name}`)}
+                        </a>
+                      )
+                    );
+                  const no = stepBack(d.id, i + 1);
+                  if (!no) return null;
+                  return (
                     <button
                       type="button"
                       class="step-back"
                       onClick={() => {
-                        pick(i - 1);
-                        reveal(i - 1);
+                        pick(no - 1);
+                        reveal(no - 1);
                       }}
                     >
-                      {t(`还是不行，退回第 ${i} 步`, `Still stuck? Go back to step ${i}`)}
+                      {t(`还是不行，退回第 ${no} 步`, `Still stuck? Go back to step ${no}`)}
                     </button>
-                  ) : (
-                    easier && (
-                      <a class="step-back" href={link.easier(easier)}>
-                        {t(`还是不行，退回${easier.name}`, `Still stuck? Go back to ${easier.name}`)}
-                      </a>
-                    )
-                  )
-                }
+                  );
+                }}
               />
               <a class="btn-snow btn-snow-big" href={link.go(d.id)}>
                 {going.value ? t('接着刚才的地方滑', 'Keep going') : from > 0 ? t(`上雪，接着练第 ${from + 1} 步`, `Ski it from step ${from + 1}`) : log && from < 0 ? t('上雪，再练一遍', 'Ski it again') : t('上雪，从第 1 步开始', 'Ski it from step 1')}

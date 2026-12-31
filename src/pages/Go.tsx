@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { ALL, STAGES, drillById, drillIn, drillsOf, easierThan, nextOf, stageOf } from '../content';
 import type { Drill } from '../content';
-import { STEP_BACK } from '../content/easier';
+import { stepBack } from '../content/easier';
 import { EN, t } from '../lang';
 import { link } from '../router';
 import { Lit, buzz, canSpeak, canStayLit, hush, inApp, keepAwake, openPlayer, play } from '../session/device';
@@ -33,6 +33,20 @@ const Named = ({ text }: { text: string }) => {
       <a href={link.drill(other.id)}>{name}</a>
       {after}
     </>
+  );
+};
+
+/** 先练“平地滑行”第 3 步：一行放不下，就在引号后面折，“第 3 步”不拆开 */
+const Whole = ({ children }: { children: string }) => {
+  const at = EN ? 0 : children.indexOf('”') + 1;
+  return at && at < children.length ? (
+    <span>
+      {children.slice(0, at)}
+      <wbr />
+      <span class="nowrap">{children.slice(at)}</span>
+    </span>
+  ) : (
+    <span>{children}</span>
   );
 };
 
@@ -259,7 +273,10 @@ export function GoPage({ d }: { d: Drill }) {
       if (mine()) kept.value = 'yes';
     } catch (e) {
       // 念到一半换了另一个声音，不算没放出来
-      if (mine()) kept.value = (e as Error).name === 'AbortError' ? 'yes' : 'no';
+      if (!mine()) return;
+      kept.value = (e as Error).name === 'AbortError' ? 'yes' : 'no';
+      // 没下来要说的话长，别让底下的“开始”盖着
+      if (kept.value === 'no') requestAnimationFrame(() => picker.current?.scrollIntoView({ block: 'center' }));
     }
   };
   const quiet = () => {
@@ -322,6 +339,7 @@ export function GoPage({ d }: { d: Drill }) {
       <>
         <H>{d.title}</H>
         <p class="lead">{t(`${d.runs.length} 步，最后连起来滑一趟。先停下来，再拿出手机。`, `${d.runs.length} steps, then one full run. Stop first, then take out your phone.`)}</p>
+        {home && !only && <p class="go-back">{t(`练完这个，再回去滑“${home.title}”。`, `Do this one first, then go back to “${home.title}.”`)}</p>}
         <p class="go-where">
           <RunLabel run={d.terrain.run} note={d.terrain.note} />
         </p>
@@ -403,7 +421,15 @@ export function GoPage({ d }: { d: Drill }) {
     body = (
       <>
         <H big>{say}</H>
-        {only ? <p class="go-back">{t(`只练这一步，做到了就回去滑“${only.title}”。`, `Just this step. Once you’ve got it, go back to “${only.title}.”`)}</p> : resumed.value && <p class="go-back">{t('接着刚才的地方。', 'Picking up where you left off.')}</p>}
+        {only ? (
+          <p class="go-back">
+            {runNo <= s.value.only!
+              ? t(`从这一步练到第 ${s.value.only! + 1} 步，再回去滑“${only.title}”。`, `Work from here up to step ${s.value.only! + 1}, then go back to “${only.title}.”`)
+              : t(`只练这一步，做到了就回去滑“${only.title}”。`, `Just this step. Once you’ve got it, go back to “${only.title}.”`)}
+          </p>
+        ) : (
+          resumed.value && <p class="go-back">{t('接着刚才的地方。', 'Picking up where you left off.')}</p>
+        )}
         {watch ? (
           <p class="lead">
             <b>{t('这一次只盯一条', 'Just watch one thing this time')}</b>
@@ -551,11 +577,11 @@ export function GoPage({ d }: { d: Drill }) {
     );
   } else if (screen === 'fix') {
     const w = why();
-    /** 退到第几步（从 1 数）。多半是上一步；上一步反而更难的，退得更远 */
-    const prev = STEP_BACK[d.id]?.[runNo] ?? runNo - 1;
+    /** 退到第几步（从 1 数）。多半是上一步；上一步反而更难的，退得更远；0 是没得退 */
+    const prev = stepBack(d.id, runNo);
     /** 连着两次没做到，先劝退一步：同一个练习的上一步，或者更简单的那个练习。整条路线的第一步没得退 */
     const easier = easierThan(d);
-    const tired = s.value.misses >= 2 && (runNo > 1 || !!easier);
+    const tired = s.value.misses >= 2 && (runNo > 1 ? prev > 0 : !!easier);
     /** 改法就是先去练另一个动作 */
     const other = w && drillIn(w.fix);
     body = (
@@ -564,8 +590,8 @@ export function GoPage({ d }: { d: Drill }) {
         <p class="lead">{w ? t(`多半是这样：${w.why}`, `Most likely: ${w.why}`) : t('说不出原因也没关系。先慢下来，让动作有时间做完。', 'It’s fine if you can’t say why. Slow down first, so the move has time to finish.')}</p>
         {tired && (
           <p class="go-note">
-            <b>{t('连着两次没做到，退一步反而更快。', 'Missed it twice? Going back a step is faster. ')}</b>
-            {t('退回去做顺了，再回来滑这一步。', 'Get that smooth, then come back to this step.')}
+            <b>{t('连着两次没做到，退一步反而更快。', 'Two misses? Stepping back is faster. ')}</b>
+            {t('退回去做顺了，再回来滑这一步。', 'Get that smooth, then come back.')}
           </p>
         )}
         <p class="go-links">
@@ -612,7 +638,7 @@ export function GoPage({ d }: { d: Drill }) {
       <>
         {easier && (
           <a class="go-main" href={link.go(easier.drill.id)} onClick={leave(easier.drill, easier.run)}>
-            {t(`先练${easier.name}`, `Go to ${easier.name}`)}
+            <Whole>{t(`先练${easier.name}`, `Go to ${easier.name}`)}</Whole>
           </a>
         )}
         {again}

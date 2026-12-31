@@ -82,8 +82,14 @@ export const EASIER: Record<string, [drill: string, step: number] | null> = {
   'short-carve': ['railroad', 1],
 };
 
-/** 同一个练习里没做到，退一步。上一步反而更难的，写明退到第几步：[练习][第几步] → 第几步（都从 1 数） */
+/**
+ * 同一个练习里没做到，退一步。上一步反而更难的，写明退到第几步：[练习][第几步] → 第几步（都从 1 数）。
+ * 写 0 的，前面几步练的是另一回事，退回去没用：就在这一步上换个做法
+ */
 export const STEP_BACK: Record<string, Record<number, number>> = {
+  glide: { 3: 0, 4: 0 }, // 挪板头、摔倒再站起来，和单板滑、推着滑都不相干
   cradle: { 4: 2 }, // 第 3 步弯更小、腿更快
   'slip-set': { 3: 1 }, // 第 2 步要会点杖
 };
+/** 第 no 步没做到，退回第几步。0 是没得退 */
+export const stepBack = (id: string, no: number): number => STEP_BACK[id]?.[no] ?? no - 1;

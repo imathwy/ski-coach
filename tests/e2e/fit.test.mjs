@@ -46,6 +46,36 @@ describe('矮屏', { concurrency: JOBS.length }, () => {
     await ctx.close();
   });
 
+  it('系统字号调大三成：换视角的按钮不和“慢放”叠在一起', async () => {
+    const { page, ctx } = await open('d/stork/');
+    await page.addStyleTag({ content: 'html{font-size:130%}' });
+    for (const width of [320, 360, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      const bad = await page.evaluate(() => {
+        const slow = document.querySelector('.speed').getBoundingClientRect();
+        return [...document.querySelectorAll('.views button')].filter((x) => ((r) => r.right > slow.left + 1 && r.bottom > slow.top + 1 && r.top < slow.bottom - 1)(x.getBoundingClientRect())).map((x) => x.textContent);
+      });
+      assert.deepEqual(bad, [], `${width} 宽`);
+    }
+    await ctx.close();
+  });
+
+  it('上雪：连着两次没做到那一屏，小手机上也不用滚动就看得到“不像我的情况”和“先往下练”', async () => {
+    const { page, ctx } = await open('about/', { viewport: { width: 375, height: 553 } });
+    // 改法、原因最长的几步
+    for (const [id, step, runs, pass] of [['wedge-turn', 1, 4, 3], ['garland', 3, 3, 3], ['one-foot', 1, 3, 3], ['cradle', 4, 4, 3], ['pole-plant', 1, 3, 3], ['wedge-stop', 2, 4, 3]]) {
+      await page.evaluate(
+        (s) => localStorage.setItem('yitang.session', JSON.stringify({ warm: null, screen: 'fix', mistake: 'run', misses: 2, passed: false, day: new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10), ...s })),
+        { drill: id, step: step - 1, answers: Array(runs).fill(null), ticks: Array(pass).fill(false) },
+      );
+      await page.goto(`${env.site.url}go/${id}/`);
+      await page.waitForSelector('.go-fix');
+      await page.evaluate(() => document.fonts.ready);
+      await fits(page, '.go-links', `${id} 第 ${step} 步`);
+    }
+    await ctx.close();
+  });
+
   it('首页：小屏、横屏，第一屏就看得到“上雪练”，两个按钮并排', async () => {
     const { page, ctx } = await open('');
     const bad = [];
@@ -94,7 +124,8 @@ describe('矮屏', { concurrency: JOBS.length }, () => {
     const { page, ctx } = await open('about/');
     for (const id of ['stork-bar', 'inside-foot', 'one-foot', 'skate']) {
       await page.goto(`${env.site.url}d/${id}/`);
-      await page.locator('.run-name').first().click();
+      // 只看排版，直接触发点击，不等按钮停稳：机器忙的时候等不到
+      await page.locator('.run-name').first().dispatchEvent('click');
       await page.locator('.now').waitFor();
       for (const [width, height] of [...SIZES, [740, 360], [768, 1024], [1024, 768]]) {
         await page.setViewportSize({ width, height });

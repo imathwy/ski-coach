@@ -313,6 +313,24 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await ctx.close();
   });
 
+  it('小人还没来就拖进度：黄点跟着走，小人来了停在那儿', async () => {
+    const { page, ctx } = await open('about/', { serviceWorkers: 'block' });
+    let let3D;
+    const gate = new Promise((ok) => (let3D = ok));
+    await page.route('**/stage-*.js', async (r) => {
+      await gate;
+      await r.continue();
+    });
+    await page.goto(`${env.site.url}d/cradle/`);
+    await page.locator('.rail input').fill('600');
+    assert.equal(await page.locator('.dot').evaluate((x) => x.style.left), '60%');
+    let3D();
+    await ready(page);
+    assert.equal(await page.locator('.rail input').inputValue(), '600');
+    assert.equal(await page.locator('.play').getAttribute('aria-label'), '播放');
+    await ctx.close();
+  });
+
   it('脚本一直没到：过几秒说一声，给出重新打开的路；正常时不出现', async () => {
     const { page, ctx } = await open('d/cradle/', { serviceWorkers: 'block' });
     assert.equal(await page.locator('#waiting').count(), 0);

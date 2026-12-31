@@ -71,13 +71,13 @@ export const MORE_STORK: Drill[] = [
     runs: [
       {
         focus: '不用杖，走 20 步', how: '平地上不撑杖，只靠脚蹬，走 20 步。',
-        dose: '2 趟', check: '每一步都滑出去了一段？',
+        dose: '2 次', check: '每一步都滑出去了一段？',
         stuck: { why: '板子是平的，一蹬就往后滑空。', fix: '蹬的那只脚往内刃上倾，踩住了再推。' },
         demo: { clip: { ...SKATE, poles: false, slope: 0, speed: 2.6 } },
       },
       {
         focus: '一只脚站久一点', how: '每蹬一下，都在新的脚上数“一、二”再换。',
-        dose: '3 趟', check: '数到二的时候，另一只脚还没落地？',
+        dose: '20 步，3 次', check: '数到二的时候，另一只脚还没落地？',
         stuck: { why: '重心没有移过去，只好赶紧落脚。', fix: '蹬完以后，胯移到站着的那只脚正上方。', see: 0 },
         demo: { clip: skating(3.6, 3.1, 15) },
       },
