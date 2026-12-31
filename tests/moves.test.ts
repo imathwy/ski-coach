@@ -364,6 +364,29 @@ describe('“看起来”写了什么下场，小人就演出什么下场', () =
   });
 });
 
+describe('放着不管，播多久都还在雪道上', () => {
+  const cycles = ALL.flatMap((d) => [
+    [d.title, drillMotion(d)] as const,
+    ...d.runs.map((_, i) => [`${d.title}第 ${i + 1} 步`, runMotion(d, i)] as const),
+    ...d.mistakes.map((k, i) => [`${d.title}，${k.name}`, mistakeMotion(d, i)] as const),
+  ]).filter(([, m]) => m.loop === 'cycle');
+  // 左右弯不一样大的，每圈往旁边偏一点，雪道跟着斜过去就行。横着滑个不停的，树和标志杆跟不上，要改成滑一段再重来
+  it.each(cycles)('%s：每一圈往旁边偏的，不到往山下滑的四分之一', (_, m) => {
+    expect(Math.abs(m.drift[0])).toBeLessThan(Math.max(0.25, Math.abs(m.drift[1]) / 4));
+  });
+  it('沙漏弯滑十圈，离雪道中线还是第一圈那么远', () => {
+    const m = step('hourglass', 1);
+    const off = (u: number) => sampleMotion(m, u).x - Hill.laneOf(m) * sampleMotion(m, u).z;
+    expect(Math.abs(m.drift[0])).toBeGreaterThan(3);
+    for (const p of span(0, 0.999)) expect(off(p + 9)).toBeCloseTo(off(p), 5);
+  });
+  it('点杖小弯第 1 步：一趟点三下，杖尖每一下都点在雪上', () => {
+    const m = step('pole-plant', 1);
+    const down = span(0, 1, 660).map((p) => pose(m, p).arm.L.poleTip[1] < 0.005);
+    expect(down.filter((x, i) => x && !down[i - 1]).length).toBe(3);
+  });
+});
+
 describe('斜滑降里踏步', () => {
   it.each([['斜滑降踏步', full('traverse-step')], ['斜滑降踏步第 1 步', step('traverse-step', 1)], ['跨步进弯第 2 步', step('skate-arc', 2)]])('%s：踏之前、踏完以后，人都踩在山下脚上', (_, m) => {
     // 往左横穿，山下脚是右脚

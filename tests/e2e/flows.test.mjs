@@ -510,7 +510,7 @@ describe('功能', { concurrency: 4 }, () => {
 
     // 停下就闭嘴；没做到再滑一次，先说怎么改
     await hold(page);
-    assert.equal(await page.evaluate(() => window.player.paused), true);
+    await page.waitForFunction(() => window.player.paused);
     await page.click('.go-no');
     await page.click('.go-main');
     await page.click('.go-main');

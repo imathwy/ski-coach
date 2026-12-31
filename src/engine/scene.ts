@@ -84,6 +84,7 @@ export class Hill {
   /** 横在雪上的杖、插在雪里的短桩 */
   private readonly props: Record<Prop['kind'], InstancedMesh>;
   private laid: Pick<Motion, 'props' | 'drift' | 'loop'> = { drift: [0, 0], loop: 'once' };
+  private lane = 0;
 
   constructor() {
     this.scene.fog = new Fog(new Color(C.sky), 26, 78);
@@ -136,6 +137,11 @@ export class Hill {
     };
   }
 
+  /** 左右弯不一样大的，每一圈都往旁边偏几米。雪道跟着斜过去：往山下一米，往旁边挪多少米。不然播上一分钟，人就滑进树林了 */
+  static laneOf(m: Pick<Motion, 'drift' | 'loop'>): number {
+    return m.loop === 'cycle' && m.drift[1] > 1 ? m.drift[0] / m.drift[1] : 0;
+  }
+
   configure(o: { slope: number; half: number; run: Run }) {
     this.tilt = o.slope * DEG;
     this.half = o.half;
@@ -148,6 +154,7 @@ export class Hill {
   /** 摆上这个动作要用的东西 */
   lay(m: Pick<Motion, 'props' | 'drift' | 'loop'>) {
     this.laid = m;
+    this.lane = Hill.laneOf(m);
     this.lastTile = NaN;
     for (const k of KINDS) this.props[k].visible = !!m.props?.some((o) => o.kind === k);
   }
@@ -189,7 +196,7 @@ export class Hill {
     this.forest.at.forEach((t, i) => {
       const one = this.stand[i];
       const zz = z - 0.62 * T + mod(t.z - (z - 0.62 * T), T);
-      const xx = t.x + Math.sign(t.x) * this.half;
+      const xx = this.lane * zz + t.x + Math.sign(t.x) * this.half;
       this.turn.setFromAxisAngle(this.sv.set(0, 1, 0), t.turn).premultiply(this.q);
       one.tree.compose(this.pv.set(xx, -0.12, zz), this.turn, this.sv.setScalar(t.s));
       one.shadow.makeScale(t.s, 1, t.s).setPosition(xx, 0.012, zz);
@@ -200,7 +207,7 @@ export class Hill {
     const z0 = Math.floor(z / G) - Math.floor(Hill.STAKES * 0.6);
     for (let i = 0; i < Hill.STAKES; i++) {
       [-1, 1].forEach((s, k) => {
-        this.posts[i * 2 + k].set(s * this.half, 0, (z0 + i) * G);
+        this.posts[i * 2 + k].set(this.lane * (z0 + i) * G + s * this.half, 0, (z0 + i) * G);
       });
     }
     this.place(z);

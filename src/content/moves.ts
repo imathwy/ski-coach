@@ -6,12 +6,14 @@ import type { ClipSpec, Key, Leg, Step, Track } from '../engine/motion';
 const each = (t: Track | undefined, f: (v: number) => number): Track | undefined =>
   t === undefined ? undefined : typeof t === 'number' ? f(t) : t.map(([p, v]): [number, number] => [p, f(v)]);
 
+const when = (t: ClipSpec['plantL'], f: (p: number) => number): ClipSpec['plantL'] => (typeof t === 'object' ? t.map(f) : t === undefined ? t : f(t));
+
 /** 动作的快慢不变，做完多站一会儿，一共 T 秒 */
 export const longer = (c: ClipSpec, T: number): ClipSpec => {
   const k = c.T / T;
   const later = (v: unknown) => (Array.isArray(v) && Array.isArray(v[0]) ? v.map(([p, x]: Key) => [p * k, x]) : v);
   const steps = c.steps?.map((x) => ({ ...x, from: x.from * k, to: x.to * k }));
-  return { ...Object.fromEntries(Object.entries(c).map(([n, v]) => [n, later(v)])), T, plantL: c.plantL && c.plantL * k, plantR: c.plantR && c.plantR * k, steps } as ClipSpec;
+  return { ...Object.fromEntries(Object.entries(c).map(([n, v]) => [n, later(v)])), T, plantL: when(c.plantL, (p) => p * k), plantR: when(c.plantR, (p) => p * k), steps } as ClipSpec;
 };
 
 /** 左右对调：同一个动作，换另一边做 */

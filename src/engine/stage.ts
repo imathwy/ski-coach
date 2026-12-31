@@ -181,8 +181,12 @@ export class Stage {
     this.wrong = null;
     this.wrongTable = null;
     this.blend = this.blendTo = 0;
+    const lane = Hill.laneOf(m);
     let half = 6;
-    for (let i = 0; i <= 60; i++) half = Math.max(half, Math.abs(m.at(i / 60).x) + 4.5);
+    for (let i = 0; i <= 60; i++) {
+      const { x, z } = m.at(i / 60);
+      half = Math.max(half, Math.abs(x - lane * z) + 4.5);
+    }
     this.hill.configure({ slope: m.slope, half, run: o.run });
     this.hill.lay(m);
     this.rig.setPolesVisible(m.poles);

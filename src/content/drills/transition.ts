@@ -160,9 +160,10 @@ export const TRANSITION: Drill[] = [
         dose: '左右各 2 次', check: '胳膊没动，只有手腕在动？',
         stuck: { why: '握得太紧，手腕动不了，只好抬胳膊。', fix: '用拇指和食指捏住，另外三根手指松开，让杖自己荡。' },
         demo: {
-          clip: { T: 2.2, loop: 'cycle', slope: 11, dir: -66, speed: 3, edge: -9, loadR: 0.24, torso: -36, torsoLean: 7, tipLead: -0.1, flex: 0.32, plantL: 0.5 },
+          // 一趟点三下。一直横着滑下去，会滑出雪道
+          clip: { T: 6.6, loop: 'once', slope: 11, dir: -66, speed: 3, edge: -9, loadR: 0.24, torso: -36, torsoLean: 7, tipLead: -0.1, flex: 0.32, plantL: [0.5 / 3, 1.5 / 3, 2.5 / 3] },
           view: 'side',
-          beats: [[0, '手留在身前'], [0.26, '手腕送出杖尖'], [0.46, '轻点'], [0.6, '手往前']],
+          beats: [0, 1, 2].flatMap((i): [number, string][] => [[i / 3, '手留在身前'], [(i + 0.26) / 3, '手腕送出杖尖'], [(i + 0.46) / 3, '轻点'], [(i + 0.6) / 3, '手往前']]),
         },
       },
       {

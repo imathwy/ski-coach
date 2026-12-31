@@ -68,9 +68,9 @@ export interface ClipSpec {
   still?: boolean;
   /** 坐倒在哪一边：0 = 站着，正数往左倒，2 左右就坐到雪上了 */
   sit?: Track;
-  /** 每个循环的点杖时刻（秒占比），右手 / 左手 */
-  plantR?: number;
-  plantL?: number;
+  /** 每个循环的点杖时刻（秒占比），右手 / 左手。点好几下的，写成一串，隔开一秒半以上 */
+  plantR?: number | readonly number[];
+  plantL?: number | readonly number[];
   /** 杖尖点在手的外侧、前方多远（米），按住几秒。不写就是换弯时那样，往前轻轻一点 */
   tap?: { out?: number; fwd?: number; stay?: number };
   /** 手臂用的转弯信号 */
@@ -361,8 +361,13 @@ export function clip(c: ClipSpec): Motion {
   const hasPoles = c.poles ?? true;
   const drift = (feet ?? path!).drift;
   /** 点一下杖：碰到雪的时候杖尖在哪，后来就一直在哪，直到收起来 */
-  const tapper = (side: Side, at: number | undefined): ((p: number, x: number, z: number) => Tap | null) => {
-    if (at === undefined || !hasPoles) return () => null;
+  const tapper = (side: Side, times: ClipSpec['plantL']): ((p: number, x: number, z: number) => Tap | null) => {
+    if (times === undefined || !hasPoles) return () => null;
+    if (typeof times !== 'number') {
+      const all = times.map((one) => tapper(side, one));
+      return (p, x, z) => all.reduce<Tap | null>((now, tap) => now ?? tap(p, x, z), null);
+    }
+    const at = times;
     const then = body(at);
     const spot = touchSpot(then, side, touchOf(arms), c.tap);
     const [wx, wz] = [then.x + spot[0], then.z + spot[1]];

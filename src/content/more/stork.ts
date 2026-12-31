@@ -57,7 +57,7 @@ export const MORE_STORK: Drill[] = [
         why: '蹬完以后，身体没有跟到新的脚上。',
         fix: '蹬完站到新的脚上，鼻子、膝盖、脚尖对成一条线，再蹬下一步。',
         view: 'front', part: 'hips',
-        clip: { bias: 0.5, torso: 0 },
+        clip: { ...skating(1.7, 1.9, 13), bias: 0.5, torso: 0 }, reroute: true,
       },
       {
         name: '腿是直的',
