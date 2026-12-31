@@ -342,7 +342,9 @@ export function StagePage({ s }: { s: Level }) {
                 <h3>{k.see}</h3>
                 <p>{k.why}</p>
                 <button type="button" class="step-back" onClick={() => leaveStuck(() => show(find(k.go, k.run), true))}>
-                  {t(`退回“${drillById(k.go)!.title}”第 ${k.run + 1} 步`, `Go back to step ${k.run + 1} of “${drillById(k.go)!.title}”`)}
+                  {find(k.go, k.run) < at.value
+                    ? t(`退回“${drillById(k.go)!.title}”第 ${k.run + 1} 步`, `Go back to step ${k.run + 1} of “${drillById(k.go)!.title}”`)
+                    : t(`去练“${drillById(k.go)!.title}”第 ${k.run + 1} 步`, `Go to step ${k.run + 1} of “${drillById(k.go)!.title}”`)}
                 </button>
                 {k.more && (
                   <button

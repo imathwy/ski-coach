@@ -74,8 +74,12 @@ describe('功能', { concurrency: 4 }, () => {
       }, id);
     await page.click('.ladder .panel > p a');
     await seen('stuck');
+    // 比正在看的那一步靠前，才叫“退回”
+    const words = () => page.locator('.stuck .step-back').allInnerTexts();
+    assert.ok((await words()).includes('退回“单脚直滑”第 3 步'));
     await page.locator('.stuck .step-back').first().click();
     assert.equal(await on(), 'one-foot-3');
+    assert.ok((await words()).includes('去练“鹤弯”第 1 步'));
     await seen('one-foot-3');
     await page.goBack();
     await seen('stuck');
