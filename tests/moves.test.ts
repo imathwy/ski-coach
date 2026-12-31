@@ -350,6 +350,11 @@ describe('“看起来”写了什么下场，小人就演出什么下场', () =
   it.each(says(/重量[^，。]*山上脚|山下那块板没有重量/))('%s｜后半段山上脚过半', (_, _right, wrong) => {
     for (const p of span(0.5, 0.95)) expect(lowerOf(pose(wrong, p)) === 'R' ? 1 - sampleMotion(wrong, p).loadR : sampleMotion(wrong, p).loadR).toBeGreaterThan(0.5);
   });
+  it.each(says(/踩平|放平了|平贴/, (k) => `${k.name}，${k.looks}`))('%s｜后半段踩着的那块板真的是平的', (_, right, wrong) => {
+    const edge = (m: Motion) => Math.max(...span(0.5, 0.95).map((p) => pose(m, p)).map((q) => Math.abs(q.ski[q.ch.loadR > 0.5 ? 'R' : 'L'].edge) / DEG));
+    expect(edge(wrong)).toBeLessThan(5);
+    expect(edge(right)).toBeGreaterThan(10);
+  });
   // 顺着板子看，人往哪边倒一眼就看出来；从板子旁边看，倒的方向正好顺着镜头，等于没倒
   it.each(ALL.flatMap((d) => d.mistakes.flatMap((k, i) => (/往山上[靠倒歪躲]|靠山|山里|贴着山|靠在山上/.test(k.name + k.looks) ? [[`${d.title}：${k.name}`, k, drillMotion(d), mistakeMotion(d, i)] as const] : []))))('%s｜镜头看得出人往山上倒', (_, k, right, wrong) => {
     const { face } = k.reroute ? wrong : right;
