@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALL, DRILLS, drillById, easierThan, stageById } from '../src/content';
-import { STEP_BACK } from '../src/content/easier';
+import { STEP_BACK, stepBack } from '../src/content/easier';
 import { ALL_PATHS, metaOf } from '../src/meta';
 import { parse } from '../src/router';
 import { Action, Session, comeBack, detour, half, reduce, restore, startSession, stepsOf, unfinished } from '../src/session/session';
@@ -102,7 +102,7 @@ describe('上雪流程', () => {
     expect(back).toMatchObject({ drill: 'one-foot', step: 2, only: 2, screen: 'ready', after: [{ drill: 'stork', run: 0 }] });
     expect(comeBack(back, DAY)).toMatchObject({ drill: 'stork', step: 0 });
     // 绕回原来那个，就不再欠它
-    expect(detour(one, 2, stork, DAY).after).toEqual([{ drill: 'one-foot', run: 2, only: 2 }]);
+    expect(detour(one, 2, stork, DAY).after).toMatchObject([{ drill: 'one-foot', run: 2, only: 2 }]);
   });
 
   it('退过来练完了：关掉页面再打开，回去的路还在；直接打开原来的练习，就接着原来那一步', () => {
@@ -122,7 +122,25 @@ describe('上雪流程', () => {
     expect(restore(JSON.stringify({ ...done, after: undefined }), oneFoot, DAY)).toBeNull();
   });
 
-  it('上一步反而更难的，退得更远', () => {
+  it('退到别的练习，没练完就按“返回”：回到刚才说改法的那一屏；退过去的那一个也还在', () => {
+    const stork = drillById('stork')!;
+    const oneFoot = drillById('one-foot')!;
+    const stuck: Session = { ...startSession(stork, null, DAY), screen: 'fix', mistake: 1, misses: 2 };
+    const out = JSON.stringify(detour(stuck, 0, oneFoot, DAY, 2));
+    expect(restore(out, stork, DAY)).toEqual(stuck);
+    expect(restore(out, oneFoot, DAY)).toMatchObject({ drill: 'one-foot', step: 2, only: 2, screen: 'ready' });
+    expect(restore(out, stork, '2027-01-10')).toBeNull();
+    // 退了两层，也一层一层地回：中间那一层还记得自己是退过来练哪一步的
+    const inner = play({ ...restore(out, oneFoot, DAY)!, screen: 'fix', mistake: 'run', misses: 2 }, null);
+    const deep = JSON.stringify(detour(inner, 2, drillById('glide')!, DAY, 2));
+    expect(restore(deep, oneFoot, DAY)).toMatchObject({ screen: 'fix', step: 2, only: 2, after: [{ drill: 'stork', mistake: 1 }] });
+    // 旧版本存下来的没记原因，写坏的不收
+    const old = { ...JSON.parse(out), after: [{ drill: 'stork', run: 0, mistake: 99 }] };
+    expect(restore(JSON.stringify(old), stork, DAY)).toMatchObject({ screen: 'fix', step: 0, mistake: 'run', misses: 2 });
+  });
+
+  it('上一步反而更难的，退得更远；前面几步练的是另一回事，就没得退', () => {
+    expect([stepBack('cradle', 4), stepBack('cradle', 3), stepBack('glide', 4), stepBack('glide', 2)]).toEqual([2, 2, 0, 1]);
     const s: Session = { ...startSession(cradle, null, DAY, 3), screen: 'fix', mistake: 'run', misses: 2 };
     expect(play(s, null, { t: 'back' })).toMatchObject({ step: 2, screen: 'ready' });
     expect(play(s, null, { t: 'back', to: 1 })).toMatchObject({ step: 1, screen: 'ready' });
@@ -130,7 +148,7 @@ describe('上雪流程', () => {
       for (const [from, to] of Object.entries(steps)) {
         expect(drillById(id)!.runs[Number(from) - 1], id).toBeTruthy();
         expect(to).toBeLessThan(Number(from));
-        expect(to).toBeGreaterThan(0);
+        expect(to).toBeGreaterThanOrEqual(0);
       }
   });
 

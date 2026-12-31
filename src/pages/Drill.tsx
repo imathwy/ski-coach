@@ -17,6 +17,7 @@ import { Look, Player, runLook } from '../ui/Player';
 import { Fix, Runs, stepId } from '../ui/Runs';
 import { Slider } from '../ui/Slider';
 import { Tabs } from '../ui/Tabs';
+import { useStored } from '../ui/useStored';
 
 type Tab = 'how' | 'cues' | 'wrong' | 'tune';
 const TABS: [Tab, string][] = [
@@ -72,9 +73,7 @@ function Learn({ d }: { d: Drill }) {
   const playing = useSignal(false);
   /** 今天滑到一半：点“上雪练”会接着滑，停在哪一步由那边说 */
   const going = useSignal(false);
-  useEffect(() => {
-    going.value = unfinished(today())?.drill === d.id;
-  }, [d]);
+  useStored(() => (going.value = unfinished(today())?.drill === d.id), d);
   const knobs = useMemo(() => knobsFor(drillMotion(d), d.downhill), [d]);
   const still = useMemo(() => stillAt(drillMotion(d), d.motion.kind === 'turns' ? 0.26 : 0.55), [d]);
   const tuning = useMemo(() => toTuning(dial.value), [dial.value]);
@@ -249,6 +248,7 @@ function Learn({ d }: { d: Drill }) {
                       )
                     );
                   const no = stepBack(d.id, i + 1);
+                  if (!no) return null;
                   return (
                     <button
                       type="button"

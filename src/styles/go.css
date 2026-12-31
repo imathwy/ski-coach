@@ -277,6 +277,15 @@ html[data-tone] {
   padding: 0.75rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
   background: var(--yellow);
 }
+/* 按钮后面还有字的时候，让人看得出来：字在边上淡掉，不齐齐地切断 */
+.go-foot::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 100%;
+  height: 1.25rem;
+  background: linear-gradient(transparent, var(--yellow));
+  pointer-events: none;
+}
 .go-main,
 .go-side {
   display: grid;
@@ -293,6 +302,9 @@ html[data-tone] {
   background: var(--pine);
   color: var(--yellow);
   font: 400 1.9rem/1.15 var(--display);
+}
+.go .nowrap {
+  white-space: nowrap;
 }
 .go-side {
   min-height: 3.5rem;
@@ -327,6 +339,9 @@ html[data-tone] {
 .go-ride .go-foot {
   background: var(--night);
   color: var(--yellow);
+}
+.go-ride .go-foot::before {
+  background: linear-gradient(transparent, var(--night));
 }
 .go-ride {
   -webkit-user-select: none;
@@ -393,14 +408,34 @@ html[data-tone] {
     font-size: min(11 * var(--vh), calc((min(100vw, 44rem) - 3rem) / var(--per) / 0.82));
   }
   .go-body {
-    padding-block: 0.5rem 0.75rem;
+    padding-block: 0.5rem 1.25rem;
   }
   .go .lead {
     margin-top: 0.75rem;
   }
+  /* 改法、原因、退一步的理由，下面还有两个小按钮：两个大按钮并排，省出一行 */
+  .go-fix h1 {
+    font-size: clamp(2rem, 9vw, 2.5rem);
+  }
+  .go-fix .go-foot {
+    grid-template-columns: 1.4fr 1fr;
+  }
+  .go-fix .go-main {
+    font-size: 1.5rem;
+    text-wrap: balance;
+  }
+  .go-fix .go-side {
+    font-size: 1.1875rem;
+  }
+  .go-pick button {
+    padding-block: 0.625rem;
+  }
   .go-note {
-    margin-top: 0.875rem;
-    padding-top: 0.75rem;
+    margin-top: 0.75rem;
+    padding-top: 0.625rem;
+  }
+  .go-links {
+    margin-top: 0.25rem;
   }
   .go-trace svg {
     width: 5.5rem;
@@ -517,7 +552,8 @@ html[lang='en'] .go {
   line-height: 1.4;
 }
 /* 带动作名字的按钮要折成两行 */
-html[lang='en'] .go-main {
+html[lang='en'] .go-main,
+html[lang='en'] .go-side {
   padding: 0.25rem 0.5rem;
   text-wrap: balance;
 }
@@ -534,6 +570,9 @@ html[lang='en'] .go-close + .go-at {
   }
   .go h1.long {
     font-size: clamp(1.75rem, 8.6vw, 2rem);
+  }
+  .go-fix h1.long {
+    font-size: clamp(1.625rem, 7.7vw, 1.875rem);
   }
 }
 @media (orientation: landscape) and (max-height: 32rem) {

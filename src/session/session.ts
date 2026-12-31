@@ -12,8 +12,8 @@ export type Step = { kind: 'warm'; drill: Drill } | { kind: 'run'; index: number
 
 export type Screen = 'start' | 'ready' | 'ride' | 'check' | 'unsure' | 'which' | 'fix' | 'pass' | 'end';
 
-/** 欠着的：哪个练习的第几步，是不是也只练那一步 */
-export type Owed = { drill: string; run: number; only?: number };
+/** 欠着的：哪个练习的第几步，是不是也只练那一步；退出来的时候，改法那一屏说的是哪个原因、没做到几次 */
+export type Owed = { drill: string; run: number; only?: number } & Partial<Pick<Session, 'mistake' | 'misses'>>;
 
 export interface Session {
   drill: string;
@@ -126,7 +126,8 @@ const at = (d: Drill, day: string, run: number, only: number | undefined, after:
 });
 /** 从第 run 步退出来，先去练另一个。only 是只练其中一步，不给就从头练 */
 export function detour(from: Session, run: number, other: Drill, day: string, only?: number): Session {
-  const after = [{ drill: from.drill, run, ...(from.only === undefined ? {} : { only: from.only }) }, ...(from.after ?? [])].filter((o) => o.drill !== other.id);
+  const { drill, mistake, misses } = from;
+  const after = [{ drill, run, mistake, misses, ...(from.only === undefined ? {} : { only: from.only }) }, ...(from.after ?? [])].filter((o) => o.drill !== other.id);
   return only === undefined ? { ...startSession(other, null, day), after } : at(other, day, only, only, after);
 }
 /** 练完了，回到退出来的那一步。再往前还欠着的，也带上 */
@@ -167,14 +168,21 @@ const OWING: Screen[] = ['start', 'end'];
 /** 这几屏问的都是某一步，热身和最后一趟没有 */
 const ABOUT_RUN: Screen[] = ['check', 'unsure', 'which', 'fix'];
 
+const known = (d: Drill, m: Session['mistake']) => m === null || m === 'run' || !!d.mistakes[m];
+
 /** 手机可能在口袋里被系统关掉页面：同一天回来，接着上次的地方。写坏的不收 */
 export function restore(raw: string | null, d: Drill, day: string): Session | null {
   if (!raw) return null;
   try {
     const { after: from, ...s } = JSON.parse(raw) as Session;
     const after = Array.isArray(from) ? from.filter((o) => drillById(o?.drill)?.runs[o.run]) : [];
-    // 退过去的那个练完了，直接打开原来的练习：接着原来那一步
-    if (s.screen === 'end' && s.drill !== d.id && after[0]?.drill === d.id && s.day === day) return comeBack({ ...s, after }, day);
+    if (s.drill !== d.id && after[0]?.drill === d.id && s.day === day) {
+      // 退过去的那个练完了，直接打开原来的练习：接着原来那一步
+      if (s.screen === 'end') return comeBack({ ...s, after }, day);
+      // 还没练完就回来了，多半是按了手机的“返回”：回到刚才说改法的那一屏
+      const [{ run, only, mistake = 'run', misses = 2 }, ...rest] = after;
+      return { ...at(d, day, run, only, rest), screen: 'fix', mistake: known(d, mistake) ? mistake : 'run', misses };
+    }
     const step = stepsOf(d, (s.warm && drillById(s.warm)) || null)[s.step];
     const ok =
       s.drill === d.id &&
@@ -188,7 +196,7 @@ export function restore(raw: string | null, d: Drill, day: string): Session | nu
       s.answers.length === d.runs.length &&
       Array.isArray(s.ticks) &&
       s.ticks.length === d.pass.length &&
-      (s.mistake === null || s.mistake === 'run' || !!d.mistakes[s.mistake]) &&
+      known(d, s.mistake) &&
       (s.only === undefined || !!d.runs[s.only]);
     return ok ? { ...s, ...(after.length ? { after } : {}) } : null;
   } catch {

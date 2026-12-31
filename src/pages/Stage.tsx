@@ -162,6 +162,7 @@ export function StagePage({ s }: { s: Level }) {
     const { drill, run } = rungs[i];
     if (run > 0) {
       const no = stepBack(drill.id, run + 1);
+      if (!no) return null;
       return (
         <button type="button" class="step-back" onClick={() => show(find(drill.id, no - 1), true)}>
           {t(`还是不行，退回第 ${no} 步`, `Still stuck? Go back to step ${no}`)}

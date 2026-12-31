@@ -16,6 +16,7 @@ import { Close, Pause, Play } from '../ui/icons';
 import { RunLabel, RunSign, StatusTag, TraceMark } from '../ui/marks';
 import { traceGlyph } from '../ui/trace';
 import { Slider } from '../ui/Slider';
+import { useStored } from '../ui/useStored';
 import { Viewer } from '../ui/Viewer';
 import { Zh } from '../ui/Zh';
 
@@ -102,8 +103,9 @@ function Hero() {
   };
   const show = (s: Stage, l: Level) => s.setLive({ ...TURN, ...l.demo }, { run: l.run, slope: l.demo.slope ?? TURN.slope });
 
+  // 没练完的那个
+  useStored(() => (rest.value = findRest()));
   useEffect(() => {
-    rest.value = findRest();
     playing.value = !matchMedia('(prefers-reduced-motion: reduce)').matches;
     const wide = matchMedia('(min-width: 60rem)');
     const place = () => stage.current?.setShift(wide.matches ? 0.19 : 0, 0.02);

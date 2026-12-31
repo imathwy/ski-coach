@@ -747,6 +747,15 @@ describe('功能', { concurrency: 4 }, () => {
     await page.goto(new URL('../../', page.url()).href);
     await page.waitForSelector('.next-how:has-text("今天没滑完")');
     assert.match(await text(page, '.next-drill'), /鹤弯[\s\S]*第 2 步/);
+    // 别的标签页接着滑，滑到了第 3 步：这里跟着变
+    const other = await ctx.newPage();
+    await other.goto(`${env.site.url}go/stork/`);
+    await other.click('.go-ready .go-side:has-text("跳过")');
+    assert.match(await text(other, '.go-at'), /第 3 步/);
+    await page.waitForFunction(() => /鹤弯[\s\S]*第 3 步/.test(document.querySelector('.next-drill').innerText));
+    await other.click('.go-prev');
+    await other.close();
+    await page.waitForFunction(() => /鹤弯[\s\S]*第 2 步/.test(document.querySelector('.next-drill').innerText));
     await page.click('.next-act .btn-snow');
     await page.waitForSelector('.go-ready');
     assert.match(await text(page, '.go-at'), /第 2 步/);
@@ -937,12 +946,29 @@ describe('功能', { concurrency: 4 }, () => {
     await page.waitForFunction(() => location.pathname.endsWith('/go/one-foot/'));
     await page.waitForSelector('.go-ready');
     assert.match(await text(page, '.go-at'), /第 3 步/);
-    assert.match(await text(page, '.go-back'), /回去滑“鹤弯”/);
+    assert.equal(await text(page, '.go-back'), '只练这一步，做到了就回去滑“鹤弯”。');
+    // 按手机的“返回”，回到刚才说改法的那一屏；再往前，退过来的还在
+    await page.goBack();
+    await page.waitForSelector('.go-fix');
+    assert.equal(await text(page, '.go-foot .go-main'), '先练“单脚直滑”第 3 步');
+    await page.goForward();
+    await page.waitForSelector('.go-ready');
+    assert.match(await text(page, '.go-at'), /“单脚直滑”第 3 步/);
+    // 退过来的这一步还是不行，再退一步：说清楚要练到哪一步才回去
+    await miss(page);
+    await page.click('.go-main');
+    await miss(page);
+    await page.click('.go-foot .go-main');
+    assert.match(await text(page, '.go-at'), /“单脚直滑”第 2 步/);
+    assert.equal(await text(page, '.go-back'), '从这一步练到第 3 步，再回去滑“鹤弯”。');
     // 做到了就回去，接着刚才没做到的那一步
-    await settled(page);
-    await page.click('.go-main');
-    await hold(page);
-    await page.click('.go-main');
+    for (const n of [2, 3]) {
+      await settled(page);
+      assert.match(await text(page, '.go-at'), new RegExp(`第 ${n} 步`));
+      await page.click('.go-main');
+      await hold(page);
+      await page.click('.go-main');
+    }
     assert.equal(await text(page, '.go-end .go-main'), '回去滑“鹤弯”');
     // 手机把页面关了再打开，回去的路还在；首页也说接着滑原来那个
     await page.reload();
@@ -972,7 +998,27 @@ describe('功能', { concurrency: 4 }, () => {
     await miss(first.page);
     assert.equal(await text(first.page, '.go-foot .go-main'), '再滑这一步');
     assert.equal(await first.page.locator('.go-note').count(), 0);
+    // 摔倒再站起来，和前面几步不相干，也没得退
+    for (let n = 2; n <= 4; n++) await first.page.click('.go-side:has-text("往下练"), .go-ready .go-side:has-text("跳过")');
+    assert.match(await text(first.page, '.go-at'), /第 4 步/);
+    await miss(first.page);
+    await first.page.click('.go-main');
+    await miss(first.page);
+    assert.equal(await text(first.page, '.go-foot .go-main'), '再滑这一步');
+    assert.equal(await first.page.locator('.go-note').count(), 0);
     await first.ctx.close();
+
+    // 退回去要把整个练习练完的，开始页就说清楚练完回哪
+    const whole = await open('go/cradle/');
+    await whole.page.click('.go-main');
+    await miss(whole.page);
+    await whole.page.click('.go-main');
+    await miss(whole.page);
+    await whole.page.click('.go-foot .go-main');
+    await whole.page.waitForSelector('.go-start');
+    assert.equal(await text(whole.page, 'h1'), '平行式中弯');
+    assert.equal(await text(whole.page, '.go-back'), '练完这个，再回去滑“双手抱杖弯”。');
+    await whole.ctx.close();
   });
 
   it('上雪：改法叫人先练别的动作，就给那个动作的入口；自己挑过的原因，再没做到时还记得', async () => {
