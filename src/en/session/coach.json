@@ -5,7 +5,7 @@
   "上身跟着转了": "Chest followed the skis",
   "下一个弯得先把上身转回来，自然慢半拍。": "It has to turn back before the next turn, so you’re always half a beat late.",
   "拧得太多了": "Twisted too far",
-  "弯越大，上身越可以跟着走一点。只有小弯才需要一直正对山下。": "The longer the turn, the more your upper body can follow. Only short turns keep it facing downhill.",
+  "示范这个角度就够了。再往外拧，腰会别住，腿反而转不动。": "The demo angle is plenty. Twist further and your back locks up, so your legs can’t turn.",
   "立刃": "Edge angle",
   "放平": "Flat",
   "立起来": "On edge",
@@ -31,11 +31,13 @@
   "整个人倒": "Leaning",
   "上身留住": "Folded",
   "倒进弯里了": "Falling into the turn",
-  "重量落到了内脚上，外脚一松就会滑倒。": "Your weight is on the inside foot. If the outside foot lets go, you’ll fall.",
+  "上身倒到内脚那边，外脚就压不实，一松就会滑倒。": "Your upper body is over the inside foot, so the outside ski can’t hold. Once it lets go, down you go.",
   "腰折过头了": "Folded over too far",
   "上身停在外脚上方就够了。再折，腿就倒不下去。": "Upper body over the outside foot is enough. Fold more, and your legs can’t tip in.",
   "这样站得住": "You’re in balance",
   "和示范差得不多。再往两头拖，看看多到什么程度会出问题。": "Close to the demo. Drag further either way to see how far is too far.",
   "这是示范动作": "This is the demo",
-  "拖动下面任何一条，小人会跟着变。": "Drag any slider below and the 3D skier changes with it."
+  "拖动下面任何一条，小人会跟着变。": "Drag any slider below and the 3D skier changes with it.",
+  "对，胸口就朝着山下": "Yes, chest downhill",
+  "这个练习从头到尾都这样，只有腿在下面转。": "In this drill it stays that way the whole time. Only your legs turn underneath."
 }

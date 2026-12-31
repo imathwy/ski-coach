@@ -9,6 +9,8 @@ interface Limit {
   at: number;
   say: string;
   why: string;
+  /** 拖到这里不是错，正是这个练习要的 */
+  right?: true;
 }
 export interface Knob {
   id: keyof Tuning;
@@ -35,7 +37,7 @@ export const KNOBS: Knob[] = [
     view: 'top',
     part: 'chest',
     tooLow: { at: -0.4, say: '上身跟着转了', why: '下一个弯得先把上身转回来，自然慢半拍。' },
-    tooHigh: { at: 0.75, say: '拧得太多了', why: '弯越大，上身越可以跟着走一点。只有小弯才需要一直正对山下。' },
+    tooHigh: { at: 0.75, say: '拧得太多了', why: '示范这个角度就够了。再往外拧，腰会别住，腿反而转不动。' },
   },
   {
     id: 'edge',
@@ -78,7 +80,7 @@ export const KNOBS: Knob[] = [
     range: [-1, 1],
     view: 'front',
     part: 'hips',
-    tooLow: { at: -0.4, say: '倒进弯里了', why: '重量落到了内脚上，外脚一松就会滑倒。' },
+    tooLow: { at: -0.4, say: '倒进弯里了', why: '上身倒到内脚那边，外脚就压不实，一松就会滑倒。' },
     tooHigh: { at: 0.75, say: '腰折过头了', why: '上身停在外脚上方就够了。再折，腿就倒不下去。' },
   },
 ];
@@ -103,28 +105,41 @@ export interface Verdict {
 /** 教练一次只说一件事：刚拖的那条过头了就说它，不然挑超出最多的 */
 export function judge(d: Dial, knobs: Knob[] = KNOBS, last: keyof Tuning | null = null): Verdict {
   let worst: { over: number; limit: Limit; id: keyof Tuning } | null = null;
+  let right: Limit | null = null;
   let moved = false;
   for (const k of knobs) {
     const v = d[k.id];
     if (Math.abs(v) > 0.02) moved = true;
     const limit = v < 0 ? k.tooLow : k.tooHigh;
     const over = (Math.abs(v) - Math.abs(limit.at)) / (1 - Math.abs(limit.at));
-    if (over >= 0 && (!worst || k.id === last || (worst.id !== last && over > worst.over))) worst = { over, limit, id: k.id };
+    if (over >= 0 && limit.right) right = limit;
+    else if (over >= 0 && (!worst || k.id === last || (worst.id !== last && over > worst.over))) worst = { over, limit, id: k.id };
   }
   if (worst) return { ok: false, say: worst.limit.say, why: worst.limit.why, knob: worst.id };
+  if (right) return { ok: true, say: right.say, why: right.why, knob: null };
   return moved
     ? { ok: true, say: '这样站得住', why: '和示范差得不多。再往两头拖，看看多到什么程度会出问题。', knob: null }
     : { ok: true, say: '这是示范动作', why: '拖动下面任何一条，小人会跟着变。', knob: null };
 }
 
-/** 这个动作里真正起作用的旋钮：直滑没有立刃和反弓可调 */
+/** 示范里胸口本来就一直朝着山下的（抱杖弯、小弯），拖到头也没有拧过头 */
+const FACING: Limit = { at: 0.75, say: '对，胸口就朝着山下', why: '这个练习从头到尾都这样，只有腿在下面转。', right: true };
+
+/** 这个动作里真正起作用的旋钮：直滑没有立刃和反弓可调。站内脚的练习不给反弓：往弯里倒的那句评语，说的是站外脚 */
 export function knobsFor(m: Motion): Knob[] {
   let turn = 0;
+  let chest = 0;
   let edge = 0;
+  let inside = 0;
   for (let i = 0; i <= 40; i++) {
     const c = m.at(i / 40);
+    const e = Math.abs(c.edgeL + c.edgeR) / 2;
     turn = Math.max(turn, Math.abs(c.yawL + c.yawR) / 2);
-    edge = Math.max(edge, Math.abs(c.edgeL + c.edgeR) / 2);
+    chest = Math.max(chest, Math.abs(c.torsoYaw));
+    edge = Math.max(edge, e);
+    if (e > 8 * DEG) inside += (c.lean > 0 ? 1 - c.loadR : c.loadR) - 0.6;
   }
-  return KNOBS.filter((k) => (k.id === 'sep' ? turn > 20 * DEG : k.id === 'edge' || k.id === 'ang' ? edge > 8 * DEG : true));
+  return KNOBS.filter((k) => (k.id === 'sep' ? turn > 20 * DEG : k.id === 'edge' ? edge > 8 * DEG : k.id === 'ang' ? edge > 8 * DEG && inside <= 0 : true)).map((k) =>
+    k.id === 'sep' && chest < turn / 3 ? { ...k, tooHigh: FACING } : k,
+  );
 }

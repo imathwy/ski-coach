@@ -34,6 +34,40 @@ describe('自己摆一摆', () => {
     expect(ids('cradle')).toEqual(['sep', 'edge', 'flex', 'fore', 'ang']);
   });
 
+  it('示范里胸口一直朝着山下的，拖到头不算拧过头；别处有错照样先说错', () => {
+    const say = (id: string, dial: Partial<typeof NO_DIAL>) => judge({ ...NO_DIAL, ...dial }, knobsFor(drillMotion(drillById(id)!)), 'sep');
+    for (const id of ['cradle', 'pole-behind', 'window', 'short-turn', 'stork-bar']) expect(say(id, { sep: 1 }).ok, id).toBe(true);
+    for (const id of ['parallel', 'carve', 'stork']) expect(say(id, { sep: 1 }).ok, id).toBe(false);
+    expect(say('cradle', { sep: 1, fore: -1 })).toMatchObject({ ok: false, knob: 'fore' });
+  });
+
+  it('整个人倒进弯里，重量真的往内脚跑；本来就站内脚的练习，不拿这句话说人', () => {
+    const inside = (id: string, ang: number) => {
+      const m = drillMotion(drillById(id)!);
+      const c = tune(sampleMotion(m, 0.27), toTuning({ ...NO_DIAL, ang }));
+      return c.lean > 0 ? 1 - c.loadR : c.loadR;
+    };
+    expect(inside('parallel', 0)).toBeLessThan(0.3);
+    expect(inside('parallel', -1)).toBeGreaterThan(0.55);
+    expect(inside('stork', -1)).toBe(inside('stork', 0));
+    for (const id of ['inside-ski', 'outrigger']) expect(knobsFor(drillMotion(drillById(id)!)).map((k) => k.id), id).not.toContain('ang');
+  });
+
+  it('拖“立刃”，连着滑的弯里，外侧板真的放平、立起来', () => {
+    for (const d of ALL) {
+      const m = drillMotion(d);
+      if (!['turns', 'line'].includes(d.motion.kind) || !knobsFor(m).some((k) => k.id === 'edge')) continue;
+      const edge = (p: number, v = 0) => {
+        const q = solvePose(tune(sampleMotion(m, p), toTuning({ ...NO_DIAL, edge: v })));
+        return Math.abs(q.ski[q.outer].edge) / DEG;
+      };
+      // 板子立得最多的那一刻
+      const at = Array.from({ length: 40 }, (_, i) => i / 40).reduce((a, b) => (edge(b) > edge(a) ? b : a));
+      expect(edge(at, 1) - edge(at), `${d.id} 立起来`).toBeGreaterThan(7);
+      if (d.id !== 'outrigger') expect(edge(at) - edge(at, -1), `${d.id} 放平`).toBeGreaterThan(7); // 伸出去的那条腿是直的，放不平
+    }
+  });
+
   it('旋钮真的改变姿势，而且怎么调都摆得出来', () => {
     const m = drillMotion(drillById('carve')!);
     const at = (dial: Partial<typeof NO_DIAL>) => solvePose(tune(sampleMotion(m, 0.27), toTuning({ ...NO_DIAL, ...dial })));

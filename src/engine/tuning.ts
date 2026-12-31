@@ -23,11 +23,21 @@ export function tune(c: Channels, t: Tuning): Channels {
   const o = { ...c };
   o.torsoYaw = c.torsoYaw + (t.sep > 0 ? -c.torsoYaw * t.sep : (yaw * 1.12 - c.torsoYaw) * -t.sep);
   o.headYaw = c.headYaw + (o.torsoYaw - c.torsoYaw) * 0.6;
-  const e = t.edge * DEG * s;
-  o.edgeL += e;
-  o.edgeR += e;
+  // 立刃：每块板往自己咬住的那一边加减，八字里两块板方向相反；放平也不会翻到另一条刃上
+  const more = (edge: number) => t.edge * DEG * clamp(edge / (12 * DEG), -1, 1);
+  const [eL, eR] = [more(c.edgeL), more(c.edgeR)];
+  o.edgeL += eL;
+  o.edgeR += eR;
+  // 连着滑的弯，身体倾多少由平衡说了算。这里要是也跟着倾，解平衡时会连立刃一起拉回去；多出来的立刃靠膝盖往弯里顶
+  const e = ((eL + eR) / 2) * (1 - c.follow);
   o.lean += e;
   o.torsoLean = c.torsoLean + e * 0.35 + (t.ang > 0 ? -t.ang * 16 * DEG * s : (c.lean - c.torsoLean) * -t.ang);
+  // 整个人倒进弯里，重量就往内脚跑。内脚抬着的，没地方跑
+  if (t.ang < 0 && c.liftL + c.liftR < 0.02) {
+    const load = (now: number) => now + (0.5 - 0.15 * Math.sign(s) - now) * -t.ang * Math.abs(s);
+    o.loadR = load(c.loadR);
+    o.bias = load(c.bias);
+  }
   o.flex = clamp(c.flex + t.flex, 0, 1);
   o.fore = c.fore + t.fore;
   return o;
