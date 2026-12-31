@@ -25,6 +25,18 @@ describe('内脚先倾，第 1 步', () => {
   });
 });
 
+describe('内脚先倾，转弯的时候', () => {
+  /** 往左弯里，内侧小腿比外侧多倾多少度 */
+  const ahead = (m: Motion, p: number) => (pose(m, p).ski.L.edge - pose(m, p).ski.R.edge) / DEG;
+  it.each([['连着滑', full('phantom'), 0.05, 12, 0.25], ['第 2 步', step('phantom', 2), 0.2, 5, 0.44]] as const)('%s：起弯时内侧先倾，到弯中外侧跟上，两条小腿差不多一样斜', (_, m, start, lead, mid) => {
+    expect(ahead(m, start)).toBeGreaterThan(lead);
+    for (const p of span(mid, mid + 0.15)) {
+      expect(ahead(m, p)).toBeGreaterThan(0);
+      expect(ahead(m, p)).toBeLessThan(10);
+    }
+  });
+});
+
 describe('鹤弯', () => {
   it.each([['鹤弯', full('stork')], ['抱杖鹤弯', full('stork-bar')], ['抬板头', step('lift-ways', 3)]])('%s：重量先到外脚，再抬内脚；抬起来以后两只靴子收近', (_, m) => {
     // 左弯，外脚是右脚

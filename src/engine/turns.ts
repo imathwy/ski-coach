@@ -19,6 +19,8 @@ export interface Inside {
   lift: number;
   /** 抬着的时候，脚踝再往小脚趾那一侧倾多少度 */
   tip?: number;
+  /** 0..1：弯转起来，外侧跟上了，多倾的那几度还留几成 */
+  keep?: number;
   /** 不是一直抬着，而是一下一下点雪，半个循环点几下 */
   taps?: number;
   /** 0..1：点下去的时候，重量跟着踩过去几成（错误动作用） */
@@ -37,7 +39,7 @@ export interface Inside {
   /** 0..1：这个动作做到几成。首页换级别时用来渐变 */
   mix?: number;
 }
-const INSIDE = { tail: 0, tip: 0, taps: 0, stomp: 0, outer: 0, cross: 0, load: 1, from: 0.02, to: 0.94, mix: 1 };
+const INSIDE = { tail: 0, tip: 0, keep: 1, taps: 0, stomp: 0, outer: 0, cross: 0, load: 1, from: 0.02, to: 0.94, mix: 1 };
 
 /** 两种抬脚之间的过渡；没有抬脚的那一边当作抬了 0 */
 export function mixInside(a: Inside | undefined, b: Inside | undefined, t: number): Inside | undefined {
@@ -327,7 +329,7 @@ export function turnChannels(s: Timed, p: number, beat?: Beat): Channels {
 
   const P = mod(W, 1);
   if (s.inside) {
-    const { lift, tail, tip, taps, stomp, outer, cross, load, from, to, mix } = { ...INSIDE, ...s.inside };
+    const { lift, tail, tip, keep, taps, stomp, outer, cross, load, from, to, mix } = { ...INSIDE, ...s.inside };
     // 左弯抬左脚，右弯抬右脚
     const [startL, startR] = outer ? [0.5, 0] : [0, 0.5];
     const when = (start: number) => (mod(P - start + 0.25, 1) - 0.25) * 2;
@@ -339,8 +341,9 @@ export function turnChannels(s: Timed, p: number, beat?: Beat): Channels {
       return plateau(k, from, from + 0.16, to - 0.14, to) * lerp(off(k), ramp(off(k), 0.35, 1), stomp);
     };
     const [upL, upR] = [up(startL), up(startR)];
-    edgeL += tip * DEG * upL;
-    edgeR -= tip * DEG * upR;
+    const ahead = (start: number) => tip * DEG * lerp(1, keep, ramp(when(start), 0.16, 0.5));
+    edgeL += ahead(startL) * upL;
+    edgeR -= ahead(startR) * upR;
     liftL = lift * upL;
     liftR = lift * upR;
     pitchL = tail * DEG * upL;
