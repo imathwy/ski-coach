@@ -510,7 +510,7 @@ describe('功能', { concurrency: 4 }, () => {
   });
 
   it('上雪：声音没存下来，手机自己又不会念，出发前和滑的时候都直说；有信号了，再念就好了', async () => {
-    const { page, ctx } = await open('about/');
+    const { page, ctx } = await open('about/', { serviceWorkers: 'block' });
     await page.evaluate(() => localStorage.setItem('yitang.progress', '{"v":1,"drills":{},"voice":true}'));
     let cut = true;
     await hear(ctx);

@@ -408,7 +408,7 @@ export function GoPage({ d }: { d: Drill }) {
           </p>
         )}
         <p class="go-dose">{dose}</p>
-        {voice && kept.value === 'no' && canSpeak() === false && <p class="go-back">{t('没信号，声音也没存下来，教练这次不会念。', 'No signal and no saved voice, so the coach won’t talk this time.')}</p>}
+        {voice && kept.value === 'no' && canSpeak() === false && <p class="go-back">{t('声音没存下来，教练这次不会念。', 'No saved voice, so the coach won’t talk this time.')}</p>}
       </>
     );
     foot = (
@@ -443,7 +443,7 @@ export function GoPage({ d }: { d: Drill }) {
         {voice && !tap && (
           <p class="go-lit">
             {now.value === 'silent'
-              ? t('没信号，声音也没存下来，教练念不了', 'No signal and no saved voice, so the coach can’t talk')
+              ? t('声音没存下来，教练念不了', 'No saved voice, so the coach can’t talk')
               : lit.value === 'off'
                 ? t('屏幕会自己熄，熄了就不念了', 'Your screen will turn off, and then the coach stops')
                 : t('别锁屏，锁了就不念了', 'Don’t lock the screen, or the coach stops')}
