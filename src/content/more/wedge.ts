@@ -1,6 +1,6 @@
 import type { ClipSpec } from '../../engine/motion';
 import type { Drill } from '../types';
-import { BACKWARD_PACE, BACKWARD_STOP, FIVE_STEPS, HERRINGBONE, HOP_GLIDE, HOP_ROW, HOP_SPOT, SIDE_STEP, STAR, STEP_STOP, STEP_TURN, STOP_MARK, WEDGE_ARC } from '../moves';
+import { BACKWARD_PACE, BACKWARD_STOP, COUNT_STOP, FIVE_STEPS, HERRINGBONE, HOP_GLIDE, HOP_ROW, HOP_SPOT, SIDE_STEP, STAR, STEP_DOWN, STEP_STOP, STEP_TURN, STOP_MARK, WEDGE_ARC } from '../moves';
 import { BACKSEAT, BACKSEAT_CLIP, FALL_IN } from '../presets';
 import { stageById } from '../stages';
 
@@ -70,6 +70,7 @@ export const MORE_WEDGE: Drill[] = [
         focus: '走上去，滑下来', how: '往上走十来步，看清坡底平、没人。两根杖撑在山下，小步把板头挪向山下，再松开滑下来。',
         dose: '3 趟', check: '走上去的时候，胳膊没有拼命撑？',
         stuck: { why: '重量没有压在脚上，全靠杖在拽。', fix: '杖只是扶着。整个人先站到一只脚上，另一只脚再动。' },
+        demo: { clip: STEP_DOWN, beats: [[0, '最后一步，站稳'], [0.17, '看清坡底没人'], [0.25, '两根杖撑在山下'], [0.33, '小步把板头挪下来'], [0.77, '松开，滑下来']] },
       },
     ],
     pass: ['两个方向都能连走 20 步', '走到一半停住，板子不溜'],
@@ -340,6 +341,7 @@ export const MORE_WEDGE: Drill[] = [
         focus: '数到五就停', how: '滑起来数数，数到五马上收住。每次换一个数。',
         dose: '8 次', check: '每次都在两个板长以内停住？',
         stuck: { why: '平时滑得太直，速度已经上来了。', fix: '滑的时候一直留一点八字，随时能推开。' },
+        demo: { clip: COUNT_STOP, beats: [[0, '小八字，数一，二'], [0.28, '三，四，八字一直留着'], [0.56, '五，马上收住'], [0.8, '停住，不到两个板长']] },
       },
     ],
     pass: ['连续 5 次，和记号差不到一个板长', '数到几停都行，两个板长以内停得住'],

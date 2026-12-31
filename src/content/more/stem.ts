@@ -1,6 +1,6 @@
 import type { ClipSpec } from '../../engine/motion';
 import type { Drill } from '../types';
-import { LEAF, LEAF_FORE, SHRINK, SLIP_SET, TRAVERSE_HOP, dragTail, mirror, traverseStep, uphillArc } from '../moves';
+import { LEAF, LEAF_FORE, SHRINK, SLIP_SET, TRAVERSE_HOP, dragTail, longer, mirror, traverseStep, uphillArc } from '../moves';
 import { BACKSEAT_CLIP } from '../presets';
 import { stageById } from '../stages';
 
@@ -141,6 +141,7 @@ export const MORE_STEM: Drill[] = [
         focus: '站住三秒', how: '停住以后不动，数到三，再溜下一段。',
         dose: '左右侧各 6 次', check: '数三下的时候，板子一点没溜？',
         stuck: { why: '停住以后腿就伸直了，刃跟着松开。', fix: '停住时膝盖一直弯着，重量留在山下脚。' },
+        demo: { clip: longer(SLIP_SET, 6.4), beats: [[0.08, '放平，溜'], [0.36, '立刃，点杖'], [0.46, '停住，别动'], [0.58, '一，膝盖还弯着'], [0.74, '二，踩住山下脚'], [0.9, '三']] },
       },
     ],
     pass: ['连续 5 次，都在半个板长以内停住', '停住以后能数到三，脚下不用挪'],

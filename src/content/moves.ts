@@ -1,10 +1,17 @@
 /** 新动作的示范。文字在 drills/ 里，这里只写身体怎么动 */
 import { SKI } from '../engine/body';
 import { flight } from '../engine/path';
-import type { ClipSpec, Leg, Step, Track } from '../engine/motion';
+import type { ClipSpec, Key, Leg, Step, Track } from '../engine/motion';
 
 const each = (t: Track | undefined, f: (v: number) => number): Track | undefined =>
   t === undefined ? undefined : typeof t === 'number' ? f(t) : t.map(([p, v]): [number, number] => [p, f(v)]);
+
+/** 动作的快慢不变，做完多站一会儿，一共 T 秒。踏步的动作不能用 */
+export const longer = (c: ClipSpec, T: number): ClipSpec => {
+  const k = c.T / T;
+  const later = (v: unknown) => (Array.isArray(v) && Array.isArray(v[0]) ? v.map(([p, x]: Key) => [p * k, x]) : v);
+  return { ...Object.fromEntries(Object.entries(c).map(([n, v]) => [n, later(v)])), T, plantL: c.plantL && c.plantL * k, plantR: c.plantR && c.plantR * k } as ClipSpec;
+};
 
 /** 左右对调：同一个动作，换另一边做 */
 export function mirror(c: ClipSpec): ClipSpec {
@@ -80,6 +87,26 @@ export const STAR: ClipSpec = (() => {
   const steps = Array.from({ length: n * 2 }, (_, i): Step => ({ foot: i % 2 ? 'R' : 'L', from: at(i), to: at(i + 0.78), side: i % 2 ? 0.28 : open, fwd: 0, turn: by, lift: 0.09 }));
   const turn = (ahead: number): [number, number][] => [[0, -90], [at(0), -90 + ahead], [at(n * 2 - 1.5), 90 + ahead * 0.5], [1, 90]];
   return { T, loop: 'once', slope: 0, dir: turn(0), speed: 0, yawL: -90, yawR: -90, stance: 0.28, steps, torso: turn(8), flex: 0.3 };
+})();
+
+/** 踏上最后一步，看清山下，两根杖撑在山下，小步把板头挪下来，再松开滑下去。挪的时候人几乎留在原地，板头才不会碰到杖 */
+export const STEP_DOWN: ClipSpec = (() => {
+  const T = 10.2;
+  const n = 7;
+  const at = (i: number) => (3.2 + i * STEP_BEAT * 0.9) / T;
+  const [go, end] = [at(0), at(n * 2)];
+  return {
+    T, loop: 'once', slope: 9, dir: [[0, -90], [go, -90], [end, 0], [1, 0]], face: -45, speed: [[0, 0], [end, 0], [0.97, 2.3], [1, 2.3]], yawL: -90, yawR: -90, stance: 0.28,
+    steps: [
+      { foot: 'R', from: 0.25 / T, to: 1.03 / T, side: 0.54, lift: 0.13 },
+      { foot: 'L', from: 1.25 / T, to: 2.03 / T, side: 0.28, lift: 0.13 },
+      ...Array.from({ length: n * 2 }, (_, i): Step => ({ foot: i % 2 ? 'R' : 'L', from: at(i), to: at(i + 0.78), side: i % 2 ? 0.28 : 0.31, fwd: -0.02, turn: 90 / n, lift: 0.09 })),
+    ],
+    edge: [[0, -11], [go, -11], [end, 0], [1, 0]], loadR: [[0, 0.36], [go, 0.36], [end, 0.5], [1, 0.5]],
+    torso: [[0, -70], [0.19, -70], [0.28, 16], [end, 0], [1, 0]], head: [[0, -58], [0.18, -58], [0.25, 6], [1, 0]],
+    flex: [[0, 0.3], [0.05, 0.36], [0.11, 0.26], [0.17, 0.34], [0.25, 0.3], [go, 0.38], [end, 0.38], [0.88, 0.3], [1, 0.3]],
+    plantL: 2.85 / T, plantR: 2.85 / T, tap: { out: 0.36, fwd: 0.56, stay: end * T - 2.75 },
+  };
 })();
 
 /** 滑着踏步拐弯：内脚先抬，板头朝弯里放下，外脚跟过来。一步只转一点，板尾才不会扫到另一块板 */
@@ -411,14 +438,14 @@ export const CRAB: ClipSpec = {
 
 /* -------------------------------------------------------- 站在一只脚上 */
 
-/** 单脚 J 弯：直滑，抬起内脚，用外脚一直拐到停 */
+/** 单脚 J 弯：直滑，抬起内脚，用外脚一直拐到停。出发时板子越横，山下脚一开始就踩得越实 */
 export const oneJ = (from: number): ClipSpec => ({
   T: 5.4, loop: 'once', slope: 10,
   dir: [[0, from], [0.26, from], [0.5, from + (102 - from) * 0.45], [0.72, 94], [0.86, 102], [1, 102]],
   speed: [[0, 3.2], [0.36, 3.6], [0.62, 2.3], [0.8, 0.3], [0.87, 0], [1, 0]],
   yaw: [[0, from], [0.25, from], [0.5, from + (102 - from) * 0.45 + 9], [0.72, 99], [0.86, 103], [1, 103]],
   edge: [[0, from * 0.08], [0.26, 3], [0.42, 13], [0.68, 17], [0.85, 14], [1, 12]],
-  loadR: [[0, 0.52], [0.1, 0.55], [0.2, 0.98], [0.92, 0.98], [1, 0.8]],
+  loadR: [[0, 0.52 + from * 0.004], [0.1, 0.55 + from * 0.004], [0.2, 0.98], [0.92, 0.98], [1, 0.8]],
   liftL: [[0, 0], [0.12, 0], [0.24, 0.07], [0.88, 0.07], [0.98, 0]], tailL: [[0, 0], [0.12, 0], [0.24, 7], [0.88, 7], [0.98, 0]],
   torso: [[0, from * 0.5], [0.5, 24], [0.8, 50], [1, 54]], torsoLean: [[0, 0], [0.2, -3], [0.6, -5], [0.85, -8], [1, -7]],
   tipLead: [[0, 0], [0.3, 0.06], [1, 0.08]], flex: [[0, 0.28], [0.2, 0.3], [0.6, 0.46], [0.86, 0.36], [1, 0.32]],
@@ -480,6 +507,13 @@ export const STOP_MARK: ClipSpec = {
   flex: [[0, 0.3], [0.4, 0.34], [0.7, 0.5], [0.86, 0.44], [1, 0.36]], fore: 0.01, torso: 0, props: [{ kind: 'stub', at: [0.88, 10.75] }],
 };
 
+/** 数到五就停：一直留着一点八字滑五秒，一下推开，两个板长以内站住 */
+export const COUNT_STOP: ClipSpec = {
+  ...STOP_MARK, T: 7.2, speed: [[0, 1.7], [0.3, 2.3], [0.57, 2.5], [0.7, 1.3], [0.8, 0], [1, 0]], props: undefined,
+  wedge: [[0, 9], [0.56, 9], [0.7, 27], [1, 27]], wedgeEdge: [[0, 10], [0.56, 10], [0.72, 20], [0.86, 17], [1, 15]],
+  flex: [[0, 0.3], [0.54, 0.3], [0.71, 0.54], [0.84, 0.46], [1, 0.36]],
+};
+
 /** 横滑接小弯：溜一段，放开刃，接两个小弯，再回到横滑 */
 export const SLIP_TURN: ClipSpec = {
   T: 7.6, loop: 'cycle', slope: 15, dir: [[0, 0], [0.2, 0], [0.3, 13], [0.38, 6], [0.5, -36], [0.62, -4], [0.74, 34], [0.86, 14], [0.95, 0]],
@@ -539,6 +573,8 @@ export const PACE: Leg[] = [
   // 每个弯里，都是从自己的大小、快慢，慢慢变到下一个弯的
   { T: 5, v: 4, A: 48 }, { T: 5, v: 5.2, A: 38 }, { T: 6, v: 5.5, A: 40 }, { T: 7.4, v: 4.6, A: 64 }, { T: 7.4, v: 3.4, A: 82 }, { T: 6, v: 2.9, A: 80 },
 ];
+/** 路过一根标志杆，下一个弯就变：放开，滑圆，再放开一点。雪道边每 11 米一根杆，正好都在换弯的时候路过 */
+export const BY_MARKERS: Leg[] = [0, 1].flatMap(() => [{ T: 5.45, v: 4.6, A: 60 }, { T: 6.9, v: 5.6, A: 44 }, { T: 8.4, v: 3.1, A: 80 }]);
 /** 宽站窄站：两个很宽，两个并着，两个刚刚好 */
 export const WIDTHS: Leg[] = [{ stance: 0.6 }, { stance: 0.6 }, { stance: 0.15 }, { stance: 0.15 }, { stance: 0.32 }, { stance: 0.32 }];
 /** 八字一个比一个小，最后并着滑 */

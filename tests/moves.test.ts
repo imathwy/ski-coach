@@ -5,6 +5,7 @@ import { SKI } from '../src/engine/body';
 import { DEG, dist } from '../src/engine/math';
 import { Motion, sampleMotion } from '../src/engine/motion';
 import { SkiPose, solvePose } from '../src/engine/pose';
+import { Hill } from '../src/engine/scene';
 
 const full = (id: string) => drillMotion(drillById(id)!);
 const step = (id: string, n: number) => runMotion(drillById(id)!, n - 1);
@@ -190,6 +191,23 @@ describe('字幕说快说慢，速度就真的变', () => {
   it.each(captions((say) => /让它快|起速/.test(say)))('%s：%s', (_, _say, m, from, to) => expect(change(m, from, to)).toBeGreaterThan(0.15));
 });
 
+describe('字幕说过了一根杆，人就正好在雪道边的标志杆旁边', () => {
+  it.each(captions((say) => /过了杆|又一根/.test(say)))('%s：%s', (_, _say, m, from) => {
+    const nth = sampleMotion(m, from).z / Hill['STAKE_GAP'];
+    expect(Math.abs(nth - Math.round(nth))).toBeLessThan(0.02);
+  });
+});
+
+describe('字幕说踩住山下脚，力就真的在山下脚', () => {
+  it.each(captions((say) => /[踩站][^，]*山下脚/.test(say)))('%s：%s', (_, _say, m, from, to) => {
+    // 话刚说出来，重量可以还在路上
+    for (const c of span(from + (to - from) / 4, to - 0.001).map((p) => sampleMotion(m, p))) {
+      // 板头朝左横着，山下的是右脚
+      expect(Math.sin(c.yawL) > 0 ? c.loadR : 1 - c.loadR).toBeGreaterThan(0.65);
+    }
+  });
+});
+
 describe('字幕说弯下去、弯腿吃力，人正好最低', () => {
   it.each([['点杖小弯', 'short-turn', null], ['点杖小弯第 1 步', 'short-turn', 0], ['横滑接小弯第 3 步', 'slip-turn', 2], ['跳换弯', 'leapers', null], ['跳换弯第 3 步', 'leapers', 2]] as const)('%s', (_, id, run) => {
     const d = drillById(id)!;
@@ -235,6 +253,12 @@ describe('错误动作的下场，和文字说的一样', () => {
     for (const p of span(0, 1)) expect(Math.abs(sampleMotion(m, p).dir) / DEG).toBeLessThan(12);
     // 往左转的时候，重量在左脚
     expect(sampleMotion(m, 0.25).loadR).toBeLessThan(0.3);
+  });
+  it('犁式转弯后坐：两只脚照样轮流踩，板子几乎不拐', () => {
+    const cs = span(0, 1, 100).map((p) => sampleMotion(bad('wedge-turn', 3), p));
+    expect(Math.max(...cs.map((c) => c.loadR))).toBeGreaterThan(0.75);
+    expect(Math.min(...cs.map((c) => c.loadR))).toBeLessThan(0.25);
+    for (const c of cs) expect(Math.abs(c.dir) / DEG).toBeLessThan(20);
   });
   it('按错了边：手按着里侧的膝盖，外侧的手悬着', () => {
     const q = pose(bad('wedge-knees', 1), 0.25);

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { AIMS, ALL, DRILLS, EXTRAS, STAGES, beatAt, beatsOf, doneWhen, drillById, drillIn, drillMotion, drillsOf, easierThan, extrasOf, mistakeMotion, nextOf, prevOf, runMotion, rungsOf, stageOf } from '../src/content';
+import { AIMS, ALL, DRILLS, EXTRAS, STAGES, beatAt, beatsOf, doneWhen, drillById, drillIn, drillMotion, drillsOf, easierThan, extrasOf, mistakeMotion, nextOf, prevOf, runDef, runMotion, rungsOf, stageOf } from '../src/content';
 import type { Drill } from '../src/content';
 import { FAULTS } from '../src/content/faults';
 import { RULES, TERMS } from '../src/content/guide';
@@ -73,12 +73,10 @@ describe.each(STAGES)('$name 这一级', (s) => {
 });
 
 describe('点哪一步，小人就演哪一步', () => {
-  it.each(['cradle', 'thousand-steps', 'hockey-stop'])('%s：挨着的两步，动作和口令都不一样', (id) => {
-    const d = drillById(id)!;
-    for (let i = 1; i < d.runs.length; i++) {
-      expect(runMotion(d, i)).not.toBe(runMotion(d, i - 1));
-      expect(beatsOf(d, i)).not.toEqual(beatsOf(d, i - 1));
-    }
+  /** 这一步演的是什么：动作参数、从哪看、字幕 */
+  const shown = (d: Drill, i: number) => [runDef(d, i), d.runs[i].demo?.view ?? d.view, beatsOf(d, i)];
+  it.each(ALL.map((d) => [d.title, d] as const))('%s：挨着的两步，不能演得一模一样', (_, d) => {
+    for (let i = 1; i < d.runs.length; i++) expect(shown(d, i)).not.toEqual(shown(d, i - 1));
   });
 });
 

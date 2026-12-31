@@ -1,6 +1,6 @@
 import type { Drill } from '../types';
 import { TRAVERSE } from '../drills/stem';
-import { HOP_BAR, HOP_BARS, HOP_LINE, PACE, REST_TURN_STOP, SCUFF, WIDTHS, fromRest, garland, mirror, tailDown } from '../moves';
+import { BY_MARKERS, HOP_BAR, HOP_BARS, HOP_LINE, PACE, REST_TURN_STOP, SCUFF, WIDTHS, fromRest, garland, mirror, tailDown } from '../moves';
 import { A_FRAME, BACKSEAT, BACKSEAT_CLIP } from '../presets';
 import { stageById } from '../stages';
 
@@ -262,11 +262,13 @@ export const MORE_PARALLEL: Drill[] = [
         focus: '一个弯搓三下', how: '滑大一点的弯，边转边搓。',
         dose: '3 趟', check: '弯中也搓得动？',
         stuck: { why: '弯中一使劲就坐下去，脚就卡住了。', fix: '弯放大、放慢，先让脚一直动着。', see: 0 },
+        demo: { turn: { T: 8.8, shuffle: 6 }, beats: [[0, '一，弯放大，慢慢搓'], [0.167, '二，弯中间也搓得动'], [0.333, '三，搓到弯尾']] },
       },
       {
         focus: '换弯也不停', how: '连着滑，换弯那一下也接着搓。',
         dose: '3 趟', check: '换弯的时候，脚没有停？',
         stuck: { why: '换弯时腿伸直了，脚就锁住了。', fix: '换弯时膝盖留一点弯，脚先动，板子再放平。', see: 1 },
+        demo: { turn: { flexT: 0.32 }, view: 'front', beats: [[0, '换弯，脚接着搓'], [0.1, '膝盖一直留着弯'], [0.25, '一前一后，别断'], [0.4, '快换弯了，别停']] },
       },
     ],
     pass: ['连续 6 个弯，脚一次没停', '说得出自己在哪一段最容易搓不动'],
@@ -464,6 +466,7 @@ export const MORE_PARALLEL: Drill[] = [
         focus: '到标志杆就变', how: '每过一根雪道边的标志杆，下一个弯就变快，或者变慢。',
         dose: '4 趟', check: '过了杆，下一个弯就变了？',
         stuck: { why: '过了杆才想起来要变，弯已经过去一半了。', fix: '先看好下一根杆在哪。只改下一个弯，这个弯照样滑完。' },
+        demo: { move: { kind: 'line', spec: demo, seq: BY_MARKERS }, view: 'quarter', beats: [0, 0.5].flatMap((p): [number, string][] => [[p, '过了杆，弯放开，让它快'], [p + 0.131, '又一根，弯滑圆，慢下来'], [p + 0.298, '又一根，再放开一点'], [p + 0.42, '看好下一根杆']]) },
       },
     ],
     pass: ['一趟里快慢换 3 次，没有刹过车', '收得住：任何时候都能在两个弯以内慢下来'],
