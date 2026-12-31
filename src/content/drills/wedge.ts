@@ -217,7 +217,7 @@ export const WEDGE: Drill[] = [
         looks: '八字很大，板底却平贴着雪，一路往下溜。',
         why: '只推开了脚跟，脚踝没有往里倾。',
         fix: '两只脚的大脚趾侧往下踩，让内侧的刃咬住雪。',
-        view: 'front', part: 'shins',
+        view: 'low', part: 'shins',
         // 停不住，和正确的不在一个地方，整段换过去演
         clip: { wedgeEdge: 1, speed: [[0, 2.8], [0.3, 3.1], [0.6, 3.3], [1, 3.6]] }, reroute: true,
       },

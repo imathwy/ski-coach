@@ -54,8 +54,8 @@ export const STEM: Drill[] = [
         looks: '身体贴着山，山下那块板没有重量，一滑就跑。',
         why: '离山近，心里踏实。可是越靠山，脚下越滑。',
         fix: '山下侧的手往下伸，去摸山下膝盖的外侧。',
-        view: 'front', part: 'chest',
-        clip: { torsoLean: 32, loadR: 0.24 },
+        view: 'ahead', part: 'chest',
+        clip: { torsoLean: 42, loadR: 0.24 },
       },
       {
         name: '胸口跟着板头走',
@@ -138,8 +138,8 @@ export const STEM: Drill[] = [
         looks: '重量跑到山上脚，下面那块板先溜走。',
         why: '怕溜得太快，身体往山上躲。',
         fix: '把重量压回山下脚，山下侧的肩膀放低。',
-        view: 'front', part: 'chest',
-        clip: { torsoLean: 32, loadR: 0.24 },
+        view: 'side', part: 'chest',
+        clip: { torsoLean: 42, loadR: 0.24 },
       },
       {
         name: '板头先往下掉',

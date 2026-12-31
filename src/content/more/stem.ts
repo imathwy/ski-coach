@@ -6,7 +6,7 @@ import { stageById } from '../stages';
 
 const demo = stageById('stem')!.demo;
 /** 身体躲向山里：上身倒过去，山下脚空了 */
-const INTO_HILL = { torsoLean: 32, loadR: 0.24 };
+const INTO_HILL = { torsoLean: 44, loadR: 0.24 };
 const STEP_UP: ClipSpec = traverseStep(0.2, 4, 7);
 const ARC: ClipSpec = uphillArc(45, 5.6, 4, 5);
 const WIGGLE = { ...demo, A: 16, T: 2.4, wedge: 9, v: 3, slope: 8, sep: 1, plant: false };
@@ -53,7 +53,7 @@ export const MORE_STEM: Drill[] = [
         looks: '山下那块板没有重量，自己先溜走了。',
         why: '怕溜得太快，人躲向了山里。',
         fix: '山下侧的手往下伸，把重量压回山下脚。',
-        view: 'front', part: 'chest',
+        view: 'side', part: 'chest',
         clip: INTO_HILL,
       },
     ],
@@ -113,8 +113,8 @@ export const MORE_STEM: Drill[] = [
         looks: '刹是刹住了，可是人靠在山上，下一步动不了。',
         why: '刃是用身体压出来的，脚踝没有动。',
         fix: '上身留在山下脚上方，只把膝盖往山上压。',
-        view: 'front', part: 'chest',
-        clip: { torsoLean: [[0, 26], [0.12, 24], [0.24, 4], [0.48, 4], [0.6, 30]], loadR: [[0, 0.3], [0.14, 0.4], [0.26, 0.6], [0.48, 0.6], [0.6, 0.26]] },
+        view: 'side', part: 'chest',
+        clip: { torsoLean: [[0, 40], [0.12, 38], [0.24, 14], [0.48, 14], [0.6, 44]], loadR: [[0, 0.3], [0.14, 0.4], [0.26, 0.6], [0.48, 0.6], [0.6, 0.26]] },
       },
       {
         name: '拧着刹',
@@ -180,8 +180,8 @@ export const MORE_STEM: Drill[] = [
         looks: '脚还没迈，身体先歪到了山上。',
         why: '用身体去够山上，脚就落不到身体下面。',
         fix: '身体留在山下脚上方。先迈脚，再把重量送过去。',
-        view: 'front', part: 'chest',
-        clip: { torsoLean: 26 },
+        view: 'ahead', part: 'chest',
+        clip: { torsoLean: 40 },
       },
       {
         name: '坐着迈',
@@ -256,8 +256,12 @@ export const MORE_STEM: Drill[] = [
         looks: '山下那块板没有重量，拐到一半就滑开了。',
         why: '想拐上去，整个人先靠了过去。',
         fix: '只倾膝盖和脚踝，山下侧的肩膀放低。',
-        view: 'front', part: 'chest',
-        clip: { torsoLean: [[0, -3], [0.2, 6], [0.4, 26], [1, 24]], loadR: [[0, 0.62], [0.2, 0.5], [0.4, 0.26], [1, 0.3]] },
+        view: 'ahead', part: 'chest',
+        clip: {
+          torsoLean: [[0, -3], [0.2, 6], [0.4, 38], [1, 40]], loadR: [[0, 0.62], [0.2, 0.5], [0.4, 0.26], [1, 0.3]],
+          dir: [[0, 45], [0.12, 45], [0.42, 66], [0.62, 56], [1, 48]], yaw: [[0, 45], [0.12, 46], [0.42, 72], [0.64, 84], [1, 86]],
+          speed: [[0, 4], [0.3, 4.1], [0.55, 2.8], [1, 2.4]], edge: [[0, 4], [0.12, 5], [0.34, 14], [0.5, 7], [1, 6]],
+        }, reroute: true,
       },
     ],
     runs: [
