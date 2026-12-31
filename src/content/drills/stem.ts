@@ -236,10 +236,10 @@ export const STEM: Drill[] = [
     mistakes: [
       {
         name: '硬拽山上脚',
-        looks: '重量还在山上脚，收不动，只好跳一下。',
+        looks: '重量还在山上脚，收不动，八字一直开着。',
         why: '没有先换重心。踩着的脚，是挪不动的。',
         fix: '先把重量放到山下脚，数一下，再收。',
-        view: 'front', part: 'inside',
+        view: 'front', part: 'upper',
         clip: { loadR: 0.36, torsoLean: 14, wedge: 13 },
       },
       {

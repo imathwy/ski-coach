@@ -8,7 +8,7 @@ import { binding, boot, face, gauntlet, gloves, goggles, helmet, pole, seat } fr
 import { Pose, Side, SkiPose, footOf } from './pose';
 import { SkiMesh } from './skis';
 
-export type Part = 'chest' | 'hips' | 'hands' | 'knees' | 'shins' | 'outside' | 'inside' | 'lower' | 'head' | 'feet';
+export type Part = 'chest' | 'hips' | 'hands' | 'knees' | 'shins' | 'outside' | 'inside' | 'lower' | 'upper' | 'head' | 'feet';
 
 const SIDES: Side[] = ['L', 'R'];
 
@@ -339,6 +339,7 @@ export class SkierRig {
       outside: leg,
       inside: leg,
       lower: leg,
+      upper: leg,
       head: ['helmet'],
     };
     const on = this.focus ? at[this.focus] : [];

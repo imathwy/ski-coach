@@ -152,7 +152,7 @@ const other = (s: Side): Side => (s === 'L' ? 'R' : 'L');
 /** 山下脚：离山底更近的那只。放平板子、身体不倾的时候也不会变 */
 export const lowerOf = (p: Pose): Side => (p.ski.L.origin[2] > p.ski.R.origin[2] ? 'L' : 'R');
 /** 讲到这个部位时，指的是哪只脚：发亮的腿、图钉、立刃的扇形都跟着它 */
-export const footOf = (p: Pose, part: Part | null): Side => (part === 'lower' ? lowerOf(p) : part === 'inside' ? other(p.outer) : p.outer);
+export const footOf = (p: Pose, part: Part | null): Side => (part === 'lower' ? lowerOf(p) : part === 'upper' ? other(lowerOf(p)) : part === 'inside' ? other(p.outer) : p.outer);
 /** 讲到手时，指的是哪只手：谁在点杖就看谁，从荡出去一直看到点完、手往前收回来。都闲着就看外侧手 */
 export function handOf(p: Pose): Side {
   const [l, r] = [p.ch.armL.busy ?? 0, p.ch.armR.busy ?? 0];

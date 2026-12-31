@@ -47,6 +47,7 @@ const CLOSE_UP: Record<Part, [number, number]> = {
   outside: [0.4, 0.7],
   inside: [0.4, 0.7],
   lower: [0.4, 0.7],
+  upper: [0.4, 0.7],
 };
 
 export interface Tick {
@@ -610,6 +611,7 @@ export class Stage {
       outside: ankle,
       inside: ankle,
       lower: ankle,
+      upper: ankle,
       head: p.head,
     };
     if (!this.part) return { x: 0, y: 0, on: false };
