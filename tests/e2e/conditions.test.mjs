@@ -292,11 +292,16 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await page.click('.viewer-note button');
     await page.locator('.viewer-note', { hasText: '还没网' }).waitFor();
     assert.equal(await text(page, 'h1'), '双手抱杖弯');
+    // 静态图摆的是对的姿势，小人来了才挂“错的”
+    await page.click('#tab-wrong');
+    assert.match(await text(page, '.viewer-note'), /^图上是对的样子/);
+    assert.equal(await page.locator('.signs').count(), 0);
     await ctx.setOffline(false);
     await page.unroute('**/stage-*.js');
     await page.click('.viewer-note button');
     await ready(page);
     assert.equal(await page.locator('.viewer-note').count(), 0);
+    assert.equal(await text(page, '.pin-wrong'), '杖跟着板头转');
     await ctx.close();
   });
 

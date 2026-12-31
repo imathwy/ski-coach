@@ -10,10 +10,14 @@ interface Props {
   poster: string;
   playing: boolean;
   zoom?: number;
+  /** 小人没来、只有静态图的时候，先说一句图上是什么样子 */
+  still?: string;
   /** 画面准备好了：在这里设定动作 */
   onStage: (s: Stage) => void;
   onTick?: (t: Tick) => void;
   onOrbit?: () => void;
+  /** 小人来了，或者又没了 */
+  onReady?: (on: boolean) => void;
   children?: ComponentChildren;
 }
 
@@ -34,7 +38,7 @@ async function online(): Promise<boolean> {
 }
 
 /** 3D 画面。先放一张同机位的静态图，three.js 到了再无缝换上；打不开 WebGL 就一直用静态图 */
-export function Viewer({ label, poster, playing, zoom, onStage, onTick, onOrbit, children }: Props) {
+export function Viewer({ label, poster, playing, zoom, still, onStage, onTick, onOrbit, onReady, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<Stage | null>(null);
@@ -45,13 +49,15 @@ export function Viewer({ label, poster, playing, zoom, onStage, onTick, onOrbit,
   const retry = useSignal<'' | 'busy' | 'offline'>('');
   const visible = useSignal(false);
   // 画面是后来才装好的，要用那时最新的回调
-  const cb = useRef({ onStage, onTick, onOrbit });
-  cb.current = { onStage, onTick, onOrbit };
+  const cb = useRef({ onStage, onTick, onOrbit, onReady });
+  cb.current = { onStage, onTick, onOrbit, onReady };
 
   useEffect(() => {
     let gone = false;
     const to = (s: typeof state.value) => {
-      if (!gone) state.value = s;
+      if (gone) return;
+      state.value = s;
+      cb.current.onReady?.(s === 'ready');
     };
     const el = canvas.current!;
     const io = new IntersectionObserver(([e]) => (visible.value = e.isIntersecting), { rootMargin: '80px' });
@@ -116,16 +122,27 @@ export function Viewer({ label, poster, playing, zoom, onStage, onTick, onOrbit,
       <img src={poster} alt="" width="1200" height="750" decoding="async" />
       <canvas ref={canvas} role="img" aria-label={label} />
       {children}
-      {state.value === 'loading' && late.value && <p class="viewer-note">{t('3D 小人还在下载，先看图。', 'The 3D skier is still loading.')}</p>}
+      {state.value === 'loading' && (still || late.value) && (
+        <p class="viewer-note">
+          {still}
+          {late.value && t('3D 小人还在下载，先看图。', 'The 3D skier is still loading.')}
+        </p>
+      )}
       {state.value === 'cut' && (
         <p class="viewer-note" role="status">
+          {still}
           {retry.value === 'offline' ? t('还没网，先看图和文字。', 'Still offline. Use the picture and text for now.') : t('3D 小人没下载下来，多半是网断了一下。', 'The 3D skier didn’t load. The connection probably dropped.')}
           <button type="button" onClick={() => void again()}>
             {retry.value === 'busy' ? t('正在试', 'Trying') : t('再试一次', 'Try again')}
           </button>
         </p>
       )}
-      {state.value === 'failed' && <p class="viewer-note">{t('这台设备打不开 3D 画面。先看图和文字，要领和练习都在下面。', 'This device can’t show 3D. Go by the picture and text. The cues and drills are all below.')}</p>}
+      {state.value === 'failed' && (
+        <p class="viewer-note">
+          {still}
+          {t('这台设备打不开 3D 画面。先看图和文字，要领和练习都在下面。', 'This device can’t show 3D. Go by the picture and text. The cues and drills are all below.')}
+        </p>
+      )}
     </div>
   );
 }

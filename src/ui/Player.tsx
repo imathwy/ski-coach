@@ -115,6 +115,9 @@ export function Player({ drill, look, playing, freeze = null, slim = false, onWr
   const speed = useSignal(0);
   const beat = useSignal(beatAt(beats, start));
   const marks = look.overlays ?? [];
+  /** 小人来了没有。没来时只有一张静态图，摆的总是对的姿势，不能标“错的” */
+  const here = useSignal(false);
+  const signs = look.pin && (here.value || !look.tone);
 
   // 系统要求减弱动态效果时不自动播放
   useEffect(() => {
@@ -129,8 +132,8 @@ export function Player({ drill, look, playing, freeze = null, slim = false, onWr
       s.setMotion(motion, { run: drill.terrain.run, phase: freeze ?? now, reach: drill.reach });
     }
     // 下面留给字幕；俯视看朝向时再多留一点，箭头才不会出画面。小屏上“错的、对的”也在下面，比字幕高，再让开一点，板头才露得出来
-    const signs = pin.current?.parentElement;
-    const under = onWrong && signs && signs.offsetTop > signs.offsetHeight;
+    const box = pin.current?.parentElement;
+    const under = onWrong && box && box.offsetTop > box.offsetHeight;
     s.setShift(0, look.view === 'top' && marks.includes('facing') ? 0.16 : under ? 0.1 : 0.07);
     s.setOverlays(marks);
     s.setTuning(look.tuning ?? NO_TUNING);
@@ -141,7 +144,7 @@ export function Player({ drill, look, playing, freeze = null, slim = false, onWr
 
   useEffect(() => {
     if (stage.current) apply(stage.current);
-  }, [motion, look.part, look.wrong, look.tone, look.tuning, look.view, marks.join()]);
+  }, [motion, look.part, look.wrong, look.tone, look.tuning, look.view, marks.join(), here.value]);
   // 和文字在同一帧里更新，按钮不会慢半拍
   useLayoutEffect(() => {
     view.value = look.view;
@@ -195,7 +198,7 @@ export function Player({ drill, look, playing, freeze = null, slim = false, onWr
   const caption = look.caption ?? (look.pin ? '' : beat.value);
   const pace = speed.value === 0 ? t('慢放', 'Slow-mo') : `${SPEEDS[speed.value]}×`;
   const legend = marks.flatMap((o) => (o === 'load' ? [] : [LEGEND[o]])).join('\n');
-  const what = look.wrong != null ? t(`，常见错误“${drill.mistakes[look.wrong].name}”`, `, common mistake “${drill.mistakes[look.wrong].name}”`) : look.run != null ? t(`，${drill.runs[look.run].focus}`, `, ${drill.runs[look.run].focus}`) : '';
+  const what = look.wrong != null && here.value ? t(`，常见错误“${drill.mistakes[look.wrong].name}”`, `, common mistake “${drill.mistakes[look.wrong].name}”`) : look.run != null ? t(`，${drill.runs[look.run].focus}`, `, ${drill.runs[look.run].focus}`) : '';
 
   return (
     <div class={`player ${slim ? 'is-slim' : ''}`}>
@@ -203,6 +206,8 @@ export function Player({ drill, look, playing, freeze = null, slim = false, onWr
         label={t(`3D 小人演示：${drill.title}${what}`, `3D skier demo: ${drill.title}${what}`)}
         poster={`${ROOT}posters/${drill.id}.webp`}
         playing={playing.value}
+        still={look.tone && t('图上是对的样子。', 'The picture shows it done right. ')}
+        onReady={(on) => (here.value = on)}
         onStage={(s) => {
           stage.current = s;
           shown.current = null;
@@ -220,7 +225,7 @@ export function Player({ drill, look, playing, freeze = null, slim = false, onWr
           <circle r="6" />
         </svg>
         {children}
-        {look.pin && (
+        {signs && (
           <div class={`signs ${onWrong ? 'signs-both' : ''}`}>
             {onWrong && (
               <div class="compare" role="group" aria-label={t('对比', 'Compare')}>
@@ -239,7 +244,7 @@ export function Player({ drill, look, playing, freeze = null, slim = false, onWr
         )}
         {caption && <p class="caption">{caption}</p>}
         {(legend || marks.includes('load')) && (
-          <div class={`legend ${look.pin && marks.includes('load') ? 'low' : ''}`}>
+          <div class={`legend ${signs && marks.includes('load') ? 'low' : ''}`}>
             {marks.includes('load') && (
               <div class="gauge" aria-hidden="true" style={{ '--up': t("'离地'", "'Lifted'") }}>
                 <span class="gauge-name">{t('力踩在哪', 'Force on each foot')}</span>

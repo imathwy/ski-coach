@@ -229,7 +229,7 @@ describe('功能', { concurrency: 4 }, () => {
       await page.reload();
       await on(t);
     }
-    assert.ok(await page.locator('.compare').isVisible());
+    await page.locator('.compare').waitFor();
     // 点改法里的链接去看别的动作，也是从“怎么做”看起；退回来还在“做不到？”
     await page.click('.easier a');
     await page.waitForFunction((x) => !location.pathname.endsWith(x), home);
