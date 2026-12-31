@@ -44,7 +44,8 @@ export type Action =
   | { t: 'answer'; a: Answer }
   | { t: 'other' }
   | { t: 'blame'; i: number | null }
-  | { t: 'back' }
+  /** 退一步；to 是退到第几步（从 0 数），不给就是上一步 */
+  | { t: 'back'; to?: number }
   | { t: 'again' }
   | { t: 'next' }
   | { t: 'tick'; i: number }
@@ -100,7 +101,7 @@ export function reduce(s: Session, a: Action, steps: Step[]): Session {
     case 'back': {
       const prev = steps[s.step - 1];
       // 没做到，退一步重新滑
-      if (s.screen === 'fix' && prev?.kind === 'run') return { ...s, ...fresh, step: s.step - 1, screen: 'ready' };
+      if (s.screen === 'fix' && prev?.kind === 'run') return { ...s, ...fresh, step: s.step - (step.kind === 'run' && a.to !== undefined ? step.index - a.to : 1), screen: 'ready' };
       // 点错了，往回走。上一步答过的，回到自查那一屏，马上能改
       if (s.screen === 'ready' && prev) return { ...s, ...fresh, step: s.step - 1, screen: prev.kind === 'run' && s.answers[prev.index] ? 'check' : 'ready' };
       return s;
@@ -160,7 +161,9 @@ export const half = {
   },
 };
 
-const SCREENS: Screen[] = ['start', 'ready', 'ride', 'check', 'unsure', 'which', 'fix', 'pass'];
+const SCREENS: Screen[] = ['start', 'ready', 'ride', 'check', 'unsure', 'which', 'fix', 'pass', 'end'];
+/** 这两屏平时不用记。退过来练的要记：开始页上欠着原来的练习，练完那一屏上有回去的路 */
+const OWING: Screen[] = ['start', 'end'];
 /** 这几屏问的都是某一步，热身和最后一趟没有 */
 const ABOUT_RUN: Screen[] = ['check', 'unsure', 'which', 'fix'];
 
@@ -170,12 +173,14 @@ export function restore(raw: string | null, d: Drill, day: string): Session | nu
   try {
     const { after: from, ...s } = JSON.parse(raw) as Session;
     const after = Array.isArray(from) ? from.filter((o) => drillById(o?.drill)?.runs[o.run]) : [];
+    // 退过去的那个练完了，直接打开原来的练习：接着原来那一步
+    if (s.screen === 'end' && s.drill !== d.id && after[0]?.drill === d.id && s.day === day) return comeBack({ ...s, after }, day);
     const step = stepsOf(d, (s.warm && drillById(s.warm)) || null)[s.step];
     const ok =
       s.drill === d.id &&
       s.day === day &&
       SCREENS.includes(s.screen) &&
-      (s.screen !== 'start' || after.length > 0) &&
+      (!OWING.includes(s.screen) || after.length > 0) &&
       (s.warm === null || !!drillById(s.warm)) &&
       !!step &&
       (step.kind === 'run' || !ABOUT_RUN.includes(s.screen)) &&
@@ -197,7 +202,7 @@ export function unfinished(day: string): Session | null {
   try {
     const d = drillById((JSON.parse(raw ?? '{}') as Session).drill);
     const s = d ? restore(raw, d, day) : null;
-    return s?.screen === 'start' ? null : s;
+    return s?.screen === 'end' ? comeBack(s, day) : s?.screen === 'start' ? null : s;
   } catch {
     return null;
   }

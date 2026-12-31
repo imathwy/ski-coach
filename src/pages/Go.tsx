@@ -1,19 +1,32 @@
 import { useSignal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
-import { ALL, drillById, drillIn, drillsOf, easierThan, nextOf, stageOf } from '../content';
+import { ALL, STAGES, drillById, drillIn, drillsOf, easierThan, nextOf, stageOf } from '../content';
 import type { Drill } from '../content';
+import { STEP_BACK } from '../content/easier';
 import { EN, t } from '../lang';
 import { link } from '../router';
-import { Lit, buzz, canSpeak, canStayLit, hush, keepAwake, openPlayer, play, speak } from '../session/device';
+import { Lit, buzz, canSpeak, canStayLit, hush, inApp, keepAwake, openPlayer, play } from '../session/device';
+import { Coach, atHand, coach, load, stock, turns } from '../session/voice';
 import { Action, Session, comeBack, detour, half, reduce, restore, startSession, stepsOf } from '../session/session';
 import { WHO, Who, canSave, countPassed, logSession, openRun, progress, saveProgress, statusOf, today } from '../store/progress';
 import { Check, Close, Mute, Sound, Warn } from '../ui/icons';
 import { RunLabel, TraceMark } from '../ui/marks';
 import { Zh, perLine } from '../ui/Zh';
 
-/** 教练说的话单独成块，开了语音才下载 */
-const voices = () => import('../session/voice');
+/** 声音存好以前怎么办。手机自己会不会念，没试过的不许诺 */
+const meanwhile = () => {
+  const own = canSpeak();
+  if (own) return t('存好以前，用手机自己的声音念。', 'Until it’s saved, your phone’s own voice reads the tips.');
+  return own === false ? t('存好以前不会念。', 'Until it’s saved, you won’t hear any tips.') : '';
+};
+
+/** 要先存好声音的练习：这一级的，再是上一级、下一级的。省流量的只存这一级 */
+function nearby(d: Drill): Drill[] {
+  const i = STAGES.findIndex((s) => s.id === d.stage);
+  const thrifty = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+  return (thrifty ? [i] : [i, i + 1, i - 1]).flatMap((n) => (STAGES[n] ? drillsOf(STAGES[n].id) : []));
+}
 
 /** 热身：主线上排在它前面、已经过关的最后一个练习 */
 function warmFor(d: Drill): Drill | null {
@@ -114,15 +127,18 @@ function useSettling(screen: string) {
 export function GoPage({ d }: { d: Drill }) {
   const s = useSignal<Session>(startSession(d, null, ''));
   const resumed = useSignal(false);
-  /** 试听：正在下载，还是没放出来 */
-  const trying = useSignal<'' | 'wait' | 'fail'>('');
   /** 屏幕能不能一直亮着 */
   const lit = useSignal<Lit>('on');
-  /** 手机不让自己出声，要手指再点一下 */
-  const mute = useSignal(false);
+  /** 教练念不念得出来 */
+  const now = useSignal<Coach>('on');
+  /** 这次要滑的，声音在不在手边：在；正在下；没下来 */
+  const kept = useSignal<'yes' | 'wait' | 'no'>('yes');
+  /** 在别的 App 里打开的 */
+  const app = useSignal(false);
   /** 点过几次“接着念” */
   const calls = useSignal(0);
   const title = useRef<HTMLHeadingElement>(null);
+  const picker = useRef<HTMLDivElement>(null);
   const warm = s.value.warm ? (drillById(s.value.warm) ?? null) : null;
   const steps = useMemo(() => stepsOf(d, warm), [d, warm]);
   const step = steps[s.value.step];
@@ -137,6 +153,7 @@ export function GoPage({ d }: { d: Drill }) {
     s.value = old ?? startSession(d, warmFor(d), day);
     resumed.value = !!old && old.screen !== 'start';
     if (!canStayLit()) lit.value = 'off';
+    app.value = inApp();
   }, [d]);
 
   const act = (a: Action) => {
@@ -149,7 +166,8 @@ export function GoPage({ d }: { d: Drill }) {
     // 只记刚答的这一步。别的步可能在别处又记过，不能拿这里的旧答案盖掉
     const answered = a.t === 'answer' && moved.screen !== 'unsure';
     if (answered || next.screen === 'end') saveProgress(logSession(progress.peek(), d, next.answers.map((x, i) => (answered && step.kind === 'run' && i === step.index ? x : null)), next.passed, next.day));
-    half.set(next.screen === 'end' ? null : next);
+    // 退过来练的，练完那一屏也留着：手机把页面关了，回去的路还在
+    half.set(next.screen === 'end' && !next.after ? null : next);
   };
   const begin = (from: number) => {
     const { after } = s.value;
@@ -180,27 +198,25 @@ export function GoPage({ d }: { d: Drill }) {
   useEffect(() => {
     if (screen !== 'ride' || !voice) return;
     const release = keepAwake((x) => (lit.value = x));
-    let on = true;
-    let stop = hush;
-    voices().then(
-      (v) => on && (stop = v.coach(who, said, v.turns(part, first), () => (mute.value = true))),
-      () => on && speak(say),
-    );
+    const stop = coach(who, said, turns(part, first), (x) => (now.value = x));
     return () => {
-      on = false;
       stop();
       release();
       // 这一趟的“点一下”不留到下一趟：下一趟出发时，手指又点过了
-      mute.value = false;
+      now.value = 'on';
       if (lit.peek() === 'tap') lit.value = 'on';
     };
   }, [screen, voice, who, said, part, first, calls.value]);
 
-  // 要念的先下载好，山上不一定有信号：先是这次要滑的，再是这一级别的练习
+  // 出发以前就看好：声音还没存下来的，在开始页说清楚
+  useEffect(() => {
+    if (voice && (screen === 'start' || screen === 'ready')) return atHand(who, said, (x) => (kept.value = x ? 'yes' : 'no'));
+  }, [screen, voice, who, said]);
+
+  // 要念的先下载好，山上不一定有信号：先是这次要滑的，再是附近的练习
   useEffect(() => {
     if (!voice) return;
-    const ids = new Set([d, warm ?? d, ...drillsOf(d.stage)].map((x) => x.id));
-    void voices().then((v) => v.stock(who, [...ids]), () => {});
+    void stock(who, [...new Set([d, warm ?? d, ...nearby(d)].map((x) => x.id))]);
     // 手机只准在手指点下去的时候开始出声
     window.addEventListener('click', openPlayer, true);
     return () => window.removeEventListener('click', openPlayer, true);
@@ -216,24 +232,23 @@ export function GoPage({ d }: { d: Drill }) {
   );
   /** 开声音、换声音，当场念一句听听。自己选的才记下来：没选过的，中文、英文各用各的 */
   const listen = async (pick?: Who) => {
-    const now = pick ?? who;
+    const chosen = pick ?? who;
     openPlayer();
     saveProgress({ ...progress.peek(), voice: true, ...(pick && { who: pick }) });
-    trying.value = 'wait';
+    kept.value = 'wait';
     /** 下载的这会儿，人可能已经走了、出发了，或者改了主意 */
-    const mine = () => here.current && s.peek().screen !== 'ride' && progress.peek().voice && (progress.peek().who ?? WHO) === now;
+    const mine = () => here.current && s.peek().screen !== 'ride' && progress.peek().voice && (progress.peek().who ?? WHO) === chosen;
     try {
-      const [line] = await (await voices()).load(now, d.id);
+      const [line] = await load(chosen, d.id);
       if (mine()) await play(line);
-      if (mine()) trying.value = '';
+      if (mine()) kept.value = 'yes';
     } catch (e) {
       // 念到一半换了另一个声音，不算没放出来
-      if (mine()) trying.value = (e as Error).name === 'AbortError' ? '' : 'fail';
+      if (mine()) kept.value = (e as Error).name === 'AbortError' ? 'yes' : 'no';
     }
   };
   const quiet = () => {
     hush();
-    trying.value = '';
     saveProgress({ ...progress.peek(), voice: false });
   };
 
@@ -286,6 +301,8 @@ export function GoPage({ d }: { d: Drill }) {
 
   if (screen === 'start') {
     const from = openRun(progress.value, d);
+    /** 每一步都做到了，只差过关标准：滑最后一趟就去对 */
+    const last = from < 0 && statusOf(progress.value, d.id) === 'doing';
     body = (
       <>
         <H>{d.title}</H>
@@ -297,6 +314,12 @@ export function GoPage({ d }: { d: Drill }) {
           <Warn size={24} />
           <span>{d.caution ?? t('停在雪道边上，上面的人看得到你，再拿出手机。', 'Stop at the side of the trail, where people above can see you.')}</span>
         </p>
+        {app.value && (
+          <p class="go-warn">
+            <Warn size={24} />
+            <span>{t('现在是在 App 里打开的，没信号多半打不开。点右上角的菜单，选“在浏览器打开”。', 'You opened this inside an app, so it may not open without a signal. Open the menu and choose “Open in browser.”')}</span>
+          </p>
+        )}
         <ol class="go-list">
           {d.runs.map((r) => (
             <li key={r.focus}>
@@ -307,7 +330,16 @@ export function GoPage({ d }: { d: Drill }) {
           ))}
         </ol>
         <label class="switch">
-          <input type="checkbox" checked={voice} onChange={(e) => (e.currentTarget.checked ? void listen() : quiet())} />
+          <input
+            type="checkbox"
+            checked={voice}
+            onChange={(e) => {
+              if (!e.currentTarget.checked) return quiet();
+              void listen();
+              // 选声音的按钮刚冒出来，多半被底下的“开始”盖着
+              requestAnimationFrame(() => picker.current?.scrollIntoView({ block: 'center' }));
+            }}
+          />
           <span>
             <b>{t('教练在耳边提醒', 'Coach in your ear')}</b>
             {t('滑的时候每 20 秒说一句。', 'A short tip every 20 seconds while you ski. ')}
@@ -318,7 +350,7 @@ export function GoPage({ d }: { d: Drill }) {
           </span>
         </label>
         {voice && (
-          <div class="go-who" role="group" aria-label={t('用谁的声音', 'Choose a voice')}>
+          <div class="go-who" ref={picker} role="group" aria-label={t('用谁的声音', 'Choose a voice')}>
             {(['f', 'm'] as const).map((w) => (
               <button type="button" aria-pressed={w === who} onClick={() => void listen(w)}>
                 <Sound size={24} />
@@ -326,11 +358,10 @@ export function GoPage({ d }: { d: Drill }) {
               </button>
             ))}
             <p role="status">
-              {trying.value === 'wait'
-                ? t('正在下载声音。', 'Loading the voice.')
-                : trying.value === 'fail'
-                  ? t('没放出来，多半是没信号，过一会儿再点上面的声音。', 'It didn’t play. You may have no signal. Tap a voice to try again. ') +
-                    (canSpeak() ? t('存好以前，用手机自己的声音念。', 'Until it’s saved, your phone’s own voice reads the tips.') : t('存好以前不会念。', 'Until it’s saved, you won’t hear any tips.'))
+              {kept.value === 'no'
+                ? t('声音还没存下来，多半是没信号。过一会儿再点上面试试。', 'The voice isn’t saved yet. You may have no signal. Tap a voice to try again later. ') + meanwhile()
+                : kept.value === 'wait'
+                  ? t('正在下载声音。', 'Loading the voice.')
                   : t('点一下，听听看。声音是电脑合成的。', 'Tap to hear a sample. The voices are computer-generated.')}
             </p>
           </div>
@@ -339,13 +370,13 @@ export function GoPage({ d }: { d: Drill }) {
     );
     foot = (
       <>
-        {from > 0 && (
-          <button type="button" class="go-main" onClick={() => begin(from)}>
-            {t(`从第 ${from + 1} 步接着练`, `Continue from step ${from + 1}`)}
+        {(from > 0 || last) && (
+          <button type="button" class="go-main" onClick={() => begin(last ? d.runs.length : from)}>
+            {last ? t('滑最后一趟，再对标准', 'Last run, then checklist') : t(`从第 ${from + 1} 步接着练`, `Continue from step ${from + 1}`)}
           </button>
         )}
-        <button type="button" class={from > 0 ? 'go-side' : 'go-main'} onClick={() => begin(0)}>
-          {from > 0 ? t('从头来', 'Start over') : t('开始', 'Start')}
+        <button type="button" class={from > 0 || last ? 'go-side' : 'go-main'} onClick={() => begin(0)}>
+          {from > 0 || last ? t('从头来', 'Start over') : t('开始', 'Start')}
         </button>
       </>
     );
@@ -377,6 +408,7 @@ export function GoPage({ d }: { d: Drill }) {
           </p>
         )}
         <p class="go-dose">{dose}</p>
+        {voice && kept.value === 'no' && canSpeak() === false && <p class="go-back">{t('没信号，声音也没存下来，这一趟教练不会念。', 'No signal and no saved voice, so the coach won’t talk on this run.')}</p>}
       </>
     );
     foot = (
@@ -396,7 +428,7 @@ export function GoPage({ d }: { d: Drill }) {
     );
   } else if (screen === 'ride') {
     /** 页面重新打开过：手机要手指再点一下，才肯出声、才肯让屏幕一直亮着 */
-    const tap = mute.value || lit.value === 'tap';
+    const tap = now.value === 'tap' || lit.value === 'tap';
     body = (
       <>
         <H big>{say}</H>
@@ -408,7 +440,15 @@ export function GoPage({ d }: { d: Drill }) {
         ) : (
           at
         )}
-        {voice && !tap && <p class="go-lit">{lit.value === 'off' ? t('屏幕会自己熄，熄了就不念了', 'Your screen will turn off, and then the coach stops') : t('别锁屏，锁了就不念了', 'Don’t lock the screen, or the coach stops')}</p>}
+        {voice && !tap && (
+          <p class="go-lit">
+            {now.value === 'silent'
+              ? t('没信号，声音也没存下来，教练念不了', 'No signal and no saved voice, so the coach can’t talk')
+              : lit.value === 'off'
+                ? t('屏幕会自己熄，熄了就不念了', 'Your screen will turn off, and then the coach stops')
+                : t('别锁屏，锁了就不念了', 'Don’t lock the screen, or the coach stops')}
+          </p>
+        )}
       </>
     );
     foot = <HoldButton onDone={() => act({ t: 'stop' })}>{step.kind === 'run' ? t('都滑完了，按住一秒', 'All done? Press and hold') : t('滑完了，按住一秒', 'Done? Press and hold')}</HoldButton>;
@@ -494,6 +534,8 @@ export function GoPage({ d }: { d: Drill }) {
     );
   } else if (screen === 'fix') {
     const w = why();
+    /** 退到第几步（从 1 数）。多半是上一步；上一步反而更难的，退得更远 */
+    const prev = STEP_BACK[d.id]?.[runNo] ?? runNo - 1;
     /** 连着两次没做到，先劝退一步：同一个练习的上一步，或者更简单的那个练习。整条路线的第一步没得退 */
     const easier = easierThan(d);
     const tired = s.value.misses >= 2 && (runNo > 1 || !!easier);
@@ -501,7 +543,7 @@ export function GoPage({ d }: { d: Drill }) {
     const other = w && drillIn(w.fix);
     body = (
       <>
-        <H>{w ? w.fix : t('换一段更缓的坡，速度放慢，再滑一次。', 'Find a gentler slope, slow down, and ski it again.')}</H>
+        <H>{w ? w.fix : rides ? t('换一段更缓的坡，速度放慢，再滑一次。', 'Find a gentler slope, slow down, and ski it again.') : t('动作放小、放慢，再来一遍。', 'Make it smaller and slower, then try again.')}</H>
         <p class="lead">{w ? t(`多半是这样：${w.why}`, `Most likely: ${w.why}`) : t('说不出原因也没关系。先慢下来，让动作有时间做完。', 'It’s fine if you can’t say why. Slow down first, so the move has time to finish.')}</p>
         {tired && (
           <p class="go-note">
@@ -544,8 +586,8 @@ export function GoPage({ d }: { d: Drill }) {
       </>
     ) : runNo > 1 ? (
       <>
-        <button type="button" class="go-main" onClick={() => act({ t: 'back' })}>
-          {t(`退回第 ${runNo - 1} 步`, `Back to step ${runNo - 1}`)}
+        <button type="button" class="go-main" onClick={() => act({ t: 'back', to: prev - 1 })}>
+          {t(`退回第 ${prev} 步`, `Back to step ${prev}`)}
         </button>
         {again}
       </>

@@ -1,5 +1,6 @@
 /** 手机能力：语音、防锁屏、震动。都可能没有，没有就安静地跳过 */
 
+import { signal } from '@preact/signals';
 import { EN, t } from '../lang';
 
 /** 念要点用的播放器。整个网站只有一个：iPhone 认的是“这一个播放器点开过没有” */
@@ -38,6 +39,7 @@ export function openPlayer() {
     // 手机自己的声音也一样：备着，没信号时要靠它
     const u = new SpeechSynthesisUtterance(' ');
     u.volume = 0;
+    u.onerror = spoke;
     speechSynthesis.speak(u);
   }
   player.src = quiet ||= URL.createObjectURL(silence());
@@ -71,17 +73,39 @@ const own = () => {
   return all.sort((a, b) => rank(b) - rank(a))[0];
 };
 
-/** 手机自己会不会念。有些安卓 App 自带的浏览器不会 */
-export const canSpeak = () => typeof speechSynthesis !== 'undefined';
+/** 试过了，念不出来：有的浏览器有这个功能，手机里却一个声音都没装 */
+const dumb = signal(false);
+/** 手机里有哪些声音，要过一会儿才列得出来。列出来了，再看一次 */
+const listed = signal(0);
+let watching = false;
+/** 手机自己会不会念：会；不会，有些安卓 App 自带的浏览器就不会；还没念过，说不准 */
+export function canSpeak(): boolean | undefined {
+  if (typeof speechSynthesis === 'undefined' || dumb.value) return false;
+  if (!watching) speechSynthesis.addEventListener?.('voiceschanged', () => void listed.value++);
+  watching = true;
+  return (listed.value >= 0 && speechSynthesis.getVoices().length > 0) || undefined;
+}
+/** 念到一半被停掉、被下一句换掉的，不算念不出来 */
+const spoke = (e: SpeechSynthesisErrorEvent) => {
+  const cut = e.error === 'canceled' || e.error === 'interrupted';
+  if (!cut && !speechSynthesis.getVoices().length) dumb.value = true;
+  return cut;
+};
 
-export function speak(text: string) {
-  if (!canSpeak()) return;
+/** 让手机自己念一句。返回念没念出来：等它开口，三秒还没动静，就看它是不是在念 */
+export function speak(text: string): Promise<boolean> {
+  if (typeof speechSynthesis === 'undefined') return Promise.resolve(false);
   const u = new SpeechSynthesisUtterance(text);
   u.lang = EN ? 'en-US' : 'zh-CN';
   const v = own();
   if (v) u.voice = v;
-  speechSynthesis.cancel();
-  speechSynthesis.speak(u);
+  return new Promise((done) => {
+    u.onstart = () => done(true);
+    u.onerror = (e) => done(spoke(e));
+    setTimeout(() => done(speechSynthesis.speaking), 3000);
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  });
 }
 
 export function hush() {
@@ -140,11 +164,13 @@ const standalone = () => (navigator as { standalone?: boolean }).standalone;
 export const inIosBrowser = () => standalone() === false;
 export const inIosIcon = () => standalone() === true;
 
+/** 名字里也带着 wv，其实是手机自带的浏览器 */
+const BROWSER = /VivoBrowser|HeyTapBrowser|MiuiBrowser|HuaweiBrowser|HonorBrowser/i;
 /**
  * 微信、小红书、Instagram 这些 App 自带的浏览器：存的东西和手机浏览器、主屏幕都不通，没信号多半也打不开。
  * 微信、QQ 和安卓的写在浏览器的名字里；iPhone 上别的 App 没写，但是它们都装不了离线脚本
  */
-export const inApp = () => /MicroMessenger|\bQQ\/|; wv\)/i.test(navigator.userAgent) || (inIosBrowser() && !('serviceWorker' in navigator));
+export const inApp = () => (/MicroMessenger|\bQQ\/|; wv\)/i.test(navigator.userAgent) && !BROWSER.test(navigator.userAgent)) || (inIosBrowser() && !('serviceWorker' in navigator));
 
 /** 是从主屏幕上的图标打开的 */
 export const fromIcon = () => matchMedia('(display-mode: standalone)').matches;

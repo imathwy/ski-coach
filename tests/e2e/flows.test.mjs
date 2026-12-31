@@ -509,6 +509,67 @@ describe('功能', { concurrency: 4 }, () => {
     await old.ctx.close();
   });
 
+  it('上雪：声音没存下来，手机自己又不会念，出发前和滑的时候都直说；有信号了，再念就好了', async () => {
+    const { page, ctx } = await open('about/');
+    await page.evaluate(() => localStorage.setItem('yitang.progress', '{"v":1,"drills":{},"voice":true}'));
+    let cut = true;
+    await hear(ctx);
+    await ctx.route(/\/voice\/.+\.mp3/, (r) => (cut ? r.abort() : r.fallback()));
+    // 有这个功能，却一个声音都没装：一念就报错
+    await ctx.addInitScript(() => {
+      window.SpeechSynthesisUtterance ??= class { constructor(text) { this.text = text; } };
+      const mute = { speaking: false, cancel() {}, getVoices: () => [], speak: (u) => setTimeout(() => u.onerror?.({ error: 'synthesis-failed' })) };
+      Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: mute });
+    });
+    await page.goto(env.site.url + 'go/tap/');
+    await page.locator('.go-who p', { hasText: '声音还没存下来' }).waitFor();
+    await page.click('.go-main');
+    await page.locator('.go-ready .go-back', { hasText: '这一趟教练不会念' }).waitFor();
+    await page.click('.go-main');
+    await page.locator('.go-lit', { hasText: '教练念不了' }).waitFor();
+    cut = false;
+    await hold(page);
+    await page.click('.go-main');
+    await page.waitForSelector('.go-ready');
+    await page.waitForFunction(() => !document.querySelector('.go-ready .go-back'));
+
+    // 开始页上再点一次，放出来了，那句话就收掉
+    cut = true;
+    await page.goto(env.site.url + 'go/parallel/');
+    // 还没念过，不知道手机自己会不会，先不许诺
+    await page.locator('.go-who p', { hasText: /再点上面试试。$/ }).waitFor();
+    await page.click('.go-who button');
+    await page.locator('.go-who p', { hasText: '存好以前不会念' }).waitFor();
+    cut = false;
+    await page.click('.go-who button');
+    await page.locator('.go-who p', { hasText: '点一下，听听看' }).waitFor();
+    assert.deepEqual(await page.evaluate(() => window.heard), ['f/parallel 0']);
+    await ctx.close();
+  });
+
+  it('上雪：每一步都做到了，只差过关标准，直接滑最后一趟就去对', async () => {
+    const { page, ctx } = await open('about/');
+    await page.evaluate(() => localStorage.setItem('yitang.progress', '{"v":1,"drills":{"tap":{"last":"2026-01-01","times":1,"runs":["y","y","y"]}}}'));
+    await page.goto(env.site.url + 'go/tap/');
+    await page.click('.go-main:has-text("滑最后一趟，再对标准")');
+    assert.match(await text(page, '.go-at'), /最后一趟/);
+    await settled(page);
+    await page.click('.go-main');
+    await hold(page);
+    assert.match(await text(page, '.go h1'), /今天都做到了吗/);
+    await ctx.close();
+  });
+
+  it('首页：第一次来的，一点就到犁式；选过级别就不再提', async () => {
+    const { page, ctx } = await open('');
+    await page.click('.next-how button:has-text("第一次上雪？从犁式开始")');
+    assert.equal(await text(page, '.hero-info h2'), '犁式');
+    assert.equal(await page.locator('.next-how button').count(), 0);
+    await page.reload();
+    await page.waitForFunction(() => document.querySelector('.hero-info h2').textContent === '犁式');
+    await ctx.close();
+  });
+
   it('浏览器不让存进度：上雪滑完，结束那一屏就说清楚', async () => {
     const { page, ctx } = await open('about/');
     await page.addInitScript(() => (Storage.prototype.setItem = () => { throw new DOMException('满了', 'QuotaExceededError'); }));
@@ -813,6 +874,9 @@ describe('功能', { concurrency: 4 }, () => {
     await page.click('.go-main');
     await hold(page);
     await page.click('.go-main');
+    assert.equal(await text(page, '.go-end .go-main'), '回去滑“鹤弯”');
+    // 手机把页面关了再打开，回去的路还在；首页也说接着滑原来那个
+    await page.reload();
     assert.equal(await text(page, '.go-end .go-main'), '回去滑“鹤弯”');
     await page.click('.go-end .go-main');
     await page.waitForFunction(() => location.pathname.endsWith('/go/stork/'));

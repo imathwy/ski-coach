@@ -5,6 +5,10 @@ html[data-tone='snowgo'] {
 html[data-tone='pocket'] {
   background: var(--night);
 }
+/* 往下一划，浏览器会刷新页面，教练就不念了 */
+html[data-tone] {
+  overscroll-behavior-y: none;
+}
 .go {
   display: flex;
   flex-direction: column;
@@ -437,6 +441,22 @@ html[data-tone='pocket'] {
   }
   .go-three .go-prev {
     grid-column: 1;
+  }
+}
+/* 页面放大一倍，或者字号调得很大：按钮挨着排，主按钮只剩一条缝。改成上下排 */
+@media (max-width: 18rem) {
+  .go-ready .go-foot {
+    grid-template-columns: 1fr;
+  }
+  .go-three .go-foot {
+    grid-template-columns: 1fr 1fr;
+  }
+  .go-three .go-foot > * {
+    grid-area: auto;
+  }
+  .go-ready .go-main {
+    grid-column: 1 / -1;
+    font-size: 1.4rem;
   }
 }
 @media (orientation: landscape) and (max-height: 32rem) {

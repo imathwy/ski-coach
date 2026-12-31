@@ -4,6 +4,9 @@ import { BASE } from '../router';
 import type { Who } from '../store/progress';
 import { hush, play, speak } from './device';
 
+/** 教练这会儿：在念；要手指点一下才肯出声；念不了，声音没存下来，手机自己又不会念 */
+export type Coach = 'on' | 'tap' | 'silent';
+
 /** 隔多久念一句（毫秒） */
 const EVERY = 20_000;
 /** 声音还没下完，最多等这么久（毫秒）。再久就先用手机自己的声音念这一句 */
@@ -35,14 +38,28 @@ export async function stock(who: Who, ids: string[]) {
   for (const id of ids) await load(who, id).catch(() => {});
 }
 
+/** 这个练习的声音在不在手边。等久了先当作不在，到了再改口。返回“不用再说了”的办法 */
+export function atHand(who: Who, id: string, tell: (here: boolean) => void): () => void {
+  const late = setTimeout(tell, PATIENCE, false);
+  let on = true;
+  void load(who, id).then(() => true, () => false).then((here) => {
+    clearTimeout(late);
+    if (on) tell(here);
+  });
+  return () => {
+    on = false;
+    clearTimeout(late);
+  };
+}
+
 /**
  * 念哪几句，轮着来：热身和最后一趟念整个动作的两句，练某一步时念那一步的三句。
  * first：先念那三句里的第几句，0 做什么，1 提醒感觉，2 做不到怎么改
  */
 export const turns = (step: number | null, first = 0) => (step === null ? [0, 1] : [0, 1, 2].map((i) => 2 + step * 3 + ((first + i) % 3)));
 
-/** 开始念：马上念第一句，以后每 20 秒换一句。手机不让自己出声，就叫 mute。返回“停下”的办法 */
-export function coach(who: Who, id: string, order: number[], mute: () => void): () => void {
+/** 开始念：马上念第一句，以后每 20 秒换一句。每一句念没念出来，都告诉页面。返回“停下”的办法 */
+export function coach(who: Who, id: string, order: number[], tell: (now: Coach) => void): () => void {
   let on = true;
   let i = 0;
   const next = async () => {
@@ -53,13 +70,15 @@ export function coach(who: Who, id: string, order: number[], mute: () => void): 
     try {
       if (!url) throw new Error('not loaded');
       await play(url);
+      tell('on');
     } catch (e) {
       const why = (e as Error).name;
       // 念到一半被停掉、被下一句换掉，不算放不出来
       if (!on || why === 'AbortError') return;
       // 页面重新打开过，要手指再点一下才准出声。手机自己的声音也一样，换它没用
-      if (why === 'NotAllowedError' || navigator.userActivation?.hasBeenActive === false) mute();
-      else speak(linesOf(id)[n]);
+      if (why === 'NotAllowedError' || navigator.userActivation?.hasBeenActive === false) return tell('tap');
+      const heard = await speak(linesOf(id)[n]);
+      if (on) tell(heard ? 'on' : 'silent');
     }
   };
   void next();

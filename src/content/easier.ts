@@ -70,3 +70,9 @@ export const EASIER: Record<string, [drill: string, step: number]> = {
   'edge-jump': ['straight-hop', 1],
   'short-carve': ['railroad', 1],
 };
+
+/** 同一个练习里没做到，退一步。上一步反而更难的，写明退到第几步：[练习][第几步] → 第几步（都从 1 数） */
+export const STEP_BACK: Record<string, Record<number, number>> = {
+  cradle: { 4: 2 }, // 第 3 步弯更小、腿更快
+  'slip-set': { 3: 1 }, // 第 2 步要会点杖
+};

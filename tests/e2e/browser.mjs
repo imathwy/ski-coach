@@ -102,5 +102,5 @@ export const hear = (ctx) =>
       if (names.get(this.src)) window.heard.push(names.get(this.src));
       return real ? play.call(this) : Promise.resolve();
     };
-    if (window.speechSynthesis) window.speechSynthesis.speak = (u) => u.text.trim() && window.heard.push(u.text);
+    if (window.speechSynthesis) window.speechSynthesis.speak = (u) => u.text.trim() && (window.heard.push(u.text), u.onstart?.());
   }, !SAFARI);

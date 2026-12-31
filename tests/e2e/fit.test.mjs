@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { describe, it } from 'node:test';
-import { env, open, setup, t } from './browser.mjs';
+import { env, open, settled, setup, t } from './browser.mjs';
 
 setup();
 /** 只改了几个练习时，ONLY="stork tap" 就只走这几个 */
@@ -26,6 +26,26 @@ async function fits(page, seen, where) {
 const PARTS = !only && availableParallelism() >= 16 ? 3 : 1;
 const JOBS = SIZES.flatMap((size) => Array.from({ length: PARTS }, (_, i) => [...size, ids.filter((_, j) => j % PARTS === i)]));
 describe('矮屏', { concurrency: JOBS.length }, () => {
+  it('首页：笔记本的矮窗口里，第一屏就看得到七个级别的名字和“上雪练”', async () => {
+    for (const [width, height] of [[1280, 593], [1366, 625], [1366, 657], [1440, 764], [1536, 730]]) {
+      const { page, ctx } = await open('', { viewport: { width, height } });
+      const low = await page.evaluate(() => ['.levels-names', '.next-act'].map((x) => document.querySelector(x).getBoundingClientRect().bottom));
+      assert.ok(Math.max(...low) <= height + 1, `${width}×${height}：到了 ${low}`);
+      await ctx.close();
+    }
+  });
+
+  it('上雪：页面放大一倍，三个按钮改成上下排，主按钮不会只剩一条缝', async () => {
+    const { page, ctx } = await open('go/stork/', { viewport: { width: 195, height: 332 } });
+    await page.click('.go-main');
+    await settled(page);
+    await page.click('.go-ready .go-side');
+    await page.waitForSelector('.go-three');
+    const w = await page.evaluate(() => [...document.querySelectorAll('.go-foot > *')].map((x) => Math.round(x.getBoundingClientRect().width)));
+    assert.ok(w[0] > 140 && Math.abs(w[1] - w[2]) < 2, `三个按钮宽 ${w}`);
+    await ctx.close();
+  });
+
   it('首页：小屏、横屏，第一屏就看得到“上雪练”，两个按钮并排', async () => {
     const { page, ctx } = await open('');
     const bad = [];
