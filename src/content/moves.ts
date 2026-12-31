@@ -6,11 +6,12 @@ import type { ClipSpec, Key, Leg, Step, Track } from '../engine/motion';
 const each = (t: Track | undefined, f: (v: number) => number): Track | undefined =>
   t === undefined ? undefined : typeof t === 'number' ? f(t) : t.map(([p, v]): [number, number] => [p, f(v)]);
 
-/** 动作的快慢不变，做完多站一会儿，一共 T 秒。踏步的动作不能用 */
+/** 动作的快慢不变，做完多站一会儿，一共 T 秒 */
 export const longer = (c: ClipSpec, T: number): ClipSpec => {
   const k = c.T / T;
   const later = (v: unknown) => (Array.isArray(v) && Array.isArray(v[0]) ? v.map(([p, x]: Key) => [p * k, x]) : v);
-  return { ...Object.fromEntries(Object.entries(c).map(([n, v]) => [n, later(v)])), T, plantL: c.plantL && c.plantL * k, plantR: c.plantR && c.plantR * k } as ClipSpec;
+  const steps = c.steps?.map((x) => ({ ...x, from: x.from * k, to: x.to * k }));
+  return { ...Object.fromEntries(Object.entries(c).map(([n, v]) => [n, later(v)])), T, plantL: c.plantL && c.plantL * k, plantR: c.plantR && c.plantR * k, steps } as ClipSpec;
 };
 
 /** 左右对调：同一个动作，换另一边做 */
@@ -55,7 +56,6 @@ export const SIDE_STEP: ClipSpec = {
   plantR: 0.3, plantL: 0.8, tap: { out: 0.34, fwd: 0.18, stay: 0.9 },
 };
 
-/** 八字爬坡：板头朝外打开，内刃咬住雪，一步一步往上走。两脚要站得够宽，板尾才不会叠在一起 */
 /** 板头朝着山下迈：迈到第二步就开始往前溜，越溜越快 */
 export const STEP_AWAY: ClipSpec = {
   ...SIDE_STEP, T: 5.2, loop: 'once', yawL: -66, yawR: -66, speed: [[0, 0], [0.24, 0.05], [0.5, 0.5], [0.78, 1.1], [1, 1.9]],
@@ -63,6 +63,7 @@ export const STEP_AWAY: ClipSpec = {
   flex: 0.32, plantR: 0.15, plantL: 0.4, tap: { out: 0.34, fwd: 0.18, stay: 0.6 },
 };
 
+/** 八字爬坡：板头朝外打开，内刃咬住雪，一步一步往上走。两脚要站得够宽，板尾才不会叠在一起 */
 export const HERRINGBONE: ClipSpec = {
   T: 2.3, loop: 'cycle', slope: 8, dir: 180, face: 180, speed: 0, yawL: 203, yawR: 157, stance: 0.76,
   steps: [
@@ -168,6 +169,11 @@ export const skating = (T: number, speed: number, open: number): ClipSpec => {
 };
 /** 平时的滑冰步。换快慢用上面的 skating：滑得越快，八字越小 */
 export const SKATE: ClipSpec = skating(2.7, 3.1, 13);
+/** 蹬了两步就没劲了，越滑越慢，停在那里 */
+export const SKATE_STALL: ClipSpec = {
+  ...longer(SKATE, 6), loop: 'once', stance: 0.46, speed: [[0, 3], [0.2, 2.1], [0.44, 0.8], [0.58, 0], [1, 0]],
+  edge: 0, torso: 0, turn: [[0, -0.7], [0.11, 0.9], [0.22, 0.7], [0.34, -0.9], [0.45, -0.7], [0.58, 0], [1, 0]],
+};
 
 /** 滑板车：一只脚踩板滑，另一只只穿靴子的脚往后蹬 */
 export const SCOOTER: ClipSpec = {

@@ -1,6 +1,6 @@
 import type { ClipSpec } from '../../engine/motion';
 import type { Drill } from '../types';
-import { ONE_SKI_RUN, SCOOTER, SKATE, SWITCH_FOOT, TIP_FOOT, TURN_STOP, oneJ, skating } from '../moves';
+import { ONE_SKI_RUN, SCOOTER, SKATE, SKATE_STALL, SWITCH_FOOT, TIP_FOOT, TURN_STOP, oneJ, skating } from '../moves';
 import { BACKSEAT, FALL_IN } from '../presets';
 import { stageById, stemWedge } from '../stages';
 
@@ -65,7 +65,7 @@ export const MORE_STORK: Drill[] = [
         why: '没有先弯下去，腿里就没有劲可以用。',
         fix: '每次先弯脚踝和膝盖，再往旁边推。',
         view: 'side', part: 'knees',
-        clip: { flex: 0.05, pitch: -0.1 },
+        clip: { ...SKATE_STALL, flex: 0.05, pitch: -0.1 }, reroute: true,
       },
     ],
     runs: [
