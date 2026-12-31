@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AIMS, ALL, DRILLS, EXTRAS, STAGES, beatAt, beatsOf, doneWhen, drillById, drillIn, drillMotion, drillsOf, easierThan, extrasOf, mistakeMotion, nextOf, prevOf, runMotion, rungsOf, stageOf } from '../src/content';
+import type { Drill } from '../src/content';
 import { FAULTS } from '../src/content/faults';
 import { RULES, TERMS } from '../src/content/guide';
 import { SOURCES, sourceById } from '../src/content/sources';
@@ -114,12 +115,22 @@ describe.each(ALL)('$title', (d) => {
     expect(ALL.indexOf(drillById(d.back)!)).toBeGreaterThanOrEqual(0);
     expect(ALL.indexOf(drillById(d.back)!)).toBeLessThan(ALL.indexOf(d));
     // 第 1 步做不到，退到的那一步也得更早，坡不能比这一级平时滑的更难；平地上做不到的，不叫人上坡去找
-    const to = easierThan(d)!;
+    const to = easierThan(d);
     const flat = ({ focus, how }: { focus: string; how: string }) => !EN && /平地[上站把]|在平地|滑板车|原地转/.test(focus + how);
+    // 没有可退的，第 1 步自己就得在平地上
+    if (!to) return expect(EN || flat(d.runs[0]), d.title).toBe(true);
     expect(to.run === undefined || !!to.drill.runs[to.run]).toBe(true);
     expect(ALL.indexOf(to.drill)).toBeLessThan(ALL.indexOf(d));
     expect(RUNS.indexOf(to.drill.terrain.run)).toBeLessThanOrEqual(Math.max(RUNS.indexOf(d.terrain.run), RUNS.indexOf(stageOf(d).run)));
-    if (to.run !== undefined && flat(d.runs[0]) && d.id !== 'straight-hop') expect(flat(to.drill.runs[to.run]), `${d.title} → ${to.name}`).toBe(true);
+    if (to.run !== undefined && flat(d.runs[0])) expect(flat(to.drill.runs[to.run]), `${d.title} → ${to.name}`).toBe(true);
+  });
+  it('一路往回退，不会又退到刚才做不到的那个动作', () => {
+    const met = new Set<unknown>();
+    for (let at: { drill: Drill; run?: number } | null = { drill: d }; at; at = easierThan(at.drill)) {
+      const clip = at.drill.runs[at.run ?? 0].demo?.clip;
+      expect(clip && met.has(clip), at.drill.title).toBeFalsy();
+      met.add(clip);
+    }
   });
   it('有单独示范的步子，动作和完整动作不一样；没有的就是同一个', () => {
     d.runs.forEach((r, i) => {
@@ -213,11 +224,14 @@ describe('写在文档里的数字', () => {
     ['README.md', `${STAGES.length} 级，主线 ${DRILLS.length} 个练习，拆成 ${steps} 步`],
     ['README.md', `把 ${ALL.length} 个动作从易到难排在一起`],
     ['README.md', `${Object.keys(VIDEOS).length} 个动作附上 YouTube 上的真人示范`],
+    ['README.md', `有中文的 ${Object.values(VIDEOS).filter((v) => v.some((x) => x.lang === t('中文', 'Chinese'))).length} 个动作`],
+    ['README.md', `从 ${FAULTS.length} 种感觉反查原因`],
     ['PRODUCT.md', `全站 ${ALL.length} 个动作`],
     ['DESIGN.md', `把 ${ALL.length} 个动作按级别从易到难排成一列`],
     ['README.en.md', `${STAGES.length} levels, ${DRILLS.length} main drills, ${steps} steps`],
     ['README.en.md', `all ${ALL.length} drills from easy to hard`],
     ['README.en.md', `${Object.keys(VIDEOS).length} drills link to real skiers on YouTube`],
+    ['README.en.md', `one of ${FAULTS.length} things that feel wrong`],
   ])('%s：%s', (file, text) => expect(readFileSync(file, 'utf8')).toContain(text));
 });
 

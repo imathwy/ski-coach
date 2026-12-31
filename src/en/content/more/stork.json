@@ -93,7 +93,7 @@
   "等它拐": "Wait for it to turn",
   "从直滑出发": "Start straight downhill",
   "正对山下直滑，抬起内脚，拐到停。": "Glide straight downhill, lift the inside foot, and turn until you stop.",
-  "左右都拐得成，没有甩肩膀？": "Made it on both feet, shoulders quiet?",
+  "左右都拐得成，没有甩肩膀？": "Made it on each foot, shoulders quiet?",
   "不顺手的那只脚踩不住，上身就来帮忙。": "Your weaker foot can’t hold you, so your upper body jumps in to help.",
   "先回到斜着出发，那只脚多练两次。": "Go back to starting at an angle, and give your weaker foot two extra tries.",
   "左右脚都能从直滑拐到停": "Turn from a straight glide to a stop on either foot",
@@ -341,7 +341,7 @@
   "节奏一快，外脚又抢先了。": "As the rhythm picks up, the outside foot jumps in first again.",
   "弯和弯之间留一拍，专门用来提内脚。": "Leave one beat between turns just for lifting the inside foot.",
   "连续 8 个弯，没有一次先推外脚": "8 turns in a row without pushing the outside foot first",
-  "两条小腿一直一样斜": "Both shins always tipped the same amount",
+  "两条小腿往同一边倾，内侧的先动": "Both shins tip the same way, inside one first",
   "入弯就是一条干净的窄线，没有推开的刷痕。": "A clean, thin line from the very start, no skid marks.",
   "只穿一只板": "One ski only",
   "双板单脚滑": "Skiing on one ski",
@@ -397,7 +397,7 @@
   "每只脚都能连续滑 4 个弯": "4 turns in a row on each foot",
   "悬着的脚全程没有碰雪": "The free foot never touches the snow",
   "从头到尾，只有一条线。": "One single line from top to bottom.",
-  "在坡上，没穿板的脚千万别踩雪，鞋底会卡住，容易扭伤膝盖。想停，就往大脚趾那边一直拐到停。每只脚滑一两趟就换。": "On the slope, never step down on the foot with no ski. It can catch and wrench your knee. To stop, keep turning toward your big toe. Switch feet after one or two runs.",
+  "膝盖有伤的别做。没穿板的脚在坡上千万别踩雪，鞋底会卡住，容易扭伤膝盖。想停，就往大脚趾那边一直拐到停。": "Skip it if you have a knee injury. On the slope, never step down on the foot with no ski. It can catch and wrench your knee. To stop, keep turning toward your big toe.",
   "第 1 步要横穿雪道，先看清山上。快停时放下脚，踏一小步，把板子横过来。": "Step 1 crosses the trail, so look uphill first. Just before you stop, set the foot down and step the skis across the hill.",
   "横穿雪道前，先看山上有没有人下来。": "Check uphill for people before you cross the trail."
 }

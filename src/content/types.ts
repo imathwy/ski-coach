@@ -47,7 +47,7 @@ export interface Mistake {
 export interface Stuck {
   why: string;
   fix: string;
-  /** 像哪个常见错误，小人可以演给你看 */
+  /** 像哪个常见错误，小人可以演给你看。要和 why 说的是一回事，对不上就不写 */
   see?: number;
 }
 

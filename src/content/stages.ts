@@ -24,7 +24,7 @@ export const STAGES: Stage[] = [
     short: '犁式',
     tier: '初级',
     official: '国标 1–4 级',
-    fit: '第一次上雪，或者还不能想停就停。',
+    fit: '第一次上雪，或者还不能想停就停、想转就转。',
     goal: '想停就停，靠换脚承重转弯。',
     run: 'green',
     terrain: '魔毯区、最缓的绿道',
@@ -164,11 +164,11 @@ export const STAGES: Stage[] = [
     },
     exam: {
       how: '在宽蓝道上连续刻中弯，停下来看自己的雪痕。',
-      items: ['连续 8 个弯，入弯和出弯都是细线', '不横板，也控制得住速度', '弯中两肩差不多水平', '左右弯一样干净'],
+      items: ['连续 8 个弯，入弯和出弯都是细线', '不横板，也控制得住速度', '请同伴在山下录一段看：弯中两肩差不多水平', '左右弯一样干净'],
     },
     stuck: [
       { see: '入弯那一段，总是糊的', why: '先拧了脚，后来才立刃。', go: 'railroad', run: 0, more: 'carve-garland' },
-      { see: '弯中外侧板打滑', why: '人倒进弯里，重量在内脚上。', go: 'pole-drag', run: 0, more: 'cowboy' },
+      { see: '弯中外侧板打滑', why: '人倒进弯里，重量在内脚上。', go: 'pole-drag', run: 0, more: 'crab' },
       { see: '角度怎么都上不去', why: '只敢倾脚踝，胯没有往弯里走。', go: 'boot-touch', run: 1, more: 'knee-push' },
       { see: '越刻越快', why: '弯没有刻完整。', go: 'j-turn', run: 1 },
     ],

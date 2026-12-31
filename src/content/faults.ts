@@ -3,6 +3,14 @@ import type { Fault } from './types';
 /** 从症状倒查练习。症状用滑手自己的话写，按常见程度排；每条里的练习从低级别排到高级别，新手点进来先看到做得来的 */
 export const FAULTS: Fault[] = [
   {
+    id: 'cannot-stop',
+    symptom: '推了八字，还是刹不住',
+    cause: '人一怕就往后坐。板头没有重量，八字推得再大也刮不住雪。',
+    fix: '先换到最缓的坡，坡底要平。手往前送，小腿压住鞋舌，再推开两只脚跟，让内侧的刃刮住雪。真停不下来，就往山上侧倒，别用手撑。',
+    show: { drill: 'wedge-stop', mistake: 0 },
+    drills: ['straight', 'wedge-stop', 'stop-mark'],
+  },
+  {
     id: 'burning-thighs',
     symptom: '大腿没滑几趟就酸了',
     cause: '你在往后坐。重心落在脚跟后面，全靠大腿硬撑。',
@@ -22,9 +30,9 @@ export const FAULTS: Fault[] = [
     id: 'steep-stuck',
     symptom: '坡一陡，就转不过来',
     cause: '怕速度，身体往山上躲，外脚踩不住，板子就不听话。',
-    fix: '山下侧的肩膀放低，人留在外脚上方。先放平板子，再转腿。',
+    fix: '先横滑到缓一点的地方，再练。山下侧的肩膀放低，人留在外脚上方。先放平板子，再转腿。',
     show: { drill: 'traverse', mistake: 0 },
-    drills: ['traverse', 'slip-set', 'garland', 'turn-stop', 'flat-beat'],
+    drills: ['sideslip', 'traverse', 'garland', 'turn-stop', 'flat-beat'],
   },
   {
     id: 'too-fast',

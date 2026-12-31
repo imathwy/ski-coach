@@ -56,11 +56,12 @@ export interface Easier {
   /** 哪个练习、第几步 */
   name: string;
 }
-/** 第 1 步连着做不到时，退到哪里 */
-export function easierThan(d: Drill): Easier | undefined {
+/** 第 1 步连着做不到时，退到哪里。没有更容易的可退，就是 null */
+export function easierThan(d: Drill): Easier | null {
+  if (EASIER[d.id] === null) return null;
   const [id, step] = EASIER[d.id] ?? [d.back];
   const drill = id ? byId.get(id) : undefined;
-  return drill && (step ? { drill, run: step - 1, name: t(`“${drill.title}”第 ${step} 步`, `step ${step} of “${drill.title}”`) } : { drill, name: `“${drill.title}”` });
+  return drill ? (step ? { drill, run: step - 1, name: t(`“${drill.title}”第 ${step} 步`, `step ${step} of “${drill.title}”`) } : { drill, name: `“${drill.title}”` }) : null;
 }
 
 /** 主线一路往下走；更多动作只在这一级里前后翻 */
