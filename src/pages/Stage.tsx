@@ -9,7 +9,7 @@ import { useHeld } from '../ui/held';
 import { Back, Check, Forward } from '../ui/icons';
 import { RunSign, StatusTag, TraceMark } from '../ui/marks';
 import { Player, runLook } from '../ui/Player';
-import { Runs, didRun, stepId } from '../ui/Runs';
+import { Runs, didRun, stepId, useEarlyTicks } from '../ui/Runs';
 import { Tabs } from '../ui/Tabs';
 
 type Tab = 'steps' | 'more';
@@ -142,6 +142,9 @@ export function StagePage({ s }: { s: Level }) {
     el.scrollIntoView({ block: tab.value === 'more' ? 'nearest' : 'start' });
     el.querySelector('button')?.focus({ preventScroll: true });
   });
+
+  const tick = (i: number) => saveProgress(tickExam(progress.peek(), s.id, i));
+  const ticks = useEarlyTicks<HTMLUListElement>((i) => progress.peek().exams?.[s.id]?.[i] || tick(i));
 
   const onward = (i: number) => {
     if (i + 1 < rungs.length) show(i + 1, true);
@@ -301,11 +304,11 @@ export function StagePage({ s }: { s: Level }) {
         <section class="exam" aria-labelledby="exam">
           <h2 id="exam">{t('怎样算过关', 'What it takes to pass')}</h2>
           <p>{s.exam.how}</p>
-          <ul class="ticks">
+          <ul class="ticks" ref={ticks}>
             {s.exam.items.map((x, i) => (
               <li key={x}>
                 <label>
-                  <input type="checkbox" checked={!!p.exams?.[s.id]?.[i]} onChange={() => saveProgress(tickExam(progress.peek(), s.id, i))} />
+                  <input type="checkbox" autocomplete="off" checked={!!p.exams?.[s.id]?.[i]} onChange={() => tick(i)} />
                   <span>{x}</span>
                 </label>
               </li>

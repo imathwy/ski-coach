@@ -320,6 +320,28 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await ctx.close();
   });
 
+  it('脚本没到就打了勾：接手以后补存，正开着的那一步不动，原来的进度还在', async () => {
+    const { page, ctx } = await open('about/', { serviceWorkers: 'block' });
+    await page.evaluate(() => localStorage.setItem('yitang.progress', '{"v":1,"drills":{"tap":{"last":"2026-12-30","times":2,"runs":["y","y",null]}}}'));
+    let go;
+    const held = new Promise((ok) => (go = ok));
+    await page.route('**/index-*.js', async (r) => {
+      await held;
+      await r.continue();
+    });
+    await page.goto(`${env.site.url}s/wedge/`, { waitUntil: 'commit' });
+    await page.locator('#glide-1 .did input').check();
+    await page.locator('.ticks input').nth(1).check();
+    go();
+    await page.locator('#glide-1.on.is-done').waitFor();
+    await page.reload();
+    await page.locator('#glide-1.is-done').waitFor();
+    assert.deepEqual(await page.locator('.ticks input').evaluateAll((all) => all.map((x) => x.checked)), [false, true, false, false]);
+    const { drills } = await page.evaluate(() => JSON.parse(localStorage.getItem('yitang.progress')));
+    assert.deepEqual(drills.tap, { last: '2026-12-30', times: 2, runs: ['y', 'y', null] });
+    await ctx.close();
+  });
+
   it('脚本没到时点“重新打开”：链接里带着的进度还在', { skip: SAFARI && '要浏览器有 navigation，Safari 26.2 起才有' }, async () => {
     const { page, ctx } = await open('icon.svg', { serviceWorkers: 'block' });
     const url = `${env.site.url}about/#p=1~wedge~glide.20270109.1.yyyy.20270109`;
