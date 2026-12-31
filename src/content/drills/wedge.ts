@@ -226,7 +226,7 @@ export const WEDGE: Drill[] = [
       {
         focus: '脚跟推开，收回', how: '先在平地上做。板头不动，两只脚跟推开、收回。',
         dose: '10 次', check: '板头始终隔着一个拳头？',
-        stuck: { why: '用整只脚往外推，板头跟着动了。', fix: '想着脚尖钉在原地，只有脚跟往两边抹。' },
+        stuck: { why: '用整只脚往外推，板头跟着动了。', fix: '先一次只推一只脚跟。想着脚尖钉在原地，只有脚跟往外抹。' },
         demo: {
           clip: {
             T: 4, loop: 'cycle', slope: 0, dir: 0, speed: 0, stance: 0.24,
