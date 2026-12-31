@@ -1,6 +1,6 @@
 import type { ClipSpec } from '../../engine/motion';
 import type { Drill } from '../types';
-import { ONE_SKI_RUN, SCOOTER, SKATE, SWITCH_FOOT, TIP_FOOT, TURN_STOP, oneJ, skating } from '../moves';
+import { ONE_SKI_RUN, SCOOTER, SKATE, SKATE_STALL, SWITCH_FOOT, TIP_FOOT, TURN_STOP, oneJ, skating } from '../moves';
 import { BACKSEAT, FALL_IN } from '../presets';
 import { stageById, stemWedge } from '../stages';
 
@@ -65,7 +65,7 @@ export const MORE_STORK: Drill[] = [
         why: '没有先弯下去，腿里就没有劲可以用。',
         fix: '每次先弯脚踝和膝盖，再往旁边推。',
         view: 'side', part: 'knees',
-        clip: { flex: 0.05, pitch: -0.1 },
+        clip: { ...SKATE_STALL, flex: 0.05, pitch: -0.1 }, reroute: true,
       },
     ],
     runs: [
@@ -327,8 +327,8 @@ export const MORE_STORK: Drill[] = [
     mistakes: [
       {
         name: '一换脚就靠山',
-        looks: '站到山上脚以后，人歪在山里，转不过去。',
-        why: '换脚时上身往山上倒过了头，没有站在脚的正上方。',
+        looks: '站到山上脚以后，头和肩膀都歪在山里，站不直。',
+        why: '换脚时上身往山上倒过了头，没有站在脚的正上方，弯也就转不进去。',
         fix: '山下侧的肩膀放低，胯和肩膀都回到山上脚的正上方，再放平。',
         view: 'front', part: 'chest',
         turn: { ang: 0, tilt: -15 },
@@ -399,7 +399,7 @@ export const MORE_STORK: Drill[] = [
         why: '重心没有在外脚上，抬脚时只好倒过去。',
         fix: '先把内侧手抬高一点，再抬内脚。',
         view: 'front', part: 'hands',
-        turn: { ang: 0, tilt: -15, inside: { lift: 0.07, tail: 7, from: 0.14, to: 0.5 }, spread: 0 },
+        turn: { ang: 0, tilt: -15, out: 0.42, inside: { lift: 0.07, tail: 7, from: 0.14, to: 0.36 }, spread: 0 },
       },
       {
         name: '杖跟着板头转',
@@ -543,7 +543,7 @@ export const MORE_STORK: Drill[] = [
         why: '少了一只脚，心里慌，人就往后躲。',
         fix: '小腿顶住鞋舌，手放在身前。',
         view: 'side', part: 'hips',
-        turn: { ...BACK, fore: -0.16 },
+        turn: { ...BACK, fore: -0.16, A: 9, tilt: -16 }, reroute: true,
       },
     ],
     runs: [

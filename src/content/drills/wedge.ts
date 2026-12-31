@@ -217,9 +217,9 @@ export const WEDGE: Drill[] = [
         looks: '八字很大，板底却平贴着雪，一路往下溜。',
         why: '只推开了脚跟，脚踝没有往里倾。',
         fix: '两只脚的大脚趾侧往下踩，让内侧的刃咬住雪。',
-        view: 'front', part: 'shins',
-        // 停不住，和正确的不在一个地方，整段换过去演
-        clip: { wedgeEdge: 1, speed: [[0, 2.8], [0.3, 3.1], [0.6, 3.3], [1, 3.6]] }, reroute: true,
+        view: 'low', part: 'shins',
+        // 停不住，和正确的不在一个地方，整段换过去演。膝盖往外撇，靴子才立得直；八字再大，腿就带着板子立起来了
+        clip: { wedge: [[0, 0], [0.26, 0], [0.48, 17], [0.74, 22], [1, 22]], wedgeEdge: -1, flex: [[0, 0.24], [0.26, 0.24], [0.5, 0.6], [1, 0.6]], speed: [[0, 2.8], [0.3, 3.1], [0.6, 3.3], [1, 3.6]] }, reroute: true,
       },
     ],
     runs: [
@@ -384,7 +384,7 @@ export const WEDGE: Drill[] = [
         why: '把转弯当成了压弯，身体倒向弯里。',
         fix: '反过来，用外侧手去够外靴。',
         view: 'front', part: 'hands',
-        turn: { arms: 'planeIn', tilt: -15, ang: 0, out: 0.32 },
+        turn: { arms: 'planeIn', tilt: -24, ang: 0, out: 0.2, A: 9, v: 3.1 }, reroute: true,
       },
       {
         name: '手臂带着身体转',

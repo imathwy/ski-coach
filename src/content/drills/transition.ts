@@ -213,7 +213,7 @@ export const TRANSITION: Drill[] = [
         why: '腿和上身锁在一起，只能整个人转。',
         fix: '手退出腕带，双手端着杖做，让杖一直横对着山下。',
         view: 'top', part: 'chest',
-        clip: { torso: [[0, -84], [0.26, -84], [0.48, 84], [0.76, 84]], torsoLean: 0 },
+        clip: { yaw: [[0, -82], [0.2, -82], [0.3, -34], [0.42, -28], [0.5, 82], [0.7, 82], [0.8, 34], [0.92, 28]], torso: [[0, -84], [0.2, -84], [0.3, -36], [0.42, -30], [0.5, 84], [0.7, 84], [0.8, 36], [0.92, 30]], torsoLean: 0 },
       },
       {
         name: '后坐',
@@ -355,7 +355,7 @@ export const TRANSITION: Drill[] = [
         why: '怕快，就想一步把板子横过来。',
         fix: '入弯等半拍，让板头先朝山下。',
         view: 'top', part: 'feet',
-        turn: { skid: 44, skidLag: -0.03 },
+        turn: { skid: 44, skidLag: -0.03, v: 3, surge: 0.6, surgeLag: -0.09 }, reroute: true,
       },
       {
         name: '上身跟着转',
@@ -371,7 +371,7 @@ export const TRANSITION: Drill[] = [
         why: '弯尾没有跟上板子，下一个弯就从后面开始。',
         fix: '每点一次杖，手都往前、往山下送。',
         view: 'side', part: 'hips',
-        turn: BACKSEAT,
+        turn: { ...BACKSEAT, v: 4.8, surge: 0.25, surgeLag: 0.15 }, reroute: true,
       },
     ],
     runs: [

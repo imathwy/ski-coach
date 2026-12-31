@@ -7,7 +7,7 @@ import { Part, SkierRig } from './skier';
 import { TrackPoint, TrackTable, follow, trackPoint } from './track';
 import { NO_TUNING, Tuning, tune } from './tuning';
 
-export type ViewName = 'quarter' | 'front' | 'back' | 'side' | 'top';
+export type ViewName = 'quarter' | 'front' | 'back' | 'side' | 'top' | 'ahead' | 'low';
 
 interface View {
   /** 方位角（度）：0 = 从山下往上看 */
@@ -26,7 +26,14 @@ export const VIEWS: Record<ViewName, View> = {
   back: { az: 180, el: 24, r: 5.8, y: 0.8 },
   side: { az: 90, el: 6, r: 5.3, follow: true, y: 0.8 },
   top: { az: 4, el: 76, r: 6.4, y: 0.5 },
+  // 站在人要滑过去的那一头，回头看。横穿的时候人往山上靠，正面、侧面都看不出来，这里看得最清楚
+  ahead: { az: 0, el: 9, r: 5.3, follow: true, y: 0.8 },
+  // 蹲在山下，贴着雪面看脚。板底平不平，平着看才分得出：平的只剩一条线，立起来的看得见板面
+  low: { az: 0, el: 3, r: 3.2, y: 0.42 },
 };
+
+/** 镜头站在人的哪个方位（度）。动作写了人面朝哪，就从那边算起；不然，跟着走的视角按滑的方向转 */
+export const azOf = (v: View, face: number | undefined, dir: number) => v.az + (face ?? (v.follow ? (dir / DEG) * 0.9 : 0));
 
 /** 讲到某个部位时，镜头推近到那里：[观察高度, 距离倍率] */
 const CLOSE_UP: Record<Part, [number, number]> = {
@@ -40,6 +47,7 @@ const CLOSE_UP: Record<Part, [number, number]> = {
   outside: [0.4, 0.7],
   inside: [0.4, 0.7],
   lower: [0.4, 0.7],
+  upper: [0.4, 0.7],
 };
 
 export interface Tick {
@@ -397,8 +405,7 @@ export class Stage {
   }
 
   private goalAz(): number {
-    const yaw = this.motion?.face ?? (this.view.follow && this.pose ? (this.pose.ch.dir / DEG) * 0.9 : 0);
-    return this.view.az + yaw + this.orbit.az;
+    return azOf(this.view, this.motion?.face, this.pose?.ch.dir ?? 0) + this.orbit.az;
   }
   private nearest(a: number, b: number) {
     return b + (mod(a - b + 180, 360) - 180);
@@ -604,6 +611,7 @@ export class Stage {
       outside: ankle,
       inside: ankle,
       lower: ankle,
+      upper: ankle,
       head: p.head,
     };
     if (!this.part) return { x: 0, y: 0, on: false };
