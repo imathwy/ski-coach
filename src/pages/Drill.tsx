@@ -326,6 +326,7 @@ export function DrillPage({ d }: { d: Drill }) {
   const next = nextOf(d);
   const prev = prevOf(d);
   const related = faultsFor(d.id);
+  const passed = statusOf(progress.value, d.id) === 'passed';
 
   return (
     <article class="drill">
@@ -337,7 +338,7 @@ export function DrillPage({ d }: { d: Drill }) {
           <ul>
             {d.pass.map((x) => (
               <li key={x}>
-                <Check size={22} />
+                {passed ? <Check size={22} /> : <i class="todo" aria-hidden="true" />}
                 {x}
               </li>
             ))}

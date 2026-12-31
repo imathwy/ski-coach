@@ -74,8 +74,12 @@ describe('功能', { concurrency: 4 }, () => {
       }, id);
     await page.click('.ladder .panel > p a');
     await seen('stuck');
+    // 比正在看的那一步靠前，才叫“退回”
+    const words = () => page.locator('.stuck .step-back').allInnerTexts();
+    assert.ok((await words()).includes('退回“单脚直滑”第 3 步'));
     await page.locator('.stuck .step-back').first().click();
     assert.equal(await on(), 'one-foot-3');
+    assert.ok((await words()).includes('去练“鹤弯”第 1 步'));
     await seen('one-foot-3');
     await page.goBack();
     await seen('stuck');
@@ -181,7 +185,13 @@ describe('功能', { concurrency: 4 }, () => {
     const held = await at();
     await page.waitForTimeout(250);
     assert.equal(await at(), held, '拖动以后应该停住');
-    assert.match(await page.locator('.rail input').getAttribute('aria-valuetext'), /(左|右)弯，(换弯|入弯|弯中|出弯)：.+/);
+    const spoken = () => page.locator('.rail input').getAttribute('aria-valuetext');
+    assert.match(await spoken(), /(左|右)弯，(换弯|入弯|弯中|出弯)：.+/);
+    // 大字没换，读屏念的位置也跟着走
+    await page.keyboard.press('End');
+    assert.match(await spoken(), /^右弯，换弯/);
+    await page.keyboard.press('PageDown');
+    assert.match(await spoken(), /^右弯，出弯/);
 
     await page.click('#tab-cues');
     assert.equal(await text(page, '.pin'), '杖对准山下');
@@ -391,6 +401,12 @@ describe('功能', { concurrency: 4 }, () => {
     await page.waitForFunction(() => location.pathname.endsWith('/s/parallel/'));
     assert.match(await text(page, '.rung:has(#cradle-1) header'), /双手抱杖弯[\s\S]*过关/);
     assert.equal(await page.locator('#cradle-1.is-done, #cradle-2.is-done, #cradle-3.is-done, #cradle-4.is-done').count(), 4);
+    // 动作页的过关标准，过了关才打勾
+    await page.click('.rung:has(#cradle-1) h2 a');
+    await page.locator('.pass li svg').first().waitFor();
+    await page.goto(`${env.site.url}d/tap/`);
+    await page.locator('.pass .todo').first().waitFor();
+    assert.equal(await page.locator('.pass li svg').count(), 0);
     assert.deepEqual(errors, []);
     await ctx.close();
   });
