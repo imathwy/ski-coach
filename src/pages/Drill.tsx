@@ -219,7 +219,9 @@ function Learn({ d }: { d: Drill }) {
               {d.caution && (
                 <p class="caution">
                   <Warn size={22} />
-                  <Fix text={d.caution} />
+                  <span>
+                    <Fix text={d.caution} />
+                  </span>
                 </p>
               )}
               <Runs
