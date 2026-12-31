@@ -84,10 +84,12 @@ jobs:
         with:
           name: github-pages
       - run: mkdir dist && tar -xf artifact.tar -C dist
-      # 运行器自带 Chrome，只有 WebKit 要另外下载。平时不到一分钟，偶尔卡住不动：三分钟还没好就重来
+      # 运行器自带 Chrome，只有 WebKit 要另外下载。平时不到一分钟，偶尔卡住不动：三分钟还没好就重来。
+      # 它要的系统库也一样：排第一的软件源有时只有一百多 KB/s，五分钟还没装完，就去掉它换下一个
       - if: matrix.engine == 'webkit'
         run: |
-          npx playwright-core install-deps webkit
+          deps() { sudo env "PATH=$PATH" timeout -k 10 "$1" node node_modules/playwright-core/cli.js install-deps webkit; }
+          deps 300 || { sudo sed -i '/priority:1$/d' /etc/apt/apt-mirrors.txt; sudo dpkg --configure -a; deps 900; }
           for i in 1 2 3; do timeout 180 npx playwright-core install webkit && exit; done
           exit 1
       # 不换字体，量出来的排版不作数，原因写在 fonts.conf 里
