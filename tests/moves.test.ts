@@ -5,6 +5,7 @@ import { SKI } from '../src/engine/body';
 import { DEG, dist } from '../src/engine/math';
 import { Motion, sampleMotion } from '../src/engine/motion';
 import { SkiPose, solvePose } from '../src/engine/pose';
+import { Hill } from '../src/engine/scene';
 
 const full = (id: string) => drillMotion(drillById(id)!);
 const step = (id: string, n: number) => runMotion(drillById(id)!, n - 1);
@@ -188,6 +189,13 @@ describe('字幕说快说慢，速度就真的变', () => {
   const change = (m: Motion, from: number, to: number) => sampleMotion(m, to - 0.001).speed - sampleMotion(m, from).speed;
   it.each(captions((say) => /慢下来|越来越慢/.test(say)))('%s：%s', (_, _say, m, from, to) => expect(change(m, from, to)).toBeLessThan(-0.15));
   it.each(captions((say) => /让它快|起速/.test(say)))('%s：%s', (_, _say, m, from, to) => expect(change(m, from, to)).toBeGreaterThan(0.15));
+});
+
+describe('字幕说过了一根杆，人就正好在雪道边的标志杆旁边', () => {
+  it.each(captions((say) => /过了杆|又一根/.test(say)))('%s：%s', (_, _say, m, from) => {
+    const nth = sampleMotion(m, from).z / Hill['STAKE_GAP'];
+    expect(Math.abs(nth - Math.round(nth))).toBeLessThan(0.02);
+  });
 });
 
 describe('字幕说弯下去、弯腿吃力，人正好最低', () => {
