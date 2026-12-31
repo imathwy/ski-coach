@@ -203,6 +203,9 @@ describe('功能', { concurrency: 4 }, () => {
     assert.equal(await text(page, '.pin'), '杖跟着板头转');
     await page.click('.compare button:nth-child(2)');
     assert.equal(await text(page, '.pin'), '这样才对');
+    // 换一个错误，又从“错的”演起
+    await page.click('.rows li:nth-child(2) button');
+    assert.equal(await text(page, '.pin-wrong'), await text(page, '.rows .on strong'));
 
     await page.click('#tab-tune');
     assert.equal(await text(page, '.verdict strong'), '这是示范动作');
@@ -210,6 +213,13 @@ describe('功能', { concurrency: 4 }, () => {
     await fore.focus();
     for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowLeft');
     assert.equal(await text(page, '.verdict strong'), '坐到后面去了');
+    // 拖最下面那根，讲原因的那句也露在小人下面
+    await page.locator('.knob input').last().press('Home');
+    const seen = await page.locator('.verdict span').evaluate((el) => {
+      const { left, top } = el.getClientRects()[0];
+      return el.contains(document.elementFromPoint(left + 4, top + 4));
+    });
+    assert.ok(seen, '原因被小人挡住了');
     await page.click('.tune .btn-line');
     assert.equal(await text(page, '.verdict strong'), '这是示范动作');
     assert.deepEqual(errors, []);
@@ -229,7 +239,7 @@ describe('功能', { concurrency: 4 }, () => {
       await page.reload();
       await on(t);
     }
-    assert.ok(await page.locator('.compare').isVisible());
+    await page.locator('.compare').waitFor();
     // 点改法里的链接去看别的动作，也是从“怎么做”看起；退回来还在“做不到？”
     await page.click('.easier a');
     await page.waitForFunction((x) => !location.pathname.endsWith(x), home);
@@ -265,6 +275,12 @@ describe('功能', { concurrency: 4 }, () => {
     await page.waitForFunction(() => location.pathname.endsWith('/d/side-step/'));
     await at('side-step-1');
     await page.reload();
+    await at('side-step-1');
+
+    // “看下一步”和“退回”，换过去的那一步也不会被小人挡住
+    await page.click('#side-step-1 .run-act .btn');
+    await at('side-step-2');
+    await page.click('#side-step-2 .step-back');
     await at('side-step-1');
 
     // 换一步也记着：上雪看一眼再退回来，还在这一步。收起来就不记了

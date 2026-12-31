@@ -1,4 +1,4 @@
-import { Signal, useSignal } from '@preact/signals';
+import { useSignal } from '@preact/signals';
 import { useEffect, useMemo } from 'preact/hooks';
 import { ALL, aimName, drillById, drillMotion, drillsOf, easierThan, nextOf, prevOf, stageOf, videosOf } from '../content';
 import type { Drill } from '../content';
@@ -25,16 +25,16 @@ const TABS: [Tab, string][] = [
 ];
 
 /** 单选的行：点一行，小人就演这一行 */
-function Rows({ items, at, name }: { items: { title: string; text: string; why?: string; fix?: string }[]; at: Signal<number>; name: string }) {
+function Rows({ items, at, name, onPick }: { items: { title: string; text: string; why?: string; fix?: string }[]; at: number; name: string; onPick: (i: number) => void }) {
   return (
     <ul class="rows" aria-label={name}>
       {items.map((it, i) => (
-        <li key={it.title} class={at.value === i ? 'on' : ''}>
-          <button type="button" aria-pressed={at.value === i} onClick={() => (at.value = i)}>
+        <li key={it.title} class={at === i ? 'on' : ''}>
+          <button type="button" aria-pressed={at === i} onClick={() => onPick(i)}>
             <strong>{it.title}</strong>
             <span>{it.text}</span>
           </button>
-          {it.fix && at.value === i && (
+          {it.fix && at === i && (
             <dl class="remedy">
               <dt>{t('问题在哪', 'What’s wrong')}</dt>
               <dd>{it.why}</dd>
@@ -106,8 +106,12 @@ function Learn({ d }: { d: Drill }) {
     run.value = i;
     runWrong.value = false;
   };
-  /** 等这一步展开了，再滚过去 */
-  const reveal = (i: number, block: ScrollLogicalPosition) => requestAnimationFrame(() => document.getElementById(stepId(d, i))?.scrollIntoView({ block }));
+  /** 等这一步展开了，再滚过去。一屏放不下的，也从标题看起 */
+  const reveal = (i: number, block?: ScrollLogicalPosition) =>
+    requestAnimationFrame(() => {
+      const el = document.getElementById(stepId(d, i));
+      if (el) el.scrollIntoView({ block: block ?? (el.offsetHeight + parseFloat(getComputedStyle(el).scrollMarginTop) > innerHeight ? 'start' : 'nearest') });
+    });
 
   /** 点了哪个标签、哪一步，就记在地址里：刷新、从别的页面退回来都还在这儿。只换地址，不多出一次返回 */
   const note = (hash: string) => history.replaceState(null, '', location.pathname + (hash && `#${hash}`));
@@ -145,12 +149,12 @@ function Learn({ d }: { d: Drill }) {
   const onward = (i: number) => {
     if (i + 1 < d.runs.length) {
       pick(i + 1);
-      reveal(i + 1, 'nearest');
+      reveal(i + 1);
     } else document.getElementById('pass-h')?.scrollIntoView();
   };
 
   return (
-    <div class="learn">
+    <div class={`learn ${tab.value === 'tune' ? 'learn-tune' : ''}`}>
       <header class="drill-head">
         <a class="crumb" href={d.extra ? link.more(s.id, d) : link.stage(s.id)}>
           <Back size={18} />
@@ -174,6 +178,7 @@ function Learn({ d }: { d: Drill }) {
           look={look}
           playing={playing}
           freeze={tab.value === 'tune' ? (d.motion.kind === 'turns' ? 0.26 : 0.55) : null}
+          slim={tab.value === 'tune'}
           onWrong={tab.value === 'wrong' ? (on) => (showWrong.value = on) : undefined}
         >
           {tab.value === 'how' && run.value !== null && !runWrong.value && (
@@ -228,7 +233,14 @@ function Learn({ d }: { d: Drill }) {
                 onMark={(i, on) => saveProgress(markRun(progress.peek(), d, i, on, today()))}
                 back={(i) =>
                   i > 0 ? (
-                    <button type="button" class="step-back" onClick={() => pick(i - 1)}>
+                    <button
+                      type="button"
+                      class="step-back"
+                      onClick={() => {
+                        pick(i - 1);
+                        reveal(i - 1);
+                      }}
+                    >
                       {t(`还是不行，退回第 ${i} 步`, `Still stuck? Go back to step ${i}`)}
                     </button>
                   ) : (
@@ -245,10 +257,18 @@ function Learn({ d }: { d: Drill }) {
               </a>
             </>
           )}
-          {tab.value === 'cues' && <Rows name={t('要领', 'Cues')} at={cue} items={d.cues.map((x) => ({ title: x.say, text: x.feel }))} />}
+          {tab.value === 'cues' && <Rows name={t('要领', 'Cues')} at={cue.value} onPick={(i) => (cue.value = i)} items={d.cues.map((x) => ({ title: x.say, text: x.feel }))} />}
           {tab.value === 'wrong' && (
             <>
-              <Rows name={t('常见错误', 'Common mistakes')} at={err} items={d.mistakes.map((x) => ({ title: x.name, text: x.looks, why: x.why, fix: x.fix }))} />
+              <Rows
+                name={t('常见错误', 'Common mistakes')}
+                at={err.value}
+                onPick={(i) => {
+                  err.value = i;
+                  showWrong.value = true; // 上一个可能停在“对的”
+                }}
+                items={d.mistakes.map((x) => ({ title: x.name, text: x.looks, why: x.why, fix: x.fix }))}
+              />
               {back && (
                 <p class="easier">
                   {t('改了还是不行，先退回去练', 'Tried the fix and still stuck? Go back and work on ')}
@@ -261,7 +281,7 @@ function Learn({ d }: { d: Drill }) {
           {tab.value === 'tune' && (
             <div class="tune">
               <p class={`verdict ${verdict.ok ? '' : 'bad'}`} aria-live="polite">
-                <strong>{verdict.say}</strong>
+                <strong>{verdict.say}</strong>{' '}
                 <span>{verdict.why}</span>
               </p>
               {knobs.map((x) => (

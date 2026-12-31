@@ -294,11 +294,16 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await page.click('.viewer-note button');
     await page.locator('.viewer-note', { hasText: '还没网' }).waitFor();
     assert.equal(await text(page, 'h1'), '双手抱杖弯');
+    // 静态图摆的是对的姿势，小人来了才挂“错的”
+    await page.click('#tab-wrong');
+    assert.match(await text(page, '.viewer-note'), /^图上是对的样子/);
+    assert.equal(await page.locator('.signs').count(), 0);
     await ctx.setOffline(false);
     await page.unroute('**/stage-*.js');
     await page.click('.viewer-note button');
     await ready(page);
     assert.equal(await page.locator('.viewer-note').count(), 0);
+    assert.equal(await text(page, '.pin-wrong'), '杖跟着板头转');
     await ctx.close();
   });
 
@@ -314,6 +319,28 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
     await page.click('#waiting a');
     await page.waitForSelector('#waiting', { state: 'detached' });
     assert.equal(page.url(), `${env.site.url}s/wedge/`);
+    await ctx.close();
+  });
+
+  it('脚本没到就打了勾：接手以后补存，正开着的那一步不动，原来的进度还在', async () => {
+    const { page, ctx } = await open('about/', { serviceWorkers: 'block' });
+    await page.evaluate(() => localStorage.setItem('yitang.progress', '{"v":1,"drills":{"tap":{"last":"2026-12-30","times":2,"runs":["y","y",null]}}}'));
+    let go;
+    const held = new Promise((ok) => (go = ok));
+    await page.route('**/index-*.js', async (r) => {
+      await held;
+      await r.continue();
+    });
+    await page.goto(`${env.site.url}s/wedge/`, { waitUntil: 'commit' });
+    await page.locator('#glide-1 .did input').check();
+    await page.locator('.ticks input').nth(1).check();
+    go();
+    await page.locator('#glide-1.on.is-done').waitFor();
+    await page.reload();
+    await page.locator('#glide-1.is-done').waitFor();
+    assert.deepEqual(await page.locator('.ticks input').evaluateAll((all) => all.map((x) => x.checked)), [false, true, false, false]);
+    const { drills } = await page.evaluate(() => JSON.parse(localStorage.getItem('yitang.progress')));
+    assert.deepEqual(drills.tap, { last: '2026-12-30', times: 2, runs: ['y', 'y', null] });
     await ctx.close();
   });
 

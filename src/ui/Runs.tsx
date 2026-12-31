@@ -1,8 +1,10 @@
 import type { ComponentChildren } from 'preact';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { doneWhen, drillIn } from '../content';
 import type { Drill } from '../content';
 import { t } from '../lang';
 import { link } from '../router';
+import { progress } from '../store/progress';
 import type { DrillLog } from '../store/progress';
 import { useHeld } from './held';
 import { Check } from './icons';
@@ -12,6 +14,21 @@ export const didRun = (log: DrillLog | undefined, i: number) => !!log?.passed ||
 
 /** 每一步在页面上的锚点，也能写进链接 */
 export const stepId = (d: Drill, i: number) => `${d.id}-${i + 1}`;
+
+/**
+ * 网慢时脚本还没到，人就能打勾。预先生成的页面一条都没勾，接手时勾着的都是人点的：先记下来，
+ * 等本机进度读完、该翻到哪一步也定了，再一条条交给 save 补存。
+ * 这些 input 要写 autocomplete="off"，不然浏览器退回来时会自己填上以前的勾
+ */
+export function useEarlyTicks<T extends HTMLElement>(save: (i: number) => void) {
+  const list = useRef<T>(null);
+  const early = useRef<number[]>([]);
+  useLayoutEffect(() => {
+    list.current!.querySelectorAll('input').forEach((x, i) => x.checked && early.current.push(i));
+  }, []);
+  useEffect(() => queueMicrotask(() => early.current.forEach(save)), []);
+  return list;
+}
 
 /** 改法。叫人去练另一个动作的，后面接上那个动作的链接 */
 export function Fix({ text }: { text: string }) {
@@ -49,8 +66,9 @@ interface Props {
 /** 一步一步练。点开一步，小人就演这一步；怎样算做到、没做到问题在哪，写在一起 */
 export function Runs({ d, at, wrong, log, onPick, onWrong, onward, onNext, onMark, back }: Props) {
   const hold = useHeld(at);
+  const list = useEarlyTicks<HTMLOListElement>((i) => didRun(progress.peek().drills[d.id], i) || onMark(i, true));
   return (
-    <ol class="runs">
+    <ol class="runs" ref={list}>
       {d.runs.map((r, i) => {
         const on = at === i;
         const done = didRun(log, i);
@@ -93,7 +111,7 @@ export function Runs({ d, at, wrong, log, onPick, onWrong, onward, onNext, onMar
               </dl>
               {!log?.passed && (
                 <label class="did">
-                  <input type="checkbox" checked={done} onChange={(e) => onMark(i, e.currentTarget.checked)} />
+                  <input type="checkbox" autocomplete="off" checked={done} onChange={(e) => onMark(i, e.currentTarget.checked)} />
                   <span>{t('这一步在雪上做到了', 'I can do this on snow')}</span>
                 </label>
               )}
