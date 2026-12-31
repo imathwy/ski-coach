@@ -270,6 +270,12 @@ describe('功能', { concurrency: 4 }, () => {
     await page.reload();
     await at('side-step-1');
 
+    // “看下一步”和“退回”，换过去的那一步也不会被小人挡住
+    await page.click('#side-step-1 .run-act .btn');
+    await at('side-step-2');
+    await page.click('#side-step-2 .step-back');
+    await at('side-step-1');
+
     // 换一步也记着：上雪看一眼再退回来，还在这一步。收起来就不记了
     await page.click('#side-step-2 .run-name');
     await page.click('.btn-snow-big');

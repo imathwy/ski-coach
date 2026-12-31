@@ -106,8 +106,12 @@ function Learn({ d }: { d: Drill }) {
     run.value = i;
     runWrong.value = false;
   };
-  /** 等这一步展开了，再滚过去 */
-  const reveal = (i: number, block: ScrollLogicalPosition) => requestAnimationFrame(() => document.getElementById(stepId(d, i))?.scrollIntoView({ block }));
+  /** 等这一步展开了，再滚过去。一屏放不下的，也从标题看起 */
+  const reveal = (i: number, block?: ScrollLogicalPosition) =>
+    requestAnimationFrame(() => {
+      const el = document.getElementById(stepId(d, i));
+      if (el) el.scrollIntoView({ block: block ?? (el.offsetHeight + parseFloat(getComputedStyle(el).scrollMarginTop) > innerHeight ? 'start' : 'nearest') });
+    });
 
   /** 点了哪个标签、哪一步，就记在地址里：刷新、从别的页面退回来都还在这儿。只换地址，不多出一次返回 */
   const note = (hash: string) => history.replaceState(null, '', location.pathname + (hash && `#${hash}`));
@@ -145,7 +149,7 @@ function Learn({ d }: { d: Drill }) {
   const onward = (i: number) => {
     if (i + 1 < d.runs.length) {
       pick(i + 1);
-      reveal(i + 1, 'nearest');
+      reveal(i + 1);
     } else document.getElementById('pass-h')?.scrollIntoView();
   };
 
@@ -228,7 +232,14 @@ function Learn({ d }: { d: Drill }) {
                 onMark={(i, on) => saveProgress(markRun(progress.peek(), d, i, on, today()))}
                 back={(i) =>
                   i > 0 ? (
-                    <button type="button" class="step-back" onClick={() => pick(i - 1)}>
+                    <button
+                      type="button"
+                      class="step-back"
+                      onClick={() => {
+                        pick(i - 1);
+                        reveal(i - 1);
+                      }}
+                    >
                       {t(`还是不行，退回第 ${i} 步`, `Still stuck? Go back to step ${i}`)}
                     </button>
                   ) : (
