@@ -524,7 +524,7 @@ describe('功能', { concurrency: 4 }, () => {
     await page.goto(env.site.url + 'go/tap/');
     await page.locator('.go-who p', { hasText: '声音还没存下来' }).waitFor();
     await page.click('.go-main');
-    await page.locator('.go-ready .go-back', { hasText: '这一趟教练不会念' }).waitFor();
+    await page.locator('.go-ready .go-back', { hasText: '教练这次不会念' }).waitFor();
     await page.click('.go-main');
     await page.locator('.go-lit', { hasText: '教练念不了' }).waitFor();
     cut = false;

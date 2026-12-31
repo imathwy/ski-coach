@@ -408,7 +408,7 @@ export function GoPage({ d }: { d: Drill }) {
           </p>
         )}
         <p class="go-dose">{dose}</p>
-        {voice && kept.value === 'no' && canSpeak() === false && <p class="go-back">{t('没信号，声音也没存下来，这一趟教练不会念。', 'No signal and no saved voice, so the coach won’t talk on this run.')}</p>}
+        {voice && kept.value === 'no' && canSpeak() === false && <p class="go-back">{t('没信号，声音也没存下来，教练这次不会念。', 'No signal and no saved voice, so the coach won’t talk this time.')}</p>}
       </>
     );
     foot = (
