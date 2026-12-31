@@ -284,6 +284,12 @@ describe('条件不好的设备', { concurrency: 4 }, () => {
   it('3D 引擎没下载下来：说清楚是网的问题，网好了再试一次就有了', async () => {
     const { page, ctx } = await open('about/', { serviceWorkers: 'block' });
     await page.route('**/stage-*.js', (r) => r.abort());
+    // 小人没来，换了步子，大字也跟着换
+    await page.goto(`${env.site.url}s/wedge/`);
+    await page.waitForSelector('.viewer.is-cut');
+    await page.click('#straight-1 .run-name');
+    await page.locator('.caption', { hasText: '先压住鞋舌，再放板子走' }).waitFor();
+
     await page.goto(`${env.site.url}d/cradle/`);
     await page.waitForSelector('.viewer.is-cut');
     assert.match(await text(page, '.viewer-note'), /没下载下来/);

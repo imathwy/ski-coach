@@ -144,7 +144,9 @@ export function Player({ drill, look, playing, freeze = null, slim = false, onWr
 
   useEffect(() => {
     if (stage.current) apply(stage.current);
-  }, [motion, look.part, look.wrong, look.tone, look.tuning, look.view, marks.join(), here.value]);
+    // 小人没来或者停着，没有人报演到哪了，换了步子大字自己跟上
+    beat.value = beatAt(beats, stage.current?.phase ?? start);
+  }, [motion, beats, look.part, look.wrong, look.tone, look.tuning, look.view, marks.join(), here.value]);
   // 和文字在同一帧里更新，按钮不会慢半拍
   useLayoutEffect(() => {
     view.value = look.view;
