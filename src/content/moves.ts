@@ -303,11 +303,11 @@ export const SLIP_SET: ClipSpec = {
   flex: [[0, 0.4], [0.12, 0.34], [0.26, 0.24], [0.46, 0.24], [0.6, 0.5], [0.74, 0.42]], plantR: 0.59, tap: { stay: 0.8 },
 };
 
-/** 斜滑降里踏步：side = 山上脚每次多往上迈多少 */
+/** 斜滑降里踏步：up = 山上脚每次多往上迈多少。踏完重量回到山下脚，再滑一小段 */
 export const traverseStep = (up: number, n: number, T: number): ClipSpec => ({
-  T, loop: 'once', slope: 11, dir: 72, speed: 2.5, yawL: 74, yawR: 74, stance: 0.28,
+  T, loop: 'once', slope: 11, dir: 72, speed: 2.5, yawL: 74, yawR: 74, stance: 0.28, loadR: 0.78,
   steps: Array.from({ length: n }, (_, i) => i).flatMap((i): Step[] => {
-    const beat = 1 / (n * 2 + 1);
+    const beat = 1 / (n * 2 + 2.5);
     return [
       { foot: 'L', from: (i * 2 + 0.6) * beat, to: (i * 2 + 1.35) * beat, side: 0.28 + up, fwd: 0.05, lift: 0.11 },
       { foot: 'R', from: (i * 2 + 1.6) * beat, to: (i * 2 + 2.35) * beat, side: 0.28, fwd: -0.05, lift: 0.11 },

@@ -267,6 +267,16 @@ describe('错误动作的下场，和文字说的一样', () => {
   });
 });
 
+describe('斜滑降里踏步', () => {
+  it.each([['斜滑降踏步', full('traverse-step')], ['斜滑降踏步第 1 步', step('traverse-step', 1)], ['跨步进弯第 2 步', step('skate-arc', 2)]])('%s：踏之前、踏完以后，人都踩在山下脚上', (_, m) => {
+    // 往左横穿，山下脚是右脚
+    for (const p of [...span(0, 0.04, 4), ...span(0.86, 1, 10)]) {
+      expect(sampleMotion(m, p).loadR).toBeGreaterThan(0.7);
+      expect(sampleMotion(m, p).bias).toBeGreaterThan(0.6);
+    }
+  });
+});
+
 describe('急停的头两步', () => {
   const [slow, hold] = [0, 1].map((i) => runMotion(drillById('hockey-stop')!, i));
   const stop = (m: Motion) => span(0, 1, 200).find((p) => p > 0.4 && sampleMotion(m, p).speed < 0.01)!;

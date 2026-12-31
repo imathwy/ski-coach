@@ -7,7 +7,7 @@ import { stageById } from '../stages';
 const demo = stageById('stem')!.demo;
 /** 身体躲向山里：上身倒过去，山下脚空了 */
 const INTO_HILL = { torsoLean: 32, loadR: 0.24 };
-const STEP_UP: ClipSpec = traverseStep(0.2, 4, 6);
+const STEP_UP: ClipSpec = traverseStep(0.2, 4, 7);
 const ARC: ClipSpec = uphillArc(45, 5.6, 4, 5);
 const WIGGLE = { ...demo, A: 16, T: 2.4, wedge: 9, v: 3, slope: 8, sep: 1, plant: false };
 /** 八字越推越大，走着走着就刹住。收小了，才又滑起来 */
@@ -168,7 +168,7 @@ export const MORE_STEM: Drill[] = [
       '山下脚跟着抬起来，靠过去，踩住。',
       '一直踏到雪道边，停下，换个方向。',
     ],
-    beats: [[0, '踩住山下脚'], [0.067, '山上脚迈，山下脚跟'], [0.289, '再迈，再跟'], [0.511, '再迈，再跟'], [0.733, '再迈，再跟'], [0.94, '踩住山下脚']],
+    beats: [[0, '踩住山下脚'], [0.057, '山上脚迈，山下脚跟'], [0.248, '再迈，再跟'], [0.438, '再迈，再跟'], [0.629, '再迈，再跟'], [0.82, '踩住山下脚']],
     cues: [
       { say: '踩实再迈下一步', feel: '每一步落下去，整个人都站在那只脚上。', view: 'front', part: 'feet' },
       { say: '人在板子上面', feel: '抬脚的时候，身体没有往山上歪。', view: 'front', part: 'chest', overlays: ['com'] },
@@ -197,7 +197,7 @@ export const MORE_STEM: Drill[] = [
         dose: '左右各 3 趟', check: '踏的时候，还走直线？',
         trace: '两条直线，抬脚的地方断开一截。',
         stuck: { why: '人往山上歪，板头就往山上拐。', fix: '身体留在脚的正上方，脚踝少倾一点。' },
-        demo: { clip: traverseStep(0, 4, 6), beats: [[0, '踩住山下脚'], [0.067, '抬山上脚，抬山下脚'], [0.289, '一下一下，别停'], [0.94, '站稳，再来一遍']] },
+        demo: { clip: traverseStep(0, 4, 7), beats: [[0, '踩住山下脚'], [0.057, '抬山上脚，抬山下脚'], [0.248, '一下一下，别停'], [0.82, '站稳，再来一遍']] },
       },
       {
         focus: '往山上踏', how: '每一步都往山上迈一只靴子那么宽。',
