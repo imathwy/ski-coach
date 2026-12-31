@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { describe, it } from 'node:test';
-import { env, open, setup, t } from './browser.mjs';
+import { env, open, ready, setup, t } from './browser.mjs';
 
 setup();
 /** 只改了几个练习时，ONLY="stork tap" 就只走这几个 */
@@ -51,6 +51,7 @@ describe('矮屏', { concurrency: JOBS.length }, () => {
     const { page, ctx } = await open('about/');
     for (const path of ['d/stork/#wrong', 'd/inside-foot/#cues', 'fix/burning-thighs/']) {
       await page.goto(env.site.url + path);
+      await ready(page); // 小人来了才挂“错的”
       await page.locator('.pin').waitFor();
       for (const [width, height] of [...SIZES, [360, 640], [412, 732]]) {
         await page.setViewportSize({ width, height });
