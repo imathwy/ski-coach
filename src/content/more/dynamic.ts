@@ -450,7 +450,7 @@ export const MORE_DYNAMIC: Drill[] = [
         why: '弯尾腿顶直了，板子一下没了压力。',
         fix: '弯尾先软外腿，让膝盖上来，头别上来。',
         view: 'side', part: 'knees',
-        turn: { flexA: 0.56, flexT: 0.04 },
+        turn: { flexA: 0.56, flexT: 0.04, hop: { n: 2, h: 0.06 } },
       },
     ],
     runs: [

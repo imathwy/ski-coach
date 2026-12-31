@@ -211,7 +211,7 @@ describe('错只出在文字说的那几个弯', () => {
   });
 });
 
-describe('文字说停不住、转不动，小人就真的停不住、转不动', () => {
+describe('错误动作的下场，和文字说的一样', () => {
   const bad = (id: string, n: number) => mistakeMotion(drillById(id)!, n - 1);
   const v = (m: Motion, p: number) => sampleMotion(m, p).speed;
   it('坐着刹车：八字推开了，一直没慢下来', () => {
@@ -239,6 +239,15 @@ describe('文字说停不住、转不动，小人就真的停不住、转不动'
   it('平行式中弯后坐：从弯中到弯尾，越滑越快', () => {
     const m = bad('parallel', 3);
     for (const a of [0.25, 0.75]) expect(v(m, a + 0.15)).toBeGreaterThan(v(m, a) + 1);
+  });
+  it.each([['屈腿换弯', 'retraction', 1], ['小弯刻滑', 'short-carve', 2]])('%s，站起来换弯：每次换弯，板子都飘离雪面几厘米，再落回来', (_, id, n) => {
+    const m = bad(id, n);
+    const air = (from: number, to: number) => Math.max(...span(from, to, 100).map((p) => sampleMotion(m, p).air));
+    for (const a of [0, 0.5]) {
+      expect(air(a - 0.05, a + 0.1)).toBeGreaterThan(0.05);
+      expect(air(a - 0.05, a + 0.1)).toBeLessThan(0.1);
+      expect(air(a + 0.1, a + 0.4)).toBe(0);
+    }
   });
   it('腿绷着：两只脚几乎搓不开', () => {
     const apart = (m: Motion) => Math.max(...span(0, 1, 200).map((p) => Math.abs(sampleMotion(m, p).leadL - sampleMotion(m, p).leadR)));
