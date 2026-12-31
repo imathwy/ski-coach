@@ -277,6 +277,14 @@ describe('斜滑降里踏步', () => {
   });
 });
 
+it('千步弯第 2 步：一个弯正好踏六步，两只脚轮流，步子不大', () => {
+  const m = step('thousand-steps', 2);
+  const up = span(0, 0.5, 400).map((p) => sampleMotion(m, p));
+  const feet = up.map((c) => (c.liftL > 0.03 ? 'L' : c.liftR > 0.03 ? 'R' : ''));
+  expect(feet.filter((f, i) => f && f !== feet[i - 1]).join('')).toBe('LRLRLR');
+  expect(Math.max(...up.map((c) => Math.max(c.liftL, c.liftR)))).toBeLessThan(0.15);
+});
+
 describe('急停的头两步', () => {
   const [slow, hold] = [0, 1].map((i) => runMotion(drillById('hockey-stop')!, i));
   const stop = (m: Motion) => span(0, 1, 200).find((p) => p > 0.4 && sampleMotion(m, p).speed < 0.01)!;
