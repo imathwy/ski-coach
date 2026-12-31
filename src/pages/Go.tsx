@@ -21,6 +21,21 @@ const meanwhile = () => {
   return own === false ? t('存好以前不会念。', 'Until it’s saved, you won’t hear any tips.') : '';
 };
 
+/** 提醒里点名叫人先看的动作，名字点得开 */
+const Named = ({ text }: { text: string }) => {
+  const other = drillIn(text);
+  if (!other) return <>{text}</>;
+  const name = `“${other.title}”`;
+  const [before, after] = text.split(name);
+  return (
+    <>
+      {before}
+      <a href={link.drill(other.id)}>{name}</a>
+      {after}
+    </>
+  );
+};
+
 /** 要先存好声音的练习：这一级的，再是上一级、下一级的。省流量的只存这一级 */
 function nearby(d: Drill): Drill[] {
   const i = STAGES.findIndex((s) => s.id === d.stage);
@@ -312,7 +327,9 @@ export function GoPage({ d }: { d: Drill }) {
         </p>
         <p class="go-warn">
           <Warn size={24} />
-          <span>{d.caution ?? t('停在雪道边上，上面的人看得到你，再拿出手机。', 'Stop at the side of the trail, where people above can see you.')}</span>
+          <span>
+            <Named text={d.caution ?? t('停在雪道边上，上面的人看得到你，再拿出手机。', 'Stop at the side of the trail, where people above can see you.')} />
+          </span>
         </p>
         {app.value && (
           <p class="go-warn">

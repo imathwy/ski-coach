@@ -346,7 +346,7 @@ function Route() {
   );
 }
 
-const COMMON = ['burning-thighs', 'tails-wash', 'steep-stuck', 'no-lines'];
+const COMMON = ['cannot-stop', 'burning-thighs', 'tails-wash', 'steep-stuck', 'no-lines'];
 
 export function Home() {
   return (
