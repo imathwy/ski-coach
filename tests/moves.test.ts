@@ -198,6 +198,16 @@ describe('字幕说过了一根杆，人就正好在雪道边的标志杆旁边'
   });
 });
 
+describe('字幕说踩住山下脚，力就真的在山下脚', () => {
+  it.each(captions((say) => /[踩站][^，]*山下脚/.test(say)))('%s：%s', (_, _say, m, from, to) => {
+    // 话刚说出来，重量可以还在路上
+    for (const c of span(from + (to - from) / 4, to - 0.001).map((p) => sampleMotion(m, p))) {
+      // 板头朝左横着，山下的是右脚
+      expect(Math.sin(c.yawL) > 0 ? c.loadR : 1 - c.loadR).toBeGreaterThan(0.65);
+    }
+  });
+});
+
 describe('字幕说弯下去、弯腿吃力，人正好最低', () => {
   it.each([['点杖小弯', 'short-turn', null], ['点杖小弯第 1 步', 'short-turn', 0], ['横滑接小弯第 3 步', 'slip-turn', 2], ['跳换弯', 'leapers', null], ['跳换弯第 3 步', 'leapers', 2]] as const)('%s', (_, id, run) => {
     const d = drillById(id)!;
